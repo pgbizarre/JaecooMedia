@@ -41,7 +41,7 @@ function renderSteps() {
 
   if (activeCategory !== "all" && catMap[activeCategory]) {
     const c = catMap[activeCategory];
-    headerEl.innerHTML = `<h2 style="font-size:20px;">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</h2><p style="color:var(--muted);font-size:13.5px;">${escapeHtml(c.description || "")}</p>`;
+    headerEl.innerHTML = `<h2 style="font-size:15.5px;">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</h2><p style="color:var(--muted);font-size:11.5px;">${escapeHtml(c.description || "")}</p>`;
   } else {
     headerEl.innerHTML = "";
   }
@@ -54,7 +54,7 @@ function renderSteps() {
   });
 
   if (steps.length === 0) {
-    listEl.innerHTML = `<div class="glass-card" style="padding:24px;color:var(--muted);">ไม่พบขั้นตอนที่ตรงกับคำค้นหา</div>`;
+    listEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">ไม่พบขั้นตอนที่ตรงกับคำค้นหา</div>`;
     return;
   }
 
@@ -68,14 +68,14 @@ function renderSteps() {
         ? `<img class="step-media" src="${escapeHtml(s.imageUrl)}" alt="${escapeHtml(s.title)}" loading="lazy" />`
         : "";
       const videoHtml = s.videoUrl
-        ? `<div style="margin-top:10px;"><a class="btn btn-sm btn-cyan" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">▶️ เปิดดูวิดีโอสอนขั้นตอนนี้</a></div>`
+        ? `<div style="margin-top:8px;"><a class="btn btn-sm btn-cyan" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">▶️ เปิดดูวิดีโอสอนขั้นตอนนี้</a></div>`
         : "";
 
       return `
         <article class="glass-card step-card">
           <div class="step-num">${idx + 1}</div>
           <div class="step-body">
-            ${cat && activeCategory === "all" ? `<span class="badge" style="margin-bottom:8px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>` : ""}
+            ${cat && activeCategory === "all" ? `<span class="badge" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>` : ""}
             <h3>${escapeHtml(s.title)}</h3>
             <p>${escapeHtml(s.body).replaceAll("\n", "<br/>")}</p>
             ${calloutHtml}
@@ -97,14 +97,18 @@ function renderFaqs() {
   });
 
   faqEl.innerHTML = faqs
-    .map(
-      (f, idx) => `
-      <details class="glass-card faq-item" ${idx === 0 ? "open" : ""}>
-        <summary>${escapeHtml(f.question)} <span>▾</span></summary>
-        <p>${escapeHtml(f.answer).replaceAll("\n", "<br/>")}</p>
-      </details>
-    `
-    )
+    .map((f, idx) => {
+      const imgHtml = f.imageUrl
+        ? `<img class="step-media" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.question)}" loading="lazy" />`
+        : "";
+      return `
+        <details class="glass-card faq-item" ${idx === 0 ? "open" : ""}>
+          <summary>${escapeHtml(f.question)} <span>▾</span></summary>
+          <p>${escapeHtml(f.answer).replaceAll("\n", "<br/>")}</p>
+          ${imgHtml}
+        </details>
+      `;
+    })
     .join("");
 }
 

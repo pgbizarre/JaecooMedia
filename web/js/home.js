@@ -40,8 +40,8 @@ function renderDetectedCard(data) {
     subEl.textContent = "เวอร์ชันสำหรับอุปกรณ์นี้กำลังรออัปโหลดไฟล์";
     verEl.textContent = `เวอร์ชัน: ${rel?.version || "-"}`;
     sizeEl.textContent = "สถานะ: รออัปโหลดไฟล์";
-    dlBtn.textContent = "⏳ รออัปโหลดไฟล์ในหน้า Admin";
-    dlBtn.href = "./admin.html";
+    dlBtn.textContent = "⏳ เร็วๆ นี้ (กำลังอัปเดตไฟล์)";
+    dlBtn.href = "#downloads";
     dlBtn.className = "btn";
     heroBtn.textContent = `📖 ดูวิธีติดตั้ง (${meta.name})`;
     heroBtn.href = howtoBtn.href;
@@ -51,7 +51,7 @@ function renderDetectedCard(data) {
   titleEl.textContent = `${meta.icon} ${rel.label}`;
   subEl.textContent = `${rel.fileName} • ${rel.requirements || ""}`;
   verEl.textContent = `เวอร์ชัน: v${rel.version}`;
-  sizeEl.textContent = `ขนาด: ${formatBytes(rel.sizeBytes)}`;
+  sizeEl.textContent = `ขนาด: ${formatBytes(rel.sizeBytes, true)}`;
 
   dlBtn.href = rel.downloadUrl;
   dlBtn.setAttribute("download", rel.fileName || "");
@@ -90,7 +90,7 @@ function renderDownloadGrid(data) {
 
       const actionHtml = isReady
         ? `<a class="btn btn-primary" href="${escapeHtml(rel.downloadUrl)}" download="${escapeHtml(rel.fileName)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
-        : `<a class="btn" href="./admin.html">⚙️ อัปโหลดไฟล์ในหน้า Admin</a>`;
+        : `<button class="btn" disabled>⏳ กำลังเตรียมไฟล์</button>`;
 
       return `
         <article class="glass-card dl-card">
@@ -102,14 +102,14 @@ function renderDownloadGrid(data) {
             <div class="dl-title">${escapeHtml(rel.label || meta.name)}</div>
             <div class="dl-sub">${escapeHtml(rel.requirements || "")}</div>
           </div>
-          <p style="font-size:13px;color:var(--muted);">${escapeHtml(rel.changelog || "")}</p>
+          <p style="font-size:11px;color:var(--muted);">${escapeHtml(rel.changelog || "")}</p>
           <div class="dl-specs">
             <div>ไฟล์: <code>${escapeHtml(rel.fileName)}</code></div>
             <div>ขนาด: <strong>${formatBytes(rel.sizeBytes, isReady)}</strong> • อัปเดต: ${formatDateTh(rel.uploadedAt)}</div>
           </div>
           <div class="dl-card-actions">
             ${actionHtml}
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:6px;">
               <a class="btn btn-sm" style="flex:1;" href="./how-to.html?tab=${howtoTab}">📖 วิธีติดตั้ง</a>
               <button class="btn btn-sm copy-link-btn" data-url="${escapeHtml(rel.downloadUrl)}" ${isReady ? "" : "disabled"}>🔗 คัดลอกลิงก์</button>
             </div>
@@ -137,21 +137,35 @@ function renderFeatures(site) {
   const grid = document.getElementById("featureGrid");
   const list = site?.features || [];
   grid.innerHTML = list
-    .map(
-      (f) => `
-      <div class="glass-card feature-card">
-        <h3>${escapeHtml(f.title)}</h3>
-        <p>${escapeHtml(f.description)}</p>
-      </div>
-    `
-    )
+    .map((f) => {
+      const imgHtml = f.imageUrl
+        ? `<img class="feature-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="lazy" />`
+        : "";
+      return `
+        <div class="glass-card feature-card">
+          ${imgHtml}
+          <h3>${escapeHtml(f.title)}</h3>
+          <p>${escapeHtml(f.description)}</p>
+        </div>
+      `;
+    })
     .join("");
 }
 
-function renderHeroAndSupport(site, source) {
+function renderHeroAndSections(site, source) {
   document.getElementById("heroBadge").textContent = site?.hero?.badge || "";
   document.getElementById("heroTitle").textContent = site?.hero?.title || "";
   document.getElementById("heroSubtitle").textContent = site?.hero?.subtitle || "";
+
+  document.getElementById("downloadsSectionTitle").textContent =
+    site?.downloadsSection?.title || "เลือกตัวติดตั้งตามอุปกรณ์ของคุณ";
+  document.getElementById("downloadsSectionSubtitle").textContent =
+    site?.downloadsSection?.subtitle || "ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุดที่ตั้งค่าไว้ในระบบหลังบ้าน";
+
+  document.getElementById("featuresSectionTitle").textContent =
+    site?.featuresSection?.title || "ความสามารถหลักของ JaecooMedia & Studio";
+  document.getElementById("featuresSectionSubtitle").textContent =
+    site?.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
 
   document.getElementById("supportTitle").textContent = site?.support?.title || "สนับสนุนผู้พัฒนา";
   document.getElementById("supportDesc").textContent = site?.support?.description || "";
@@ -174,7 +188,7 @@ function renderHeroAndSupport(site, source) {
 async function main() {
   const { data, source } = await loadSiteData();
   applySharedChrome(data.site);
-  renderHeroAndSupport(data.site, source);
+  renderHeroAndSections(data.site, source);
   renderDetectedCard(data);
   renderDownloadGrid(data);
   renderFeatures(data.site);

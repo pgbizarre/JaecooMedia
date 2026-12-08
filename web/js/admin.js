@@ -14,6 +14,7 @@ let siteData = null;
 let adminToken = sessionStorage.getItem("jaecoo_admin_token") || "";
 let pendingFile = null;
 let selectedExternalSize = 0;
+let editingReleaseId = null;
 
 function authHeaders(extra = {}) {
   return {
@@ -40,17 +41,18 @@ async function uploadSingle(file, folder) {
     const xhr = new XMLHttpRequest();
     const wrap = document.getElementById("uploadProgressWrap");
     const fill = document.getElementById("uploadProgressFill");
-    wrap.style.display = "block";
-    fill.style.width = "0%";
+    if (wrap && fill) {
+      wrap.style.display = "block";
+      fill.style.width = "0%";
+    }
 
     xhr.open("PUT", `/api/upload?filename=${encodeURIComponent(file.name)}&folder=${encodeURIComponent(folder)}`);
     xhr.setRequestHeader("Authorization", `Bearer ${adminToken}`);
     xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
 
     xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        const pct = Math.round((e.loaded / e.total) * 100);
-        fill.style.width = `${pct}%`;
+      if (e.lengthComputable && fill) {
+        fill.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
       }
     };
 
@@ -71,15 +73,17 @@ async function uploadSingle(file, folder) {
 }
 
 async function uploadFileWithProgress(file, folder = "installers") {
-  const CHUNK_SIZE = 20 * 1024 * 1024; // 20 MB chunks (safe under 100 MB Cloudflare proxy limit)
+  const CHUNK_SIZE = 20 * 1024 * 1024;
   if (file.size <= CHUNK_SIZE) {
     return uploadSingle(file, folder);
   }
 
   const wrap = document.getElementById("uploadProgressWrap");
   const fill = document.getElementById("uploadProgressFill");
-  wrap.style.display = "block";
-  fill.style.width = "0%";
+  if (wrap && fill) {
+    wrap.style.display = "block";
+    fill.style.width = "0%";
+  }
 
   const startRes = await fetch(
     `/api/upload-multipart?action=start&filename=${encodeURIComponent(file.name)}&folder=${encodeURIComponent(folder)}`,
@@ -105,9 +109,8 @@ async function uploadFileWithProgress(file, folder = "installers") {
       }
     );
     if (!partRes.ok) throw new Error(await partRes.text());
-    const partMeta = await partRes.json();
-    parts.push(partMeta);
-    fill.style.width = `${Math.round(((i + 1) / totalParts) * 100)}%`;
+    parts.push(await partRes.json());
+    if (fill) fill.style.width = `${Math.round(((i + 1) / totalParts) * 100)}%`;
   }
 
   const doneRes = await fetch(
@@ -154,6 +157,115 @@ function bindTabs() {
   });
 }
 
+function renderFeaturesEditor() {
+  const fWrap = document.getElementById("featuresEditor");
+  const list = siteData.site.features || [];
+
+  if (list.length === 0) {
+    fWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีการ์ดฟีเจอร์ กดปุ่ม "➕ เพิ่มการ์ดฟีเจอร์" ด้านบนได้เลย</div>`;
+    return;
+  }
+
+  fWrap.innerHTML = list
+    .map((f, idx) => {
+      const previewHtml = f.imageUrl
+        ? `<img src="${escapeHtml(f.imageUrl)}" alt="preview" style="height:46px;width:82px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        : "";
+      return `
+        <div class="glass-card" style="padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <strong>การ์ดฟีเจอร์ #${idx + 1}</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn btn-sm feat-up" data-idx="${idx}">↑</button>
+              <button type="button" class="btn btn-sm feat-down" data-idx="${idx}">↓</button>
+              <button type="button" class="btn btn-sm btn-danger feat-del" data-idx="${idx}">ลบ</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="field">
+                <label>หัวข้อการ์ด</label>
+                <input class="input feat-title" data-idx="${idx}" value="${escapeHtml(f.title || "")}" />
+              </div>
+              <div class="field">
+                <label>คำอธิบาย</label>
+                <input class="input feat-desc" data-idx="${idx}" value="${escapeHtml(f.description || "")}" />
+              </div>
+            </div>
+            <div class="field">
+              <label>รูปภาพประกอบการ์ด (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                ${previewHtml}
+                <input class="input feat-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/feature1.png หรือ https://..." />
+                <label class="btn btn-sm" style="white-space:nowrap;">
+                  อัปโหลด
+                  <input type="file" accept="image/*" class="feat-img-upload" data-idx="${idx}" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  fWrap.querySelectorAll(".feat-title").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)].title = e.target.value;
+    })
+  );
+  fWrap.querySelectorAll(".feat-desc").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  fWrap.querySelectorAll(".feat-img").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)].imageUrl = e.target.value;
+    })
+  );
+  fWrap.querySelectorAll(".feat-img-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      const idx = Number(e.target.dataset.idx);
+      if (!f) return;
+      try {
+        showToast("กำลังอัปโหลดรูปการ์ดฟีเจอร์...");
+        const out = await uploadFileWithProgress(f, "images");
+        list[idx].imageUrl = out.url;
+        renderFeaturesEditor();
+        showToast("อัปโหลดรูปสำเร็จ กดบันทึกเพื่อเผยแพร่");
+      } catch (err) {
+        showToast(`อัปโหลดไม่สำเร็จ (ถ้าไม่ได้เปิดใช้ R2 ให้วางรูปใน web/assets/ แล้วใส่ ./assets/ชื่อไฟล์): ${err.message}`, 4500);
+      }
+    })
+  );
+  fWrap.querySelectorAll(".feat-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [list[i - 1], list[i]] = [list[i], list[i - 1]];
+        renderFeaturesEditor();
+      }
+    })
+  );
+  fWrap.querySelectorAll(".feat-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < list.length - 1) {
+        [list[i + 1], list[i]] = [list[i], list[i + 1]];
+        renderFeaturesEditor();
+      }
+    })
+  );
+  fWrap.querySelectorAll(".feat-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      list.splice(Number(el.dataset.idx), 1);
+      renderFeaturesEditor();
+    })
+  );
+}
+
 function populateContentForm() {
   const s = siteData.site;
   document.getElementById("cfgBrandName").value = s.brandName || "";
@@ -164,30 +276,29 @@ function populateContentForm() {
   document.getElementById("cfgHeroBadge").value = s.hero?.badge || "";
   document.getElementById("cfgHeroTitle").value = s.hero?.title || "";
   document.getElementById("cfgHeroSubtitle").value = s.hero?.subtitle || "";
+
+  document.getElementById("cfgDownloadsTitle").value =
+    s.downloadsSection?.title || "เลือกตัวติดตั้งตามอุปกรณ์ของคุณ";
+  document.getElementById("cfgDownloadsSubtitle").value =
+    s.downloadsSection?.subtitle || "ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุดที่ตั้งค่าไว้ในระบบหลังบ้าน";
+
+  document.getElementById("cfgFeaturesTitle").value =
+    s.featuresSection?.title || "ความสามารถหลักของ JaecooMedia & Studio";
+  document.getElementById("cfgFeaturesSubtitle").value =
+    s.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
+
   document.getElementById("cfgSupportTitle").value = s.support?.title || "";
   document.getElementById("cfgSupportDesc").value = s.support?.description || "";
+  document.getElementById("cfgPromptPayNumber").value = s.support?.promptPayNumber || "085-070-7629";
+  document.getElementById("cfgPromptPayName").value = s.support?.promptPayName || "ผู้พัฒนา JaecooMedia";
+  document.getElementById("cfgThankYouNote").value = s.support?.thankYouNote || "";
   document.getElementById("cfgSupportContactText").value = s.support?.contactText || "";
   document.getElementById("cfgSupportContactUrl").value = s.support?.contactUrl || "";
   document.getElementById("cfgSupportQr").value = s.support?.qrImage || "";
   document.getElementById("cfgFooterText").value = s.footerText || "";
 
-  const fWrap = document.getElementById("featuresEditor");
-  fWrap.innerHTML = (s.features || [])
-    .map(
-      (f, idx) => `
-      <div class="form-row-2" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
-        <div class="field">
-          <label>หัวข้อการ์ด #${idx + 1}</label>
-          <input class="input feat-title" data-idx="${idx}" value="${escapeHtml(f.title)}" />
-        </div>
-        <div class="field">
-          <label>คำอธิบาย #${idx + 1}</label>
-          <input class="input feat-desc" data-idx="${idx}" value="${escapeHtml(f.description)}" />
-        </div>
-      </div>
-    `
-    )
-    .join("");
+  if (!Array.isArray(s.features)) s.features = [];
+  renderFeaturesEditor();
 }
 
 function collectContentForm() {
@@ -204,46 +315,161 @@ function collectContentForm() {
     title: document.getElementById("cfgHeroTitle").value.trim(),
     subtitle: document.getElementById("cfgHeroSubtitle").value.trim()
   };
+  s.downloadsSection = {
+    title: document.getElementById("cfgDownloadsTitle").value.trim(),
+    subtitle: document.getElementById("cfgDownloadsSubtitle").value.trim()
+  };
+  s.featuresSection = {
+    title: document.getElementById("cfgFeaturesTitle").value.trim(),
+    subtitle: document.getElementById("cfgFeaturesSubtitle").value.trim()
+  };
   s.support = {
     title: document.getElementById("cfgSupportTitle").value.trim(),
     description: document.getElementById("cfgSupportDesc").value.trim(),
+    promptPayNumber: document.getElementById("cfgPromptPayNumber").value.trim(),
+    promptPayName: document.getElementById("cfgPromptPayName").value.trim(),
+    thankYouNote: document.getElementById("cfgThankYouNote").value.trim(),
     contactText: document.getElementById("cfgSupportContactText").value.trim(),
     contactUrl: document.getElementById("cfgSupportContactUrl").value.trim(),
     qrImage: document.getElementById("cfgSupportQr").value.trim()
   };
   s.footerText = document.getElementById("cfgFooterText").value.trim();
-
-  const titles = document.querySelectorAll(".feat-title");
-  const descs = document.querySelectorAll(".feat-desc");
-  s.features = Array.from(titles).map((el, i) => ({
-    title: el.value.trim(),
-    description: descs[i]?.value.trim() || ""
-  }));
 }
 
-function renderHowtoEditor() {
+function renderCategoriesEditor() {
+  const wrap = document.getElementById("categoriesEditorList");
+  const cats = siteData.howto.categories || [];
+
+  wrap.innerHTML = cats
+    .map(
+      (c, idx) => `
+      <div class="glass-card" style="padding:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+          <strong style="font-size:11.5px;">หมวดหมู่ #${idx + 1} <span style="color:var(--muted);font-weight:500;">(ID: ${escapeHtml(c.id)})</span></strong>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="btn btn-sm cat-up" data-idx="${idx}">↑</button>
+            <button type="button" class="btn btn-sm cat-down" data-idx="${idx}">↓</button>
+            <button type="button" class="btn btn-sm btn-danger cat-del" data-idx="${idx}">ลบ</button>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>ไอคอน</label>
+            <input class="input cat-icon" data-idx="${idx}" value="${escapeHtml(c.icon || "")}" placeholder="🚗" />
+          </div>
+          <div class="field">
+            <label>ชื่อหมวดหมู่</label>
+            <input class="input cat-title" data-idx="${idx}" value="${escapeHtml(c.title || "")}" placeholder="เช่น 1. เตรียมรถและ Wi-Fi" />
+          </div>
+          <div class="field">
+            <label>คำอธิบายสั้น</label>
+            <input class="input cat-desc" data-idx="${idx}" value="${escapeHtml(c.description || "")}" placeholder="อธิบายสั้นๆ..." />
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  wrap.querySelectorAll(".cat-icon").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].icon = e.target.value;
+      refreshCategoryDropdownsOnly();
+    })
+  );
+  wrap.querySelectorAll(".cat-title").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].title = e.target.value;
+      refreshCategoryDropdownsOnly();
+    })
+  );
+  wrap.querySelectorAll(".cat-desc").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".cat-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
+        renderHowtoEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".cat-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < cats.length - 1) {
+        [cats[i + 1], cats[i]] = [cats[i], cats[i + 1]];
+        renderHowtoEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".cat-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      if (cats.length <= 1) {
+        showToast("ต้องมีอย่างน้อย 1 หมวดหมู่");
+        return;
+      }
+      const idx = Number(el.dataset.idx);
+      const removedId = cats[idx].id;
+      cats.splice(idx, 1);
+      const fallbackId = cats[0].id;
+      (siteData.howto.steps || []).forEach((s) => {
+        if (s.category === removedId) s.category = fallbackId;
+      });
+      renderHowtoEditor();
+    })
+  );
+}
+
+function refreshCategoryDropdownsOnly() {
   const cats = siteData.howto.categories || [];
   const filterSelect = document.getElementById("howtoFilterCat");
   const currentFilter = filterSelect.value || "all";
   filterSelect.innerHTML =
     `<option value="all">ทั้งหมดทุกหมวดหมู่</option>` +
     cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</option>`).join("");
-  filterSelect.value = currentFilter;
+  filterSelect.value = cats.some((c) => c.id === currentFilter) ? currentFilter : "all";
 
+  document.querySelectorAll(".step-cat").forEach((sel) => {
+    const val = sel.value;
+    sel.innerHTML = cats
+      .map((c) => `<option value="${escapeHtml(c.id)}" ${val === c.id ? "selected" : ""}>${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</option>`)
+      .join("");
+  });
+}
+
+function renderHowtoEditor() {
+  renderCategoriesEditor();
+
+  const cats = siteData.howto.categories || [];
+  const filterSelect = document.getElementById("howtoFilterCat");
+  const currentFilter = filterSelect.value || "all";
+  filterSelect.innerHTML =
+    `<option value="all">ทั้งหมดทุกหมวดหมู่</option>` +
+    cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</option>`).join("");
+  filterSelect.value = currentFilter === "all" || cats.some((c) => c.id === currentFilter) ? currentFilter : "all";
+
+  const activeFilter = filterSelect.value;
   const list = document.getElementById("stepsEditorList");
   const steps = siteData.howto.steps || [];
 
   list.innerHTML = steps
     .map((st, idx) => {
-      if (currentFilter !== "all" && st.category !== currentFilter) return "";
+      if (activeFilter !== "all" && st.category !== activeFilter) return "";
       const catOptions = cats
-        .map((c) => `<option value="${escapeHtml(c.id)}" ${st.category === c.id ? "selected" : ""}>${escapeHtml(c.title)}</option>`)
+        .map((c) => `<option value="${escapeHtml(c.id)}" ${st.category === c.id ? "selected" : ""}>${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</option>`)
         .join("");
+      const imgPreview = st.imageUrl
+        ? `<img src="${escapeHtml(st.imageUrl)}" alt="step" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        : "";
       return `
-        <div class="glass-card" style="padding:18px;" data-step-idx="${idx}">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+        <div class="glass-card" style="padding:14px;" data-step-idx="${idx}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
             <strong>Step #${idx + 1}</strong>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:5px;">
               <button type="button" class="btn btn-sm step-up" data-idx="${idx}">↑</button>
               <button type="button" class="btn btn-sm step-down" data-idx="${idx}">↓</button>
               <button type="button" class="btn btn-sm btn-danger step-del" data-idx="${idx}">ลบ</button>
@@ -280,8 +506,9 @@ function renderHowtoEditor() {
             <div class="form-row-2">
               <div class="field">
                 <label>ลิงก์รูปภาพประกอบ (หรืออัปโหลดรูป)</label>
-                <div style="display:flex;gap:6px;">
-                  <input class="input step-img" data-idx="${idx}" value="${escapeHtml(st.imageUrl || "")}" placeholder="/api/files/images/..." />
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${imgPreview}
+                  <input class="input step-img" data-idx="${idx}" value="${escapeHtml(st.imageUrl || "")}" placeholder="./assets/step1.png หรือ https://..." />
                   <label class="btn btn-sm" style="white-space:nowrap;">
                     อัปโหลด
                     <input type="file" accept="image/*" class="step-img-upload" data-idx="${idx}" hidden />
@@ -375,24 +602,42 @@ function renderHowtoEditor() {
     })
   );
 
-  // FAQs
+  // FAQs (with Image Support!)
   const faqWrap = document.getElementById("faqsEditorList");
   const faqs = siteData.howto.faqs || [];
   faqWrap.innerHTML = faqs
-    .map(
-      (f, idx) => `
-      <div class="glass-card" style="padding:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong>FAQ #${idx + 1}</strong>
-          <button type="button" class="btn btn-sm btn-danger faq-del" data-idx="${idx}">ลบ</button>
+    .map((f, idx) => {
+      const faqImgPreview = f.imageUrl
+        ? `<img src="${escapeHtml(f.imageUrl)}" alt="faq" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        : "";
+      return `
+        <div class="glass-card" style="padding:13px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>FAQ #${idx + 1}</strong>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn btn-sm faq-up" data-idx="${idx}">↑</button>
+              <button type="button" class="btn btn-sm faq-down" data-idx="${idx}">↓</button>
+              <button type="button" class="btn btn-sm btn-danger faq-del" data-idx="${idx}">ลบ</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question || "")}" placeholder="คำถาม" />
+            <textarea class="textarea faq-a" data-idx="${idx}" placeholder="คำตอบ">${escapeHtml(f.answer || "")}</textarea>
+            <div class="field">
+              <label>รูปภาพประกอบ FAQ (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
+              <div style="display:flex;gap:6px;align-items:center;">
+                ${faqImgPreview}
+                <input class="input faq-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/faq1.png หรือ https://..." />
+                <label class="btn btn-sm" style="white-space:nowrap;">
+                  อัปโหลด
+                  <input type="file" accept="image/*" class="faq-img-upload" data-idx="${idx}" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="form-grid">
-          <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question)}" placeholder="คำถาม" />
-          <textarea class="textarea faq-a" data-idx="${idx}" placeholder="คำตอบ">${escapeHtml(f.answer)}</textarea>
-        </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 
   faqWrap.querySelectorAll(".faq-q").forEach((el) =>
@@ -405,12 +650,67 @@ function renderHowtoEditor() {
       faqs[Number(e.target.dataset.idx)].answer = e.target.value;
     })
   );
+  faqWrap.querySelectorAll(".faq-img").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      faqs[Number(e.target.dataset.idx)].imageUrl = e.target.value;
+    })
+  );
+  faqWrap.querySelectorAll(".faq-img-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      const idx = Number(e.target.dataset.idx);
+      if (!f) return;
+      try {
+        showToast("กำลังอัปโหลดรูป FAQ...");
+        const out = await uploadFileWithProgress(f, "images");
+        faqs[idx].imageUrl = out.url;
+        renderHowtoEditor();
+        showToast("อัปโหลดรูป FAQ สำเร็จ กดบันทึกเพื่อเผยแพร่");
+      } catch (err) {
+        showToast(`อัปโหลดไม่สำเร็จ (ถ้าไม่ได้ใช้ R2 ให้วางรูปใน web/assets/ แล้วใส่ ./assets/ชื่อไฟล์): ${err.message}`, 4500);
+      }
+    })
+  );
+  faqWrap.querySelectorAll(".faq-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [faqs[i - 1], faqs[i]] = [faqs[i], faqs[i - 1]];
+        renderHowtoEditor();
+      }
+    })
+  );
+  faqWrap.querySelectorAll(".faq-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < faqs.length - 1) {
+        [faqs[i + 1], faqs[i]] = [faqs[i], faqs[i + 1]];
+        renderHowtoEditor();
+      }
+    })
+  );
   faqWrap.querySelectorAll(".faq-del").forEach((el) =>
     el.addEventListener("click", () => {
       faqs.splice(Number(el.dataset.idx), 1);
       renderHowtoEditor();
     })
   );
+}
+
+function resetReleaseForm() {
+  editingReleaseId = null;
+  pendingFile = null;
+  selectedExternalSize = 0;
+  document.getElementById("releaseFormTitle").textContent = "➕ เพิ่มไฟล์เวอร์ชันใหม่";
+  document.getElementById("cancelEditReleaseBtn").style.display = "none";
+  document.getElementById("addReleaseBtn").textContent = "🚀 บันทึกและเพิ่มเวอร์ชันนี้";
+  document.getElementById("relVersion").value = "";
+  document.getElementById("relLabel").value = "";
+  document.getElementById("relReq").value = "";
+  document.getElementById("relChangelog").value = "";
+  document.getElementById("relExternalUrl").value = "";
+  document.getElementById("selectedFileInfo").textContent =
+    "ระบบจะอัปโหลดขึ้น Storage (ถ้าใช้ R2/Local) หรือใช้ปุ่มดึงจาก GitHub Releases ด้านล่าง";
 }
 
 function renderReleasesTable() {
@@ -434,18 +734,20 @@ function renderReleasesTable() {
           <td>${statusBadge}</td>
           <td>${meta.icon} ${escapeHtml(meta.name)}</td>
           <td>
-            <div style="font-weight:700;">${escapeHtml(item.fileName)} <span class="badge cyan">v${escapeHtml(item.version)}</span> ${availText}</div>
-            <div style="font-size:12px;color:var(--muted);">${escapeHtml(item.changelog || "")}</div>
+            <div style="font-weight:700;">${escapeHtml(item.label || item.fileName)} <span class="badge cyan">v${escapeHtml(item.version)}</span> ${availText}</div>
+            <div style="font-size:10.5px;color:var(--muted);">${escapeHtml(item.fileName)} • ${escapeHtml(item.requirements || "")}</div>
+            <div style="font-size:10.5px;color:var(--muted);">${escapeHtml(item.changelog || "")}</div>
           </td>
-          <td>${formatBytes(item.sizeBytes, item.available !== false)}<div style="font-size:11px;color:var(--muted);">${formatDateTh(item.uploadedAt)}</div></td>
+          <td>${formatBytes(item.sizeBytes, item.available !== false)}<div style="font-size:10px;color:var(--muted);">${formatDateTh(item.uploadedAt)}</div></td>
           <td>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm edit-rel-btn" data-id="${escapeHtml(item.id)}">✏️ แก้ไข</button>
               ${
                 isActive
                   ? ""
                   : `<button type="button" class="btn btn-sm btn-mint set-active-btn" data-id="${escapeHtml(item.id)}" data-platform="${escapeHtml(item.platform)}">ตั้งเป็นตัวหลัก</button>`
               }
-              <a class="btn btn-sm" href="${escapeHtml(item.downloadUrl)}" target="_blank">ทดสอบโหลด</a>
+              <a class="btn btn-sm" href="${escapeHtml(item.downloadUrl)}" target="_blank">โหลด</a>
               <button type="button" class="btn btn-sm btn-danger del-rel-btn" data-id="${escapeHtml(item.id)}">ลบ</button>
             </div>
           </td>
@@ -454,15 +756,34 @@ function renderReleasesTable() {
     })
     .join("");
 
+  tbody.querySelectorAll(".edit-rel-btn").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      const item = siteData.releases.items.find((x) => x.id === id);
+      if (!item) return;
+      editingReleaseId = id;
+      selectedExternalSize = item.sizeBytes || 0;
+      document.getElementById("releaseFormTitle").textContent = `✏️ แก้ไขรายการ: ${item.fileName}`;
+      document.getElementById("cancelEditReleaseBtn").style.display = "inline-flex";
+      document.getElementById("addReleaseBtn").textContent = "💾 บันทึกการแก้ไขรายการนี้";
+      document.getElementById("relPlatform").value = item.platform;
+      document.getElementById("relVersion").value = item.version || "";
+      document.getElementById("relLabel").value = item.label || "";
+      document.getElementById("relReq").value = item.requirements || "";
+      document.getElementById("relChangelog").value = item.changelog || "";
+      document.getElementById("relExternalUrl").value = item.downloadUrl || "";
+      document.getElementById("relSetActiveNow").checked = siteData.releases.active[item.platform] === item.id;
+      document.getElementById("panel-releases").scrollIntoView({ behavior: "smooth" });
+    })
+  );
+
   tbody.querySelectorAll(".set-active-btn").forEach((btn) =>
     btn.addEventListener("click", async () => {
       const id = btn.dataset.id;
       const platform = btn.dataset.platform;
       siteData.releases.active[platform] = id;
       const chosen = siteData.releases.items.find((x) => x.id === id);
-      if (chosen) {
-        chosen.available = true;
-      }
+      if (chosen) chosen.available = true;
       renderReleasesTable();
       try {
         await saveSiteDataToServer();
@@ -502,14 +823,38 @@ function bindEvents() {
     }
   });
 
+  document.getElementById("addFeatureBtn").addEventListener("click", () => {
+    if (!Array.isArray(siteData.site.features)) siteData.site.features = [];
+    siteData.site.features.push({
+      title: "✨ ฟีเจอร์ใหม่",
+      description: "คำอธิบายจุดเด่น...",
+      imageUrl: ""
+    });
+    renderFeaturesEditor();
+  });
+
+  document.getElementById("addCategoryBtn").addEventListener("click", () => {
+    if (!Array.isArray(siteData.howto.categories)) siteData.howto.categories = [];
+    const n = siteData.howto.categories.length + 1;
+    siteData.howto.categories.push({
+      id: `cat_${Date.now()}`,
+      title: `${n}. หมวดหมู่ใหม่`,
+      icon: "📌",
+      description: "คำอธิบายหมวดหมู่..."
+    });
+    renderHowtoEditor();
+  });
+
   document.getElementById("howtoFilterCat").addEventListener("change", renderHowtoEditor);
   document.getElementById("relFilterPlatform").addEventListener("change", renderReleasesTable);
+  document.getElementById("cancelEditReleaseBtn").addEventListener("click", resetReleaseForm);
 
   document.getElementById("addStepBtn").addEventListener("click", () => {
     const selectedCat = document.getElementById("howtoFilterCat").value;
+    const defaultCat = siteData.howto.categories?.[0]?.id || "prepare";
     siteData.howto.steps.push({
       id: `step_${Date.now()}`,
-      category: selectedCat !== "all" ? selectedCat : "prepare",
+      category: selectedCat !== "all" ? selectedCat : defaultCat,
       title: "ขั้นตอนใหม่",
       body: "ใส่คำอธิบายสำหรับผู้ใช้...",
       callout: "",
@@ -524,7 +869,8 @@ function bindEvents() {
     siteData.howto.faqs.push({
       id: `faq_${Date.now()}`,
       question: "คำถามใหม่?",
-      answer: "คำตอบ..."
+      answer: "คำตอบ...",
+      imageUrl: ""
     });
     renderHowtoEditor();
   });
@@ -575,7 +921,7 @@ function bindEvents() {
     box.style.display = "block";
     box.textContent = "กำลังดึงรายการไฟล์จาก github.com/pgbizarre/JaecooMedia ...";
     try {
-      const res = await fetch("https://api.github.com/repos/pgbizarre/JaecooMedia/releases?per_page=5");
+      const res = await fetch("https://api.github.com/repos/pgbizarre/JaecooMedia/releases?per_page=10");
       if (!res.ok) throw new Error(`GitHub API ${res.status}`);
       const releases = await res.json();
       const rows = [];
@@ -596,7 +942,7 @@ function bindEvents() {
       box.innerHTML = rows
         .map(
           (a) =>
-            `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);gap:8px;">
+            `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);gap:8px;">
               <span><strong>${escapeHtml(a.name)}</strong> (${escapeHtml(a.tag)} • ${formatBytes(a.size)})</span>
               <button type="button" class="btn btn-sm pick-gh-asset" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-size="${a.size || 0}">ใช้ไฟล์นี้</button>
             </div>`
@@ -618,7 +964,7 @@ function bindEvents() {
     }
   });
 
-  // Add release
+  // Add or Save Edited Release
   document.getElementById("addReleaseBtn").addEventListener("click", async () => {
     const platform = document.getElementById("relPlatform").value;
     const version = document.getElementById("relVersion").value.trim() || "1.0.0";
@@ -628,7 +974,7 @@ function bindEvents() {
     const externalUrl = document.getElementById("relExternalUrl").value.trim();
     const setActiveNow = document.getElementById("relSetActiveNow").checked;
 
-    if (!pendingFile && !externalUrl) {
+    if (!editingReleaseId && !pendingFile && !externalUrl) {
       showToast("กรุณาเลือกไฟล์ที่จะอัปโหลด หรือวางลิงก์ไฟล์ภายนอก");
       return;
     }
@@ -648,34 +994,48 @@ function bindEvents() {
         sizeBytes = up.sizeBytes || pendingFile.size;
       }
 
-      const id = `rel_${platform}_${Date.now()}`;
-      siteData.releases.items.unshift({
-        id,
-        platform,
-        label,
-        fileName,
-        version,
-        sizeBytes,
-        sha256,
-        downloadUrl,
-        changelog,
-        requirements: req,
-        available: true,
-        uploadedAt: new Date().toISOString()
-      });
-
-      if (setActiveNow) {
-        siteData.releases.active[platform] = id;
+      if (editingReleaseId) {
+        const target = siteData.releases.items.find((x) => x.id === editingReleaseId);
+        if (target) {
+          target.platform = platform;
+          target.version = version;
+          target.label = label;
+          target.requirements = req;
+          target.changelog = changelog;
+          if (downloadUrl) {
+            target.downloadUrl = downloadUrl;
+            target.fileName = fileName || target.fileName;
+            target.available = true;
+          }
+          if (sizeBytes > 0) target.sizeBytes = sizeBytes;
+          if (setActiveNow) siteData.releases.active[platform] = target.id;
+        }
+      } else {
+        const id = `rel_${platform}_${Date.now()}`;
+        siteData.releases.items.unshift({
+          id,
+          platform,
+          label,
+          fileName,
+          version,
+          sizeBytes,
+          sha256,
+          downloadUrl,
+          changelog,
+          requirements: req,
+          available: true,
+          uploadedAt: new Date().toISOString()
+        });
+        if (setActiveNow) {
+          siteData.releases.active[platform] = id;
+        }
       }
 
-      pendingFile = null;
-      selectedExternalSize = 0;
-      document.getElementById("selectedFileInfo").textContent = "อัปโหลดเรียบร้อย!";
-      document.getElementById("relExternalUrl").value = "";
+      resetReleaseForm();
       renderReleasesTable();
       await saveSiteDataToServer();
     } catch (err) {
-      showToast(`เพิ่มไฟล์ไม่สำเร็จ: ${err.message}`);
+      showToast(`บันทึกเวอร์ชันไม่สำเร็จ: ${err.message}`);
     }
   });
 

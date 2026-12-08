@@ -25,8 +25,9 @@
       </a>
 
       <nav class="nav-links">
-        <a class="nav-link" href="./index.html">ดูหน้าเว็บหลัก</a>
-        <a class="nav-link" href="./how-to.html">ดูหน้า How-To</a>
+        <a class="nav-link" href="./index.html">หน้าแรก</a>
+        <a class="nav-link" href="./how-to.html">How-To</a>
+        <a class="nav-link nav-link-coffee" href="./coffee.html">☕ Coffee</a>
       </nav>
 
       <div class="nav-actions">
@@ -39,10 +40,10 @@
 
   <main class="container">
     <!-- Login Gate -->
-    <section id="adminLoginCard" class="glass-card" style="max-width:460px;margin:48px auto;padding:30px;">
+    <section id="adminLoginCard" class="glass-card" style="max-width:400px;margin:36px auto;padding:24px;">
       <span class="badge">Admin Access</span>
-      <h1 style="font-size:24px;margin:12px 0 8px;">เข้าสู่ระบบจัดการเว็บ</h1>
-      <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">
+      <h1 style="font-size:19px;margin:10px 0 6px;">เข้าสู่ระบบจัดการเว็บ</h1>
+      <p style="color:var(--muted);font-size:11.5px;margin-bottom:14px;">
         กรอก Admin Password / Token ที่ตั้งค่าไว้ใน Server หรือ Cloudflare Pages (ค่าเริ่มต้นสำหรับทดสอบบนเครื่อง: <code>jaecoo2026</code>)
       </p>
       <div class="form-grid">
@@ -61,16 +62,16 @@
         <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To &amp; FAQ</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
         <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
-        <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+        <hr style="border:none;border-top:1px solid var(--border);margin:5px 0;" />
         <button id="logoutBtn" class="admin-nav-btn" style="color:#fda4af;">🚪 ออกจากระบบ</button>
       </aside>
 
       <div class="glass-card admin-panel">
         <!-- Panel 1: Site Content -->
         <div id="panel-content" class="admin-tab-panel">
-          <h2 style="margin-bottom:6px;">แก้ไขข้อความบนหน้าเว็บ</h2>
-          <p style="color:var(--muted);font-size:13px;margin-bottom:20px;">
-            แก้ไขเสร็จแล้วกดปุ่ม "บันทึกการเปลี่ยนแปลง" มุมขวาบนเพื่ออัปเดตหน้าเว็บทันที
+          <h2 style="font-size:16px;margin-bottom:4px;">แก้ไขข้อความบนหน้าเว็บ</h2>
+          <p style="color:var(--muted);font-size:11.5px;margin-bottom:14px;">
+            แก้ไขเสร็จแล้วกดปุ่ม "💾 บันทึกการเปลี่ยนแปลง" มุมขวาบนเพื่ออัปเดตหน้าเว็บทันที
           </p>
 
           <div class="form-grid">
@@ -85,10 +86,10 @@
               </div>
             </div>
 
-            <div class="glass-card" style="padding:16px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="glass-card" style="padding:13px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                 <strong>แถบประกาศด้านบน (Announcement Banner)</strong>
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
                   <input id="cfgAnnEnabled" type="checkbox" /> เปิดแสดงผล
                 </label>
               </div>
@@ -108,34 +109,83 @@
               </div>
             </div>
 
-            <div class="field">
-              <label>Hero Badge (ป้ายเล็กเหนือหัวข้อ)</label>
-              <input id="cfgHeroBadge" class="input" type="text" />
-            </div>
-            <div class="field">
-              <label>Hero Title (หัวข้อใหญ่หน้าแรก)</label>
-              <input id="cfgHeroTitle" class="input" type="text" />
-            </div>
-            <div class="field">
-              <label>Hero Subtitle (คำโปรยใต้หัวข้อ)</label>
-              <textarea id="cfgHeroSubtitle" class="textarea"></textarea>
+            <div class="glass-card" style="padding:13px;">
+              <strong style="display:block;margin-bottom:8px;">ส่วนหัวหน้าแรก (Hero Section)</strong>
+              <div class="form-grid">
+                <div class="field">
+                  <label>Hero Badge (ป้ายเล็กเหนือหัวข้อ)</label>
+                  <input id="cfgHeroBadge" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>Hero Title (หัวข้อใหญ่หน้าแรก)</label>
+                  <input id="cfgHeroTitle" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>Hero Subtitle (คำโปรยใต้หัวข้อ)</label>
+                  <textarea id="cfgHeroSubtitle" class="textarea"></textarea>
+                </div>
+              </div>
             </div>
 
-            <div class="glass-card" style="padding:16px;">
-              <strong style="display:block;margin-bottom:10px;">จุดเด่น / ฟีเจอร์ (4 การ์ดหน้าแรก)</strong>
+            <div class="glass-card" style="padding:13px;">
+              <strong style="display:block;margin-bottom:8px;">ส่วนหัว "เลือกตัวติดตั้งตามอุปกรณ์ของคุณ"</strong>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>หัวข้อส่วนดาวน์โหลด</label>
+                  <input id="cfgDownloadsTitle" class="input" type="text" placeholder="เช่น เลือกตัวติดตั้งตามอุปกรณ์ของคุณ" />
+                </div>
+                <div class="field">
+                  <label>คำอธิบายใต้หัวข้อส่วนดาวน์โหลด</label>
+                  <input id="cfgDownloadsSubtitle" class="input" type="text" placeholder="เช่น ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุด..." />
+                </div>
+              </div>
+              <p style="font-size:10.5px;color:var(--muted);margin-top:6px;">
+                * หากต้องการแก้ชื่อ/คำอธิบายในการ์ดดาวน์โหลดแต่ละแพลตฟอร์ม (Mac / Windows / Android) สามารถกดปุ่ม ✏️ แก้ไข ในแท็บ "ไฟล์ Install &amp; สลับเวอร์ชัน" ได้เลย
+              </p>
+            </div>
+
+            <div class="glass-card" style="padding:13px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+                <strong>จุดเด่น / ฟีเจอร์หน้าแรก (เพิ่ม-ลด และใส่รูปได้)</strong>
+                <button type="button" id="addFeatureBtn" class="btn btn-primary btn-sm">➕ เพิ่มการ์ดฟีเจอร์</button>
+              </div>
+              <div class="form-row-2" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>หัวข้อส่วนฟีเจอร์</label>
+                  <input id="cfgFeaturesTitle" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>คำอธิบายส่วนฟีเจอร์</label>
+                  <input id="cfgFeaturesSubtitle" class="input" type="text" />
+                </div>
+              </div>
               <div id="featuresEditor" class="form-grid"></div>
             </div>
 
-            <div class="glass-card" style="padding:16px;">
-              <strong style="display:block;margin-bottom:10px;">ส่วนสนับสนุน &amp; ติดต่อ</strong>
+            <div class="glass-card" style="padding:13px;">
+              <strong style="display:block;margin-bottom:8px;">หน้า ☕ Buy Me a Coffee &amp; ส่วนสนับสนุน</strong>
               <div class="form-grid">
                 <div class="field">
-                  <label>หัวข้อ</label>
+                  <label>หัวข้อหน้าสนับสนุน</label>
                   <input id="cfgSupportTitle" class="input" type="text" />
                 </div>
                 <div class="field">
-                  <label>คำอธิบาย</label>
+                  <label>คำอธิบายหน้าสนับสนุน</label>
                   <textarea id="cfgSupportDesc" class="textarea"></textarea>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>เบอร์ / รหัส PromptPay</label>
+                    <input id="cfgPromptPayNumber" class="input" type="text" placeholder="เช่น 085-070-7629" />
+                  </div>
+                  <div class="field">
+                    <label>ชื่อบัญชี / ผู้รับ</label>
+                    <input id="cfgPromptPayName" class="input" type="text" placeholder="เช่น ผู้พัฒนา JaecooMedia" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>ข้อความขอบคุณ (กล่องสีฟ้าในหน้า Coffee)</label>
+                  <input id="cfgThankYouNote" class="input" type="text" />
                 </div>
                 <div class="form-row-2">
                   <div class="field">
@@ -148,8 +198,8 @@
                   </div>
                 </div>
                 <div class="field">
-                  <label>รูป QR Code (URL หรืออัปโหลดรูปใหม่)</label>
-                  <div style="display:flex;gap:8px;">
+                  <label>รูป QR Code (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
+                  <div style="display:flex;gap:6px;">
                     <input id="cfgSupportQr" class="input" type="text" />
                     <label class="btn btn-sm" style="white-space:nowrap;">
                       อัปโหลดรูป
@@ -169,37 +219,57 @@
 
         <!-- Panel 2: How-To & FAQ -->
         <div id="panel-howto" class="admin-tab-panel" style="display:none;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-            <div>
-              <h2>จัดการคู่มือ How-To และ FAQ</h2>
-              <p style="color:var(--muted);font-size:13px;">เพิ่ม ลบ สลับลำดับขั้นตอน และอัปโหลดรูปภาพประกอบได้ทันที</p>
+          <!-- Category Manager -->
+          <div class="glass-card" style="padding:14px;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <div>
+                <h2 style="font-size:15px;">🗂 จัดการหมวดหมู่ (ตัวกรองตามหมวดหมู่ How-To)</h2>
+                <p style="color:var(--muted);font-size:11px;">เพิ่ม-ลด แก้ไขชื่อ ไอคอน หรือสลับลำดับปุ่มหมวดหมู่บนหน้า How-To</p>
+              </div>
+              <button type="button" id="addCategoryBtn" class="btn btn-primary btn-sm">➕ เพิ่มหมวดหมู่ใหม่</button>
             </div>
-            <button id="addStepBtn" class="btn btn-primary btn-sm">➕ เพิ่มขั้นตอนใหม่</button>
+            <div id="categoriesEditorList" class="form-grid"></div>
           </div>
 
-          <div class="field" style="margin-bottom:16px;max-width:320px;">
+          <!-- Steps Manager -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:15px;">📖 จัดการขั้นตอน How-To</h2>
+              <p style="color:var(--muted);font-size:11px;">เพิ่ม ลบ สลับลำดับขั้นตอน และใส่รูปภาพประกอบได้ทันที</p>
+            </div>
+            <button type="button" id="addStepBtn" class="btn btn-primary btn-sm">➕ เพิ่มขั้นตอนใหม่</button>
+          </div>
+
+          <div class="field" style="margin-bottom:12px;max-width:280px;">
             <label>กรองตามหมวดหมู่</label>
             <select id="howtoFilterCat" class="select"></select>
           </div>
 
-          <div id="stepsEditorList" class="form-grid" style="margin-bottom:28px;"></div>
+          <div id="stepsEditorList" class="form-grid" style="margin-bottom:24px;"></div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3>จัดการคำถามที่พบบ่อย (FAQ)</h3>
-            <button id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
+          <!-- FAQ Manager -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div>
+              <h3 style="font-size:15px;">❓ จัดการคำถามที่พบบ่อย (FAQ)</h3>
+              <p style="color:var(--muted);font-size:11px;">รองรับการเพิ่มรูปภาพประกอบในคำตอบแต่ละข้อ</p>
+            </div>
+            <button type="button" id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
           </div>
           <div id="faqsEditorList" class="form-grid"></div>
         </div>
 
         <!-- Panel 3: Releases & File Switcher -->
         <div id="panel-releases" class="admin-tab-panel" style="display:none;">
-          <h2 style="margin-bottom:6px;">จัดการไฟล์ Download &amp; สลับเวอร์ชันหลัก</h2>
-          <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">
-            อัปโหลดไฟล์ <code>.dmg</code>, <code>.exe</code>, <code>.apk</code> ขึ้นที่เก็บไฟล์ (Cloudflare R2 / Local Server) หรือวางลิงก์จาก GitHub Releases แล้วกด <strong>ตั้งเป็นตัวหลัก</strong> เพื่อเปลี่ยนไฟล์หน้าเว็บทันที
+          <h2 style="font-size:16px;margin-bottom:4px;">จัดการไฟล์ Download &amp; สลับเวอร์ชันหลัก</h2>
+          <p style="color:var(--muted);font-size:11.5px;margin-bottom:14px;">
+            อัปโหลดไฟล์ <code>.dmg</code>, <code>.exe</code>, <code>.apk</code> หรือดึงลิงก์จาก GitHub Releases แล้วกด <strong>ตั้งเป็นตัวหลัก</strong> เพื่อเปลี่ยนไฟล์หน้าเว็บทันที
           </p>
 
-          <div class="glass-card" style="padding:20px;margin-bottom:22px;">
-            <strong style="display:block;margin-bottom:12px;">➕ เพิ่มไฟล์เวอร์ชันใหม่</strong>
+          <div class="glass-card" style="padding:16px;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+              <strong id="releaseFormTitle">➕ เพิ่มไฟล์เวอร์ชันใหม่</strong>
+              <button type="button" id="cancelEditReleaseBtn" class="btn btn-sm" style="display:none;">ยกเลิกการแก้ไข</button>
+            </div>
             <div class="form-grid">
               <div class="form-row-2">
                 <div class="field">
@@ -219,23 +289,23 @@
 
               <div class="form-row-2">
                 <div class="field">
-                  <label>ชื่อแสดงบนการ์ด</label>
+                  <label>ชื่อแสดงบนการ์ดหน้าแรก</label>
                   <input id="relLabel" class="input" type="text" placeholder="เช่น JaecooStudio สำหรับ Windows" />
                 </div>
                 <div class="field">
-                  <label>ความต้องการระบบ</label>
+                  <label>ความต้องการระบบ (ใต้ชื่อการ์ด)</label>
                   <input id="relReq" class="input" type="text" placeholder="เช่น Windows 10 / 11 (64-bit)" />
                 </div>
               </div>
 
               <div class="field">
-                <label>บันทึกการเปลี่ยนแปลง (Changelog)</label>
+                <label>คำอธิบาย / บันทึกการเปลี่ยนแปลง (แสดงบนการ์ด)</label>
                 <input id="relChangelog" class="input" type="text" placeholder="เช่น เพิ่มระบบสแกนอัตโนมัติและแก้ไขบั๊ก..." />
               </div>
 
               <div class="dropzone" id="fileDropzone">
-                <div style="font-weight:700;margin-bottom:6px;">ลากไฟล์ (.dmg / .exe / .apk) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</div>
-                <div style="font-size:12.5px;color:var(--muted);" id="selectedFileInfo">ระบบจะอัปโหลดขึ้น Storage และคำนวณขนาด + SHA-256 ให้อัตโนมัติ</div>
+                <div style="font-weight:700;margin-bottom:4px;">ลากไฟล์ (.dmg / .exe / .apk) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</div>
+                <div style="font-size:11px;color:var(--muted);" id="selectedFileInfo">ระบบจะอัปโหลดขึ้น Storage (ถ้าใช้ R2/Local) หรือใช้ปุ่มดึงจาก GitHub Releases ด้านล่าง</div>
                 <input id="relFileInput" type="file" hidden />
               </div>
 
@@ -245,27 +315,27 @@
 
               <div class="field">
                 <label>หรือระบุลิงก์ไฟล์ภายนอกเอง (เช่น ลิงก์จาก GitHub Releases)</label>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <input id="relExternalUrl" class="input" style="flex:1;min-width:240px;" type="url" placeholder="https://github.com/pgbizarre/JaecooMedia/releases/download/..." />
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <input id="relExternalUrl" class="input" style="flex:1;min-width:200px;" type="url" placeholder="https://github.com/pgbizarre/JaecooMedia/releases/download/..." />
                   <button id="fetchGithubBtn" type="button" class="btn btn-sm">🐙 ดึงจาก GitHub Releases</button>
                 </div>
               </div>
 
-              <div id="githubAssetsBox" style="display:none;background:rgba(2,6,23,0.4);padding:12px;border-radius:10px;border:1px solid var(--border);"></div>
+              <div id="githubAssetsBox" style="display:none;background:rgba(2,6,23,0.4);padding:10px;border-radius:8px;border:1px solid var(--border);"></div>
 
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
-                  <input id="relSetActiveNow" type="checkbox" checked /> ตั้งเป็นตัวหลักหน้าเว็บทันทีหลังเพิ่ม
+                <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+                  <input id="relSetActiveNow" type="checkbox" checked /> ตั้งเป็นตัวหลักหน้าเว็บทันที
                 </label>
-                <button id="addReleaseBtn" type="button" class="btn btn-primary">🚀 อัปโหลดและเพิ่มเวอร์ชันนี้</button>
+                <button id="addReleaseBtn" type="button" class="btn btn-primary">🚀 บันทึกและเพิ่มเวอร์ชันนี้</button>
               </div>
             </div>
           </div>
 
           <div class="section-header" style="margin-top:0;">
             <div>
-              <h3>รายการไฟล์ทั้งหมดในระบบ</h3>
-              <p>กด "ตั้งเป็นตัวหลัก" เพื่อสลับไฟล์ที่ให้ผู้ใช้ดาวน์โหลดบนหน้าแรก (สามารถ Rollback กลับได้ตลอด)</p>
+              <h3 style="font-size:14.5px;">รายการไฟล์ทั้งหมดในระบบ</h3>
+              <p>กด "✏️ แก้ไข" เพื่อแก้ข้อความในการ์ด หรือกด "ตั้งเป็นตัวหลัก" เพื่อสลับไฟล์หน้าแรก</p>
             </div>
             <select id="relFilterPlatform" class="select" style="width:auto;">
               <option value="all">ทุกแพลตฟอร์ม</option>
@@ -282,7 +352,7 @@
                 <tr>
                   <th>สถานะ</th>
                   <th>แพลตฟอร์ม</th>
-                  <th>ไฟล์ &amp; เวอร์ชัน</th>
+                  <th>ไฟล์ &amp; ข้อความการ์ด</th>
                   <th>ขนาด</th>
                   <th>จัดการ</th>
                 </tr>
@@ -294,11 +364,11 @@
 
         <!-- Panel 4: Export / Import -->
         <div id="panel-backup" class="admin-tab-panel" style="display:none;">
-          <h2 style="margin-bottom:8px;">สำรองข้อมูลและนำเข้า Config</h2>
-          <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">
+          <h2 style="font-size:16px;margin-bottom:6px;">สำรองข้อมูลและนำเข้า Config</h2>
+          <p style="color:var(--muted);font-size:11.5px;margin-bottom:14px;">
             คุณสามารถ Export ค่าข้อความ How-To และรายการ Releases ทั้งหมดออกมาเป็นไฟล์ <code>site-data.json</code> เพื่อสำรองไว้ หรือ Import กลับมาได้ทันที
           </p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
             <button id="exportJsonBtn" class="btn btn-cyan">⬇️ Export site-data.json</button>
             <label class="btn">
               ⬆️ Import site-data.json
@@ -307,7 +377,7 @@
           </div>
           <div class="field">
             <label>JSON Preview</label>
-            <textarea id="rawJsonPreview" class="textarea" style="min-height:280px;font-family:monospace;font-size:12px;" readonly></textarea>
+            <textarea id="rawJsonPreview" class="textarea" style="min-height:240px;font-family:monospace;font-size:11px;" readonly></textarea>
           </div>
         </div>
       </div>
