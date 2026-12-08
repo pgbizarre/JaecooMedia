@@ -41,77 +41,38 @@
   <main class="container">
     <section class="glass-card coffee-hero">
       <div class="coffee-icon-orb">☕</div>
-      <span class="badge amber">Support Independent Developer</span>
-      <h1 id="coffeeTitle" style="font-size:clamp(19px,2.8vw,27px);margin:10px 0 8px;">สนับสนุนค่ากาแฟผู้พัฒนา (Buy Me a Coffee)</h1>
+      <span class="badge amber" id="coffeeBadge">Support Independent Developer</span>
+      <h1 id="coffeeTitle" style="font-size:clamp(19px,2.8vw,27px);margin:10px 0 8px;">สนับสนุนผู้พัฒนา</h1>
       <p id="coffeeDesc" style="color:var(--muted);font-size:12px;max-width:560px;margin:0 auto;">
-        JaecooMedia และ JaecooStudio แจกให้ใช้งานฟรีสำหรับผู้ใช้รถ Jaecoo J5 หากใช้งานแล้วถูกใจ สามารถร่วมเลี้ยงกาแฟเป็นกำลังใจในการพัฒนาต่อได้ครับ
+        JaecooMedia และ JaecooStudio แจกให้ใช้งานฟรีสำหรับผู้ใช้รถ Jaecoo J5 หากใช้งานแล้วถูกใจ สามารถร่วมสนับสนุนเป็นกำลังใจในการพัฒนาต่อได้ครับ
       </p>
     </section>
 
     <div class="coffee-layout">
-      <!-- Left: Tiers & Story -->
-      <section class="form-grid">
-        <div class="glass-card" style="padding:18px;">
-          <h2 style="font-size:14.5px;margin-bottom:4px;">เลือกแก้วกาแฟที่อยากเลี้ยง</h2>
-          <p style="font-size:11px;color:var(--muted);">เลือกจำนวนที่สะดวก แล้วสแกน PromptPay QR ทางขวามือผ่านแอปธนาคารได้เลยครับ</p>
+      <!-- Left: Story & Benefits -->
+      <section class="glass-card" style="padding:20px;">
+        <h2 id="coffeeBenefitsTitle" style="font-size:14.5px;margin-bottom:10px;">กำลังใจของคุณช่วยอะไรได้บ้าง?</h2>
+        <div id="coffeeBenefitsList" style="display:grid;gap:8px;font-size:11.5px;color:var(--muted);"></div>
 
-          <div class="tier-grid" id="tierGrid">
-            <button type="button" class="tier-card active" data-label="☕ กาแฟ 1 แก้ว" data-amount="50 บาท">
-              <div style="font-weight:700;font-size:12px;">☕ กาแฟ 1 แก้ว</div>
-              <div style="font-size:10.5px;color:var(--muted);">เติมพลังเขียนโค้ดยามดึก</div>
-              <div class="tier-price">50 บาท</div>
-            </button>
-            <button type="button" class="tier-card" data-label="☕☕ กาแฟ 2 แก้ว" data-amount="100 บาท">
-              <div style="font-weight:700;font-size:12px;">☕☕ กาแฟ 2 แก้ว</div>
-              <div style="font-size:10.5px;color:var(--muted);">จัดเต็มอัปเดตฟีเจอร์ใหม่</div>
-              <div class="tier-price">100 บาท</div>
-            </button>
-            <button type="button" class="tier-card" data-label="🥐 กาแฟ + ขนม" data-amount="200 บาท">
-              <div style="font-weight:700;font-size:12px;">🥐 กาแฟ + ขนม</div>
-              <div style="font-size:10.5px;color:var(--muted);">สนับสนุนการทดสอบบนจอรถ</div>
-              <div class="tier-price">200 บาท</div>
-            </button>
-            <button type="button" class="tier-card" data-label="💛 ตามกำลังศรัทธา" data-amount="ตามสะดวก">
-              <div style="font-weight:700;font-size:12px;">💛 ตามกำลังศรัทธา</div>
-              <div style="font-size:10.5px;color:var(--muted);">เท่าไหร่ก็เป็นกำลังใจมากๆ ครับ</div>
-              <div class="tier-price">ระบุยอดเอง</div>
-            </button>
-          </div>
+        <div class="callout info" id="coffeeThankYou" style="margin-top:14px;">
+          ขอบคุณทุกกำลังใจครับ!
         </div>
 
-        <div class="glass-card" style="padding:18px;">
-          <h3 style="font-size:13.5px;margin-bottom:8px;">กำลังใจของคุณช่วยอะไรได้บ้าง?</h3>
-          <div style="display:grid;gap:7px;font-size:11.5px;color:var(--muted);">
-            <div>✨ พัฒนาและอัปเดต <strong>JaecooMedia</strong> และ <strong>JaecooStudio</strong> ให้รองรับเฟิร์มแวร์จอรถเวอร์ชันใหม่ๆ</div>
-            <div>🛠 แก้ไขบั๊ก ปรับปรุงความเสถียรของ M3U / YouTube / Popup ลอย และโหมด Backup ก่อนเข้าศูนย์</div>
-            <div>🌐 ดูแลคู่มือ How-To และเว็บพอร์ทัลให้เพื่อนๆ ชาว Jaecoo J5 ใช้งานได้ฟรีตลอดไป</div>
-          </div>
-          <div class="callout info" id="coffeeThankYou" style="margin-top:12px;">
-            ขอบคุณทุกกำลังใจครับ!
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-            <a id="coffeeContactBtn" href="https://github.com/pgbizarre/JaecooMedia" target="_blank" rel="noopener" class="btn btn-sm">🔗 GitHub Repository</a>
-            <a href="./index.html" class="btn btn-sm">⬅️ กลับหน้าดาวน์โหลด</a>
-          </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+          <a id="coffeeContactBtn" href="https://github.com/pgbizarre/JaecooMedia" target="_blank" rel="noopener" class="btn btn-sm">🔗 GitHub Repository</a>
+          <a href="./index.html" class="btn btn-sm">⬅️ กลับหน้าดาวน์โหลด</a>
         </div>
       </section>
 
-      <!-- Right: PromptPay QR Spotlight -->
+      <!-- Right: Clean QR Spotlight (No tier badge, no phone number, no extra buttons) -->
       <aside class="glass-card qr-spotlight">
-        <span class="badge amber" id="selectedTierBadge">☕ กาแฟ 1 แก้ว • 50 บาท</span>
-        <h3 style="font-size:14px;margin-top:8px;">สแกน PromptPay QR</h3>
-        <p style="font-size:11px;color:var(--muted);">รองรับทุกแอปธนาคารในประเทศไทย</p>
+        <h3 id="coffeeQrTitle" style="font-size:14.5px;">สแกน PromptPay QR</h3>
+        <p id="coffeeQrSubtitle" style="font-size:11px;color:var(--muted);margin-top:3px;">รองรับทุกแอปธนาคารในประเทศไทย</p>
 
         <img id="coffeeQrImg" src="./assets/qr-promptpay.png" alt="PromptPay QR Code" />
 
-        <div class="dl-specs" style="text-align:center;margin-bottom:12px;">
+        <div id="promptPayNameWrap" class="dl-specs" style="text-align:center;">
           <div id="promptPayName" style="font-weight:700;color:var(--text);">ผู้พัฒนา JaecooMedia</div>
-          <div>PromptPay: <code id="promptPayNumber">085-070-7629</code></div>
-        </div>
-
-        <div style="display:grid;gap:7px;">
-          <button type="button" id="copyPromptPayBtn" class="btn btn-coffee">📋 คัดลอกเบอร์ PromptPay</button>
-          <a id="downloadQrBtn" href="./assets/qr-promptpay.png" download="jaecoo-promptpay-qr.png" class="btn btn-sm">⬇️ บันทึกรูป QR ไว้สแกน</a>
         </div>
       </aside>
     </div>

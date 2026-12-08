@@ -108,6 +108,14 @@ export function applySharedChrome(site) {
   if (brandName && site?.brandName) brandName.textContent = site.brandName;
   if (brandTagline && site?.brandTagline) brandTagline.textContent = site.brandTagline;
   if (footerText && site?.footerText) footerText.textContent = site.footerText;
+
+  if (site?.support?.navLabel) {
+    document.querySelectorAll(".nav-link-coffee").forEach((el) => {
+      if (!el.closest("header") || el.getAttribute("href") === "./coffee.html") {
+        el.textContent = site.support.navLabel;
+      }
+    });
+  }
 }
 
 export function escapeHtml(str) {

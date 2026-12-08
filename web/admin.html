@@ -59,6 +59,7 @@
     <section id="adminWorkspace" class="admin-shell" style="display:none;">
       <aside class="glass-card admin-sidebar">
         <button class="admin-nav-btn active" data-panel="content">📝 ข้อความหน้าเว็บ</button>
+        <button class="admin-nav-btn" data-panel="coffee">☕ หน้า Buy Me a Coffee</button>
         <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To &amp; FAQ</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
         <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
@@ -162,44 +163,97 @@
               <div id="featuresEditor" class="form-grid"></div>
             </div>
 
+            <div class="field">
+              <label>ข้อความ Footer ด้านล่าง</label>
+              <input id="cfgFooterText" class="input" type="text" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 1.5: Buy Me a Coffee Editor -->
+        <div id="panel-coffee" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:16px;">☕ ตั้งค่าหน้า Buy Me a Coffee</h2>
+              <p style="color:var(--muted);font-size:11.5px;">แก้ไขข้อความทั้งหมดในหน้า Buy Me a Coffee และกล่องสนับสนุนหน้าแรก (เสร็จแล้วกดปุ่ม "💾 บันทึกการเปลี่ยนแปลง" มุมขวาบน)</p>
+            </div>
+            <a href="./coffee.html" target="_blank" class="btn btn-coffee btn-sm">👁 เปิดดูหน้า Coffee</a>
+          </div>
+
+          <div class="form-grid">
             <div class="glass-card" style="padding:13px;">
-              <strong style="display:block;margin-bottom:8px;">หน้า ☕ Buy Me a Coffee &amp; ส่วนสนับสนุน</strong>
+              <strong style="display:block;margin-bottom:8px;">ส่วนหัวหน้า Buy Me a Coffee</strong>
               <div class="form-grid">
-                <div class="field">
-                  <label>หัวข้อหน้าสนับสนุน</label>
-                  <input id="cfgSupportTitle" class="input" type="text" />
-                </div>
-                <div class="field">
-                  <label>คำอธิบายหน้าสนับสนุน</label>
-                  <textarea id="cfgSupportDesc" class="textarea"></textarea>
-                </div>
                 <div class="form-row-2">
                   <div class="field">
-                    <label>เบอร์ / รหัส PromptPay</label>
-                    <input id="cfgPromptPayNumber" class="input" type="text" placeholder="เช่น 085-070-7629" />
+                    <label>ข้อความบนปุ่มแท็บด้านบน</label>
+                    <input id="cfgCoffeeNavLabel" class="input" type="text" placeholder="☕ Buy Me a Coffee" />
                   </div>
                   <div class="field">
-                    <label>ชื่อบัญชี / ผู้รับ</label>
-                    <input id="cfgPromptPayName" class="input" type="text" placeholder="เช่น ผู้พัฒนา JaecooMedia" />
+                    <label>ป้าย Badge เหนือหัวข้อ (เว้นว่างเพื่อซ่อน)</label>
+                    <input id="cfgCoffeeBadge" class="input" type="text" placeholder="Support Independent Developer" />
                   </div>
                 </div>
                 <div class="field">
-                  <label>ข้อความขอบคุณ (กล่องสีฟ้าในหน้า Coffee)</label>
+                  <label>หัวข้อหลัก</label>
+                  <input id="cfgSupportTitle" class="input" type="text" placeholder="สนับสนุนผู้พัฒนา" />
+                </div>
+                <div class="field">
+                  <label>คำอธิบายใต้หัวข้อ</label>
+                  <textarea id="cfgSupportDesc" class="textarea"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass-card" style="padding:13px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+                <strong>กล่องข้อความฝั่งซ้าย (เหตุผล &amp; คำขอบคุณ)</strong>
+                <button type="button" id="addBenefitBtn" class="btn btn-primary btn-sm">➕ เพิ่มหัวข้อย่อย</button>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>หัวข้อกล่องฝั่งซ้าย</label>
+                  <input id="cfgBenefitsTitle" class="input" type="text" placeholder="กำลังใจของคุณช่วยอะไรได้บ้าง?" />
+                </div>
+                <div id="benefitsEditorList" class="form-grid"></div>
+                <div class="field">
+                  <label>ข้อความขอบคุณ (กล่องสีฟ้า • เว้นว่างเพื่อซ่อน)</label>
                   <input id="cfgThankYouNote" class="input" type="text" />
                 </div>
                 <div class="form-row-2">
                   <div class="field">
-                    <label>ชื่อลิงก์ติดต่อ</label>
+                    <label>ชื่อปุ่มลิงก์เพิ่มเติม (เช่น GitHub)</label>
                     <input id="cfgSupportContactText" class="input" type="text" />
                   </div>
                   <div class="field">
-                    <label>URL ลิงก์ติดต่อ</label>
+                    <label>URL ลิงก์เพิ่มเติม (เว้นว่างเพื่อซ่อนปุ่ม)</label>
                     <input id="cfgSupportContactUrl" class="input" type="text" />
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <div class="glass-card" style="padding:13px;">
+              <strong style="display:block;margin-bottom:8px;">กล่อง QR Code ฝั่งขวา</strong>
+              <div class="form-grid">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>หัวข้อกล่อง QR</label>
+                    <input id="cfgQrTitle" class="input" type="text" placeholder="สแกน PromptPay QR" />
+                  </div>
+                  <div class="field">
+                    <label>คำอธิบายใต้หัวข้อ QR</label>
+                    <input id="cfgQrSubtitle" class="input" type="text" placeholder="รองรับทุกแอปธนาคารในประเทศไทย" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>ชื่อผู้รับใต้รูป QR (เว้นว่างเพื่อซ่อน)</label>
+                  <input id="cfgPromptPayName" class="input" type="text" placeholder="ผู้พัฒนา JaecooMedia" />
+                </div>
                 <div class="field">
                   <label>รูป QR Code (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
-                  <div style="display:flex;gap:6px;">
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <img id="qrLivePreview" src="./assets/qr-promptpay.png" alt="QR preview" style="width:52px;height:52px;border-radius:8px;background:#fff;padding:4px;object-fit:contain;border:1px solid var(--border);" />
                     <input id="cfgSupportQr" class="input" type="text" />
                     <label class="btn btn-sm" style="white-space:nowrap;">
                       อัปโหลดรูป
@@ -208,11 +262,6 @@
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div class="field">
-              <label>ข้อความ Footer ด้านล่าง</label>
-              <input id="cfgFooterText" class="input" type="text" />
             </div>
           </div>
         </div>

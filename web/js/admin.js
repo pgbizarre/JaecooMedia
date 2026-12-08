@@ -266,6 +266,64 @@ function renderFeaturesEditor() {
   );
 }
 
+const DEFAULT_COFFEE_BENEFITS = [
+  "✨ พัฒนาและอัปเดต JaecooMedia และ JaecooStudio ให้รองรับเฟิร์มแวร์จอรถเวอร์ชันใหม่ๆ",
+  "🛠 แก้ไขบั๊ก ปรับปรุงความเสถียรของ M3U / YouTube / Popup ลอย และโหมด Backup ก่อนเข้าศูนย์",
+  "🌐 ดูแลคู่มือ How-To และเว็บพอร์ทัลให้เพื่อนๆ ชาว Jaecoo J5 ใช้งานได้ฟรีตลอดไป"
+];
+
+function renderBenefitsEditor() {
+  const wrap = document.getElementById("benefitsEditorList");
+  if (!siteData.site.support) siteData.site.support = {};
+  if (!Array.isArray(siteData.site.support.benefits)) {
+    siteData.site.support.benefits = [...DEFAULT_COFFEE_BENEFITS];
+  }
+  const list = siteData.site.support.benefits;
+
+  wrap.innerHTML = list
+    .map(
+      (text, idx) => `
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input class="input benefit-input" data-idx="${idx}" value="${escapeHtml(text)}" placeholder="เช่น ✨ พัฒนาฟีเจอร์ใหม่ๆ..." />
+        <button type="button" class="btn btn-sm benefit-up" data-idx="${idx}">↑</button>
+        <button type="button" class="btn btn-sm benefit-down" data-idx="${idx}">↓</button>
+        <button type="button" class="btn btn-sm btn-danger benefit-del" data-idx="${idx}">ลบ</button>
+      </div>
+    `
+    )
+    .join("");
+
+  wrap.querySelectorAll(".benefit-input").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)] = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".benefit-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [list[i - 1], list[i]] = [list[i], list[i - 1]];
+        renderBenefitsEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".benefit-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < list.length - 1) {
+        [list[i + 1], list[i]] = [list[i], list[i + 1]];
+        renderBenefitsEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".benefit-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      list.splice(Number(el.dataset.idx), 1);
+      renderBenefitsEditor();
+    })
+  );
+}
+
 function populateContentForm() {
   const s = siteData.site;
   document.getElementById("cfgBrandName").value = s.brandName || "";
@@ -287,18 +345,33 @@ function populateContentForm() {
   document.getElementById("cfgFeaturesSubtitle").value =
     s.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
 
-  document.getElementById("cfgSupportTitle").value = s.support?.title || "";
-  document.getElementById("cfgSupportDesc").value = s.support?.description || "";
-  document.getElementById("cfgPromptPayNumber").value = s.support?.promptPayNumber || "085-070-7629";
-  document.getElementById("cfgPromptPayName").value = s.support?.promptPayName || "ผู้พัฒนา JaecooMedia";
-  document.getElementById("cfgThankYouNote").value = s.support?.thankYouNote || "";
-  document.getElementById("cfgSupportContactText").value = s.support?.contactText || "";
-  document.getElementById("cfgSupportContactUrl").value = s.support?.contactUrl || "";
-  document.getElementById("cfgSupportQr").value = s.support?.qrImage || "";
+  const sup = s.support || {};
+  document.getElementById("cfgCoffeeNavLabel").value = sup.navLabel || "☕ Buy Me a Coffee";
+  document.getElementById("cfgCoffeeBadge").value =
+    sup.badgeText !== undefined ? sup.badgeText : "Support Independent Developer";
+  document.getElementById("cfgSupportTitle").value =
+    (sup.title || "สนับสนุนผู้พัฒนา").replace(/\s*&\s*ติดต่อสอบถาม/g, "").trim() || "สนับสนุนผู้พัฒนา";
+  document.getElementById("cfgSupportDesc").value = sup.description || "";
+  document.getElementById("cfgBenefitsTitle").value =
+    sup.benefitsTitle || "กำลังใจของคุณช่วยอะไรได้บ้าง?";
+  document.getElementById("cfgThankYouNote").value =
+    sup.thankYouNote !== undefined ? sup.thankYouNote : "ขอบคุณทุกกำลังใจครับ!";
+  document.getElementById("cfgQrTitle").value = sup.qrTitle || "สแกน PromptPay QR";
+  document.getElementById("cfgQrSubtitle").value =
+    sup.qrSubtitle || "รองรับทุกแอปธนาคารในประเทศไทย";
+  document.getElementById("cfgPromptPayName").value =
+    sup.promptPayName !== undefined ? sup.promptPayName : "ผู้พัฒนา JaecooMedia";
+  document.getElementById("cfgSupportContactText").value = sup.contactText || "";
+  document.getElementById("cfgSupportContactUrl").value = sup.contactUrl || "";
+  const qrVal = sup.qrImage || "./assets/qr-promptpay.png";
+  document.getElementById("cfgSupportQr").value = qrVal;
+  document.getElementById("qrLivePreview").src = qrVal;
+
   document.getElementById("cfgFooterText").value = s.footerText || "";
 
   if (!Array.isArray(s.features)) s.features = [];
   renderFeaturesEditor();
+  renderBenefitsEditor();
 }
 
 function collectContentForm() {
@@ -323,12 +396,20 @@ function collectContentForm() {
     title: document.getElementById("cfgFeaturesTitle").value.trim(),
     subtitle: document.getElementById("cfgFeaturesSubtitle").value.trim()
   };
+  const existingBenefits = Array.isArray(s.support?.benefits)
+    ? s.support.benefits.map((b) => String(b || "").trim()).filter(Boolean)
+    : [...DEFAULT_COFFEE_BENEFITS];
   s.support = {
+    navLabel: document.getElementById("cfgCoffeeNavLabel").value.trim() || "☕ Buy Me a Coffee",
+    badgeText: document.getElementById("cfgCoffeeBadge").value.trim(),
     title: document.getElementById("cfgSupportTitle").value.trim(),
     description: document.getElementById("cfgSupportDesc").value.trim(),
-    promptPayNumber: document.getElementById("cfgPromptPayNumber").value.trim(),
-    promptPayName: document.getElementById("cfgPromptPayName").value.trim(),
+    benefitsTitle: document.getElementById("cfgBenefitsTitle").value.trim(),
+    benefits: existingBenefits,
     thankYouNote: document.getElementById("cfgThankYouNote").value.trim(),
+    qrTitle: document.getElementById("cfgQrTitle").value.trim(),
+    qrSubtitle: document.getElementById("cfgQrSubtitle").value.trim(),
+    promptPayName: document.getElementById("cfgPromptPayName").value.trim(),
     contactText: document.getElementById("cfgSupportContactText").value.trim(),
     contactUrl: document.getElementById("cfgSupportContactUrl").value.trim(),
     qrImage: document.getElementById("cfgSupportQr").value.trim()
@@ -875,12 +956,27 @@ function bindEvents() {
     renderHowtoEditor();
   });
 
+  document.getElementById("addBenefitBtn").addEventListener("click", () => {
+    if (!siteData.site.support) siteData.site.support = {};
+    if (!Array.isArray(siteData.site.support.benefits)) {
+      siteData.site.support.benefits = [...DEFAULT_COFFEE_BENEFITS];
+    }
+    siteData.site.support.benefits.push("✨ หัวข้อใหม่...");
+    renderBenefitsEditor();
+  });
+
+  document.getElementById("cfgSupportQr").addEventListener("input", (e) => {
+    const val = e.target.value.trim();
+    if (val) document.getElementById("qrLivePreview").src = val;
+  });
+
   document.getElementById("qrUploadInput").addEventListener("change", async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
     try {
       const out = await uploadFileWithProgress(f, "images");
       document.getElementById("cfgSupportQr").value = out.url;
+      document.getElementById("qrLivePreview").src = out.url;
       showToast("อัปโหลด QR ใหม่แล้ว อย่าลืมกดบันทึก");
     } catch (err) {
       showToast(`อัปโหลด QR ไม่สำเร็จ: ${err.message}`);

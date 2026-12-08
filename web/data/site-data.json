@@ -43,9 +43,18 @@
       }
     ],
     "support": {
-      "title": "สนับสนุนค่ากาแฟผู้พัฒนา (Buy Me a Coffee)",
-      "description": "JaecooMedia และ JaecooStudio พัฒนาและแจกให้ผู้ใช้รถ Jaecoo J5 ใช้งานฟรี หากใช้งานแล้วถูกใจ สามารถเลี้ยงกาแฟเป็นกำลังใจในการพัฒนาฟีเจอร์ใหม่ๆ ต่อไปได้ผ่าน PromptPay QR ด้านล่างครับ",
-      "promptPayNumber": "085-070-7629",
+      "navLabel": "☕ Buy Me a Coffee",
+      "badgeText": "Support Independent Developer",
+      "title": "สนับสนุนผู้พัฒนา",
+      "description": "JaecooMedia และ JaecooStudio พัฒนาและแจกให้ผู้ใช้รถ Jaecoo J5 ใช้งานฟรี หากใช้งานแล้วถูกใจ สามารถร่วมสนับสนุนเป็นกำลังใจในการพัฒนาฟีเจอร์ใหม่ๆ ต่อไปได้ผ่าน QR ด้านล่างครับ",
+      "benefitsTitle": "กำลังใจของคุณช่วยอะไรได้บ้าง?",
+      "benefits": [
+        "✨ พัฒนาและอัปเดต JaecooMedia และ JaecooStudio ให้รองรับเฟิร์มแวร์จอรถเวอร์ชันใหม่ๆ",
+        "🛠 แก้ไขบั๊ก ปรับปรุงความเสถียรของ M3U / YouTube / Popup ลอย และโหมด Backup ก่อนเข้าศูนย์",
+        "🌐 ดูแลคู่มือ How-To และเว็บพอร์ทัลให้เพื่อนๆ ชาว Jaecoo J5 ใช้งานได้ฟรีตลอดไป"
+      ],
+      "qrTitle": "สแกน PromptPay QR",
+      "qrSubtitle": "รองรับทุกแอปธนาคารในประเทศไทย",
       "promptPayName": "ผู้พัฒนา JaecooMedia",
       "qrImage": "./assets/qr-promptpay.png",
       "contactText": "GitHub: pgbizarre/JaecooMedia",

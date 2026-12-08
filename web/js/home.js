@@ -167,11 +167,17 @@ function renderHeroAndSections(site, source) {
   document.getElementById("featuresSectionSubtitle").textContent =
     site?.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
 
-  document.getElementById("supportTitle").textContent = site?.support?.title || "สนับสนุนผู้พัฒนา";
+  const cleanSupportTitle = (site?.support?.title || "สนับสนุนผู้พัฒนา").replace(/\s*&\s*ติดต่อสอบถาม/g, "").trim();
+  document.getElementById("supportTitle").textContent = cleanSupportTitle || "สนับสนุนผู้พัฒนา";
   document.getElementById("supportDesc").textContent = site?.support?.description || "";
   const link = document.getElementById("supportLink");
-  link.textContent = `🔗 ${site?.support?.contactText || "GitHub"}`;
-  link.href = site?.support?.contactUrl || "#";
+  if (site?.support?.contactUrl) {
+    link.textContent = `🔗 ${site?.support?.contactText || "GitHub"}`;
+    link.href = site.support.contactUrl;
+    link.style.display = "inline-flex";
+  } else {
+    link.style.display = "none";
+  }
 
   const qr = document.getElementById("supportQrImg");
   if (site?.support?.qrImage) {
