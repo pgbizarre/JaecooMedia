@@ -22,13 +22,14 @@ try {
     New-Item -ItemType Directory -Force -Path $Dist | Out-Null
     $RootDrive = Split-Path -Qualifier $Root
     $SearchPaths = @(
-        "$RootDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries",
-        "$env:SystemDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries",
-        "$Root\desktop-studio\build\compose\binaries"
+        "$RootDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries\main\exe",
+        "$env:SystemDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries\main\exe",
+        "$Root\desktop-studio\build\compose\binaries\main\exe"
     ) | Where-Object { Test-Path $_ }
-    $ExeFile = Get-ChildItem -Path $SearchPaths -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $ExeFile = Get-ChildItem -Path $SearchPaths -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 1
     if (-not $ExeFile) { throw "Built Windows .exe installer not found in: $($SearchPaths -join ', ')" }
 
+    Write-Host "Found Windows Installer: $($ExeFile.FullName) ($([math]::Round($ExeFile.Length / 1MB, 1)) MB)"
     Copy-Item $ExeFile.FullName "$Dist\JaecooStudio-1.0.0.exe" -Force
     Write-Host "Built Standalone Windows Installer: $Dist\JaecooStudio-1.0.0.exe"
 } finally {
