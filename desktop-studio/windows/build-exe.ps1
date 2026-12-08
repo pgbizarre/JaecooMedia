@@ -17,10 +17,17 @@ try {
     }
 
     .\gradlew.bat :desktop-studio:packageExe --no-daemon
+    if ($LASTEXITCODE -ne 0) { throw "Gradle packageExe failed with exit code $LASTEXITCODE" }
 
     New-Item -ItemType Directory -Force -Path $Dist | Out-Null
-    $ExeFile = Get-ChildItem -Path "$env:SystemDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries", "$Root\desktop-studio\build\compose\binaries" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $ExeFile) { throw "Built Windows .exe installer not found" }
+    $RootDrive = Split-Path -Qualifier $Root
+    $SearchPaths = @(
+        "$RootDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries",
+        "$env:SystemDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries",
+        "$Root\desktop-studio\build\compose\binaries"
+    ) | Where-Object { Test-Path $_ }
+    $ExeFile = Get-ChildItem -Path $SearchPaths -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $ExeFile) { throw "Built Windows .exe installer not found in: $($SearchPaths -join ', ')" }
 
     Copy-Item $ExeFile.FullName "$Dist\JaecooStudio-1.0.0.exe" -Force
     Write-Host "Built Standalone Windows Installer: $Dist\JaecooStudio-1.0.0.exe"

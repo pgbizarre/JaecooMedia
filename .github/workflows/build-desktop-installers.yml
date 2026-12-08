@@ -41,9 +41,11 @@ jobs:
           java-version: '17'
       - name: Download Android platform-tools adb for macOS
         run: |
-          mkdir -p "$HOME/Library/Android/sdk"
-          curl -sL https://dl.google.com/android/repository/platform-tools-latest-darwin.zip -o /tmp/pt.zip
-          unzip -q /tmp/pt.zip -d "$HOME/Library/Android/sdk/"
+          if [ ! -x "$HOME/Library/Android/sdk/platform-tools/adb" ]; then
+            mkdir -p "$HOME/Library/Android/sdk"
+            curl -sL https://dl.google.com/android/repository/platform-tools-latest-darwin.zip -o /tmp/pt.zip
+            unzip -oq /tmp/pt.zip -d "$HOME/Library/Android/sdk/"
+          fi
       - name: Build Standalone JaecooStudio macOS .dmg
         run: bash desktop-studio/mac/build-dmg.sh
       - uses: actions/upload-artifact@v4

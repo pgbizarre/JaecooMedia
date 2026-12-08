@@ -1,3 +1,4 @@
+import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.tasks.Copy
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
@@ -75,6 +76,7 @@ val prepareBundledAssets = tasks.register("prepareBundledAssets") {
 
 tasks.named<Copy>("processResources") {
     dependsOn(prepareBundledAssets)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     from(generatedBundledDir)
 }
 
