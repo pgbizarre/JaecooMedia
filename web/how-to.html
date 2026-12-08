@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คู่มือ How-To • JaecooStudio &amp; JaecooMedia</title>
+  <link rel="icon" href="./assets/jaecoo-studio.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="aurora">
+    <div class="aurora-blob blob-violet"></div>
+    <div class="aurora-blob blob-cyan"></div>
+    <div class="aurora-blob blob-indigo"></div>
+  </div>
+
+  <div id="announcementBar" class="announcement-bar hidden"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo" src="./assets/jaecoo-studio.png" alt="JaecooStudio Logo" />
+        <div>
+          <div class="brand-title" id="brandName">JAECOO STUDIO &amp; MEDIA</div>
+          <div class="brand-sub" id="brandTagline">Wireless Head-Unit Portal สำหรับ Jaecoo J5</div>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a class="nav-link" href="./index.html">ดาวน์โหลด</a>
+        <a class="nav-link active" href="./how-to.html">คู่มือ How-To</a>
+        <a class="nav-link" href="./admin.html">จัดการเว็บ (Admin)</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="btn btn-sm" title="สลับโหมดสว่าง / มืด">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="glass-card" style="padding:28px;margin-bottom:24px;">
+      <span class="badge cyan">Step-by-Step Guide</span>
+      <h1 style="font-size:clamp(24px,3.5vw,34px);margin:10px 0 8px;">คู่มือติดตั้งและใช้งานทีละขั้นตอน</h1>
+      <p style="color:var(--muted);font-size:14.5px;margin-bottom:16px;">
+        เลือกหมวดหมู่ตามอุปกรณ์ที่คุณใช้ (Mac, Windows หรือมือถือ Android) สามารถเพิ่มหรือแก้ไขข้อความ/รูปภาพในหน้านี้ได้จากหน้า Admin
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <input id="howtoSearch" class="input" style="max-width:340px;" type="search" placeholder="🔍 ค้นหาขั้นตอน หรือปัญหาที่พบบ่อย..." />
+        <a href="./index.html" class="btn btn-sm">⬅️ กลับไปหน้าดาวน์โหลด</a>
+      </div>
+    </section>
+
+    <div class="tab-pills" id="categoryTabs"></div>
+
+    <div id="categoryHeader" style="margin-bottom:16px;"></div>
+    <div class="step-list" id="stepList"></div>
+
+    <section id="faq" style="margin-top:42px;">
+      <div class="section-header">
+        <div>
+          <h2>คำถามที่พบบ่อย &amp; วิธีแก้ปัญหา (FAQ)</h2>
+          <p>รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ</p>
+        </div>
+      </div>
+      <div class="step-list" id="faqList"></div>
+    </section>
+  </main>
+
+  <footer class="footer" id="footerText">JaecooMedia &amp; JaecooStudio Portal</footer>
+
+  <script type="module" src="./js/howto.js"></script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jaecoo Studio • Wireless Car Provisioner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="aurora">
+    <div class="aurora-blob blob-violet"></div>
+    <div class="aurora-blob blob-cyan"></div>
+    <div class="aurora-blob blob-indigo"></div>
+  </div>
+
+  <!-- Top Bar with Prompt-Style Car IP Command Bar -->
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="logo-orb">J5</div>
+      <div>
+        <div class="brand-title">
+          JAECOO STUDIO
+          <span class="pill-badge">Wireless Engine v1.0</span>
+        </div>
+        <div class="brand-sub" id="hostEnvText">Mac / Windows Dual-Channel Provisioner</div>
+      </div>
+    </div>
+
+    <div class="prompt-bar">
+      <span style="color:var(--cyan);font-size:15px;">⚡</span>
+      <input id="carIpInput" type="text" placeholder="ระบุ IP รถ เช่น 192.168.43.1 (วง Wi-Fi / Hotspot เดียวกัน)" />
+      <button class="btn-sm" onclick="scanDevices()">🔍 สแกนหารถ</button>
+      <button class="btn-glow btn-sm" onclick="connectBothChannels()">เชื่อมต่อ</button>
+    </div>
+
+    <div class="status-cluster">
+      <div id="adbStatusPill" class="status-pill"><span class="dot"></span>ADB :5555</div>
+      <div id="httpStatusPill" class="status-pill"><span class="dot"></span>HTTP :8088</div>
+      <button class="btn-sm" onclick="toggleTheme()" title="สลับธีม Dark / Light">🌓</button>
+    </div>
+  </header>
+
+  <!-- 3-Column Studio Workspace -->
+  <div class="studio-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar">
+      <div class="rail-section-label">Workspace</div>
+      <button class="nav-item active" data-pane="overview" onclick="switchPane('overview', this)">✦ Studio Canvas</button>
+      <button class="nav-item" data-pane="provision" onclick="switchPane('provision', this)">📦 One-Click Install</button>
+      <button class="nav-item" data-pane="service" onclick="switchPane('service', this)">🔧 Backup & Service Center</button>
+      <button class="nav-item" data-pane="media" onclick="switchPane('media', this)">📺 M3U / Media Deck</button>
+
+      <div class="rail-section-label">Mobile & Tools</div>
+      <button class="nav-item" data-pane="android" onclick="switchPane('android', this)">📱 ติดตั้งจากมือถือ Android</button>
+      <button class="nav-item" data-pane="terminal" onclick="switchPane('terminal', this)">⌨ ADB Shell</button>
+
+      <div class="sidebar-footer">
+        <div style="font-weight:700;color:var(--text);margin-bottom:4px;">ไม่ต้องใช้สาย USB</div>
+        ต่อ Wi-Fi / Hotspot เดียวกันกับจอรถ แล้วเลือกสแกน IP เพื่อควบคุมทั้ง ADB (:5555) และ JaecooMedia (:8088)
+      </div>
+    </aside>
+
+    <!-- Center Interactive Canvas -->
+    <main class="canvas">
+      <div id="discoveredDevicesBar" class="discovered-list" style="display:none;"></div>
+
+      <!-- PANE 1: STUDIO OVERVIEW -->
+      <section id="pane-overview" class="pane active">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">Wireless Head-Unit Studio</h1>
+            <p class="hero-sub">ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลก่อนเข้าศูนย์ ผ่าน Wi-Fi IP ในหน้าเดียว</p>
+          </div>
+          <div class="field-row">
+            <button class="btn-cyan btn-sm" onclick="deployAllInOne()">🚀 ติดตั้งครบชุดอัตโนมัติ</button>
+          </div>
+        </div>
+
+        <!-- Visual Flow Pipeline -->
+        <div class="pipeline-strip">
+          <div class="node-card" id="pipe-1">
+            <div class="node-step">Step 01</div>
+            <div class="node-title">Wi-Fi Discovery</div>
+            <div class="node-state" id="pipe-1-state">รอเชื่อมต่อ IP</div>
+          </div>
+          <div class="node-card" id="pipe-2">
+            <div class="node-step">Step 02</div>
+            <div class="node-title">ADB Over TCP</div>
+            <div class="node-state" id="pipe-2-state">พอร์ต 5555</div>
+          </div>
+          <div class="node-card" id="pipe-3">
+            <div class="node-step">Step 03</div>
+            <div class="node-title">Deploy APK</div>
+            <div class="node-state" id="pipe-3-state">JaecooMedia</div>
+          </div>
+          <div class="node-card" id="pipe-4">
+            <div class="node-step">Step 04</div>
+            <div class="node-title">Device Owner</div>
+            <div class="node-state" id="pipe-4-state">dpm & Grants</div>
+          </div>
+          <div class="node-card" id="pipe-5">
+            <div class="node-step">Step 05</div>
+            <div class="node-title">Live Control</div>
+            <div class="node-state" id="pipe-5-state">API :8088</div>
+          </div>
+        </div>
+
+        <!-- Asymmetrical Split: Live Head-Unit Mockup + Bento Modules -->
+        <div class="studio-grid">
+          <div class="headunit-shell">
+            <div class="headunit-screen">
+              <div class="hu-top">
+                <span>JAECOO J5 • LIVE PREVIEW</span>
+                <span id="huConnTag">OFFLINE</span>
+              </div>
+              <div class="hu-center">
+                <div class="hu-ring">🚘</div>
+                <div class="hu-model" id="huModelText">ยังไม่ได้เชื่อมต่อรถ</div>
+                <div class="hu-meta" id="huSdkText">ใส่ IP ด้านบนหรือกด สแกนหารถ</div>
+                <div class="hu-badges">
+                  <span class="hu-tag" id="huAppVerTag">JaecooMedia: -</span>
+                  <span class="hu-tag" id="huOwnerTag">Owner: -</span>
+                  <span class="hu-tag" id="huAppsCountTag">User Apps: -</span>
+                </div>
+              </div>
+              <div class="hu-bottom-hvac">
+                <span>❄ 24.0°C</span>
+                <span>WIRELESS CANVAS</span>
+                <span>24.0°C ❄</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-grid">
+            <div class="glass-card">
+              <div class="card-kicker">Channel A • ADB :5555</div>
+              <div class="card-title">ลง JaecooMedia ทันที</div>
+              <div class="card-desc">ส่งไฟล์ APK ที่ฝังมากับโปรแกรมเข้าจอรถผ่าน Wi-Fi ADB พร้อมเปิดสิทธิ์อัตโนมัติ</div>
+              <button class="btn-glow" style="width:100%;" onclick="installBundled('media')">📦 ติดตั้ง JaecooMedia ลงรถ</button>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-kicker">Admin • Device Owner</div>
+              <div class="card-title">ตั้ง Device Owner & สิทธิ์</div>
+              <div class="card-desc">ตั้ง JaecooMedia เป็น Device Owner โดยตรง + เปิดสิทธิ์ Overlay & Usage Stats</div>
+              <button class="btn-cyan" style="width:100%;" onclick="runProvision()">🛡 ตั้ง Device Owner เลย</button>
+            </div>
+
+            <div class="glass-card bento-wide">
+              <div class="card-kicker">Drag & Drop Deploy</div>
+              <div class="card-title">ติดตั้งไฟล์ .APK อื่นๆ ผ่าน Wi-Fi</div>
+              <div class="card-desc">ลากไฟล์ .apk (เช่น แผนที่, ทีวี, เกม, YouTube) มาวางด้านล่างเพื่อส่งเข้าจอรถทันที</div>
+              <input id="customApkInput" type="file" accept=".apk" style="display:none;" onchange="handleApkPicked(this.files[0])" />
+              <div id="apkDropzone" class="dropzone" onclick="document.getElementById('apkDropzone') && document.getElementById('customApkInput').click()">
+                <div style="font-size:22px;margin-bottom:4px;">📂</div>
+                <div style="font-size:13px;font-weight:700;">คลิกหรือลากไฟล์ .apk มาวางที่นี่</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">ติดตั้งเงียบผ่าน adb install -r -g ทาง Wi-Fi</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 2: ONE-CLICK PROVISION -->
+      <section id="pane-provision" class="pane">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">Provision & Permissions</h1>
+            <p class="hero-sub">ชุดคำสั่งติดตั้งตั้งแต่ศูนย์ผ่าน Wi-Fi ADB (:5555)</p>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <div class="glass-card">
+            <div class="card-kicker">Step 1</div>
+            <div class="card-title">เชื่อมต่อ Network ADB</div>
+            <div class="card-desc">เชื่อมต่อ adb connect &lt;IPรถ&gt;:5555 (เปิด Wireless/Network Debugging บนรถก่อน)</div>
+            <button class="btn-glow" style="width:100%;" onclick="connectAdbOnly()">🔗 เชื่อมต่อ ADB :5555</button>
+          </div>
+          <div class="glass-card">
+            <div class="card-kicker">Step 2</div>
+            <div class="card-title">ติดตั้ง JaecooMedia APK</div>
+            <div class="card-desc">ติดตั้งหรืออัปเดตตัวล่าสุดที่ฝังมากับ Studio (<span id="bundledMediaLabel">v3.6.5</span>)</div>
+            <button class="btn-cyan" style="width:100%;" onclick="installBundled('media')">📦 ติดตั้ง JaecooMedia</button>
+          </div>
+          <div class="glass-card">
+            <div class="card-kicker">Step 3</div>
+            <div class="card-title">Device Owner + สิทธิ์ระบบ</div>
+            <div class="card-desc">รัน dpm set-device-owner + appops Overlay + Usage Stats + Battery Whitelist</div>
+            <button class="btn-mint" style="width:100%;" onclick="runProvision()">🛡 ตั้งสิทธิ์ครบชุด</button>
+          </div>
+          <div class="glass-card">
+            <div class="card-kicker">Utility</div>
+            <div class="card-title">เปิดแอป & รีสตาร์ทหน้าจอ</div>
+            <div class="card-desc">เปิด JaecooMedia บนจอรถหรือรีเฟรช Launcher หลังติดตั้งเสร็จ</div>
+            <div class="field-row">
+              <button style="flex:1;" onclick="launchJaecooMedia()">▶ เปิด JaecooMedia</button>
+              <button style="flex:1;" onclick="sendShellPreset('input keyevent 3')">🏠 หน้าโฮมรถ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 3: SERVICE CENTER (BACKUP / RESTORE) -->
+      <section id="pane-service" class="pane">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">Service Center Vault</h1>
+            <p class="hero-sub">สำรองแอป & ตั้งค่าทั้งหมดลงคอมพ์ ซ่อน/ลบก่อนเข้าศูนย์ และกู้คืนกลับ 100% ผ่าน HTTP :8088</p>
+          </div>
+          <button class="btn-sm" onclick="loadServiceStatus()">🔄 รีเฟรชสถานะ</button>
+        </div>
+
+        <div id="svcProgressCard" class="glass-card" style="display:none;margin-bottom:14px;border-color:var(--cyan);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div id="svcProgressText" style="font-size:13px;font-weight:700;color:var(--cyan);">กำลังดำเนินการ...</div>
+            <button id="svcCancelBtn" class="btn-rose btn-sm" style="display:none;" onclick="cancelSvcUpload()">ยกเลิก</button>
+          </div>
+          <div id="svcProgressBar" class="progress-wrap">
+            <div id="svcProgressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div id="svcBannerCard" class="glass-card" style="display:none;margin-bottom:14px;"></div>
+
+        <div class="bento-grid">
+          <div class="glass-card">
+            <div class="card-kicker">1. Export Backup</div>
+            <div class="card-title">สำรองแอปที่เลือก (.zip)</div>
+            <div class="card-desc" id="svcLatestDesc">ยังไม่มีข้อมูลไฟล์สำรองบนรถ</div>
+            <div class="field-row">
+              <button class="btn-glow" style="flex:1;" onclick="triggerBackup()">📦 สำรองไฟล์บนรถ</button>
+              <button class="btn-cyan" style="flex:1;" onclick="downloadLatestBackup()">⬇ โหลด .zip ลงคอมพ์</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-kicker">2. Clean Before Service</div>
+            <div class="card-title">เตรียมรถก่อนเข้าศูนย์</div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:12px;">
+              <input id="svcAutoBackup" type="checkbox" checked /> สำรอง .zip อัตโนมัติก่อนซ่อน/ลบ
+            </label>
+            <div class="field-row">
+              <button style="flex:1;" onclick="cleanCar('hide')">👁 ซ่อนแอป</button>
+              <button class="btn-rose" style="flex:1;" onclick="cleanCar('uninstall')">🗑 ลบแอป</button>
+            </div>
+          </div>
+
+          <div class="glass-card bento-wide">
+            <div class="card-kicker">3. Restore After Service</div>
+            <div class="card-title">คืนค่ากลับหลังรับรถจากศูนย์</div>
+            <div class="card-desc">อัปโหลดไฟล์ .zip จากคอมพิวเตอร์ (แสดง % และความเร็วแบบเรียลไทม์) หรือเปิดแสดงแอปที่ซ่อนไว้</div>
+            <input id="svcZipInput" type="file" accept=".zip,application/zip" style="display:none;" onchange="uploadBackupZip(this.files[0]); this.value='';" />
+            <div class="field-row">
+              <button class="btn-cyan" style="flex:1;" onclick="document.getElementById('svcZipInput').click()">📤 อัปโหลด .zip เพื่อคืนค่า</button>
+              <button class="btn-mint" style="flex:1;" onclick="restoreHidden()">🔓 เลิกซ่อนแอปทั้งหมด</button>
+              <button style="flex:1;" onclick="restoreLocal()">📲 คืนจากไฟล์ล่าสุดบนรถ</button>
+            </div>
+          </div>
+
+          <div class="glass-card bento-wide">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div class="card-kicker">App Selection</div>
+                <div class="card-title" id="svcAppsTitle" style="margin:0;">เลือกแอปที่จะสำรอง / จัดการ (0/0)</div>
+              </div>
+              <div class="field-row">
+                <button class="btn-sm" onclick="selectAllSvc(true)">เลือกทั้งหมด</button>
+                <button class="btn-sm" onclick="selectAllSvc(false)">ล้างทั้งหมด</button>
+              </div>
+            </div>
+            <div id="svcAppsList" class="list-scroll"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 4: MEDIA & M3U -->
+      <section id="pane-media" class="pane">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">Media & M3U Deck</h1>
+            <p class="hero-sub">ส่งลิงก์ M3U / ไฟล์ .m3u เข้าจอรถ และควบคุมการเล่นผ่าน Wi-Fi</p>
+          </div>
+          <button class="btn-sm" onclick="openCarWebRemote()">↗ เปิด Web Remote เต็มจอ</button>
+        </div>
+
+        <div class="bento-grid">
+          <div class="glass-card">
+            <div class="card-kicker">Playback Controls</div>
+            <div class="card-title" id="mediaNowTitle">ยังไม่ได้เล่นสื่อ</div>
+            <div class="card-desc" id="mediaNowSub">เชื่อมต่อ HTTP :8088 เพื่อควบคุมการเล่น</div>
+            <div class="field-row">
+              <button style="flex:1;" onclick="carPost('/api/player/seek', {deltaMs:-10000})">-10วิ</button>
+              <button class="btn-glow" style="flex:1;" onclick="carPost('/api/player/toggle', {})">⏯</button>
+              <button style="flex:1;" onclick="carPost('/api/player/seek', {deltaMs:10000})">+10วิ</button>
+              <button class="btn-cyan" style="flex:1;" onclick="carPost('/api/player/popup', {})">Popup</button>
+              <button class="btn-rose" style="flex:1;" onclick="carPost('/api/player/stop', {})">ปิด</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-kicker">M3U Playlist Injector</div>
+            <div class="card-title">เพิ่มลิงก์ M3U ให้รถ</div>
+            <input id="m3uNameIn" class="input-box" placeholder="ชื่อโปรไฟล์ (เช่น ทีวีไทย)" style="margin-bottom:8px;" />
+            <input id="m3uUrlIn" class="input-box" placeholder="https://.../playlist.m3u8" style="margin-bottom:10px;" />
+            <button class="btn-cyan" style="width:100%;" onclick="pushM3uUrl()">+ ส่งลิงก์เข้า JaecooMedia</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 5: ANDROID COMPANION INSTALLER -->
+      <section id="pane-android" class="pane">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">ติดตั้งจากโทรศัพท์ Android</h1>
+            <p class="hero-sub">ใช้มือถือ Android ต่อ Hotspot/Wi-Fi วงเดียวกับรถ เพื่อติดตั้ง JaecooMedia และตั้ง Device Owner โดยไม่ต้องพึ่งคอมพิวเตอร์</p>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <div class="glass-card bento-wide">
+            <div class="card-kicker">Android Companion App</div>
+            <div class="card-title">JaecooInstaller (Android APK) • Pure Wi-Fi ADB Client</div>
+            <div class="card-desc">
+              แอปผู้ช่วยสำหรับมือถือ Android ที่เชื่อมต่อ Wi-Fi ADB (:5555) และ HTTP API (:8088) ของจอรถได้โดยตรงจากมือถือ:
+              สแกนหารถใน Hotspot อัตโนมัติ, ส่งไฟล์ JaecooMedia.apk (ฝังไว้ในตัว) ไปติดตั้งบนจอรถ, ตั้ง Device Owner 1 คลิก และสำรอง/กู้คืน .zip
+            </div>
+            <div class="field-row">
+              <button class="btn-glow" onclick="downloadCompanionApk()">⬇ ดาวน์โหลด JaecooInstaller.apk</button>
+              <button class="btn-cyan" onclick="installBundled('installer')">📲 ส่งเข้าจอรถทดสอบเลย</button>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-kicker">วิธีใช้งานบนมือถือ Android</div>
+            <div class="card-title">ขั้นตอนแบบไม่ต้องใช้คอมพ์</div>
+            <div class="card-desc">
+              1. เปิด Hotspot จากมือถือ Android แล้วให้จอรถเชื่อมต่อ Wi-Fi<br />
+              2. เปิดแอป <b>JaecooInstaller</b> บนมือถือ กด <b>สแกนหาจอรถ</b><br />
+              3. กด <b>ติดตั้ง JaecooMedia</b> และ <b>ตั้ง Device Owner</b> ผ่าน Wi-Fi ได้ทันที
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-kicker">หรือเปิดหน้าเว็บจากมือถือ</div>
+            <div class="card-title">เข้าผ่านเบราว์เซอร์มือถือ</div>
+            <div class="card-desc">
+              หากคอมพ์เปิด Jaecoo Studio อยู่ในวง Wi-Fi เดียวกัน สามารถเปิดลิงก์ Studio ด้านล่างบนมือถือได้ทันที:
+            </div>
+            <div id="studioUrlCopy" style="font-family:monospace;font-size:13px;color:var(--cyan);font-weight:700;">http://127.0.0.1:8787</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 6: ADB SHELL -->
+      <section id="pane-terminal" class="pane">
+        <div class="hero-header">
+          <div>
+            <h1 class="hero-title">Wireless ADB Shell</h1>
+            <p class="hero-sub">ส่งคำสั่ง shell ไปยังจอรถผ่าน Wi-Fi (:5555)</p>
+          </div>
+        </div>
+        <div class="glass-card">
+          <div class="field-row" style="margin-bottom:10px;">
+            <input id="shellCmdInput" class="input-box" style="flex:1;" placeholder="เช่น pm list packages -3 หรือ dpm set-device-owner ..." />
+            <button class="btn-glow" onclick="runCustomShell()">▶ Run</button>
+          </div>
+          <div class="field-row">
+            <button class="btn-sm" onclick="sendShellPreset('pm list packages -3')">แพ็กเกจแอปเสริม</button>
+            <button class="btn-sm" onclick="sendShellPreset('dumpsys device_policy')">เช็ก Device Owner</button>
+            <button class="btn-sm" onclick="sendShellPreset('getprop ro.product.model')">รุ่นจอรถ</button>
+            <button class="btn-sm" onclick="sendShellPreset('am start -n com.jaecoo.media/.MainActivity')">เปิด JaecooMedia</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Live Inspector & Console Drawer -->
+    <aside class="inspector-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div class="card-kicker" style="margin:0;">Inspector & Console</div>
+          <div style="font-size:14px;font-weight:800;">Execution Telemetry</div>
+        </div>
+        <div class="field-row">
+          <button class="btn-sm" onclick="refreshLogs(true)">ล้าง</button>
+        </div>
+      </div>
+
+      <div id="consoleBox" class="console-box">Initializing Jaecoo Studio...</div>
+
+      <div class="glass-card" style="padding:12px;">
+        <div class="card-kicker" style="margin-bottom:4px;">ADB Binary Status</div>
+        <div id="adbPathText" style="font-size:11px;color:var(--muted);word-break:break-all;">กำลังตรวจสอบ...</div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

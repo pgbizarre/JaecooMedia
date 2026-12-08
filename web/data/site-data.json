@@ -1,0 +1,251 @@
+{
+  "site": {
+    "brandName": "JAECOO STUDIO & MEDIA",
+    "brandTagline": "Wireless Head-Unit Portal สำหรับ Jaecoo J5",
+    "announcement": {
+      "enabled": true,
+      "tone": "info",
+      "text": "อัปเดตล่าสุด: JaecooMedia v3.7.12 และ JaecooStudio v1.0.0 — แนะนำให้ Backup แอปก่อนนำรถเข้าศูนย์บริการทุกครั้ง"
+    },
+    "hero": {
+      "badge": "ไม่ต้องใช้สาย USB • ติดตั้งผ่าน Wi-Fi",
+      "title": "ติดตั้งแอปและจัดการจอรถ Jaecoo J5 ได้ในคลิกเดียว",
+      "subtitle": "รวมตัวติดตั้ง JaecooStudio สำหรับ Mac / Windows และ JaecooInstaller สำหรับมือถือ Android พร้อมคู่มือสอนใช้งานทีละขั้นตอนสำหรับมือใหม่"
+    },
+    "features": [
+      {
+        "title": "📺 TV / M3U แบบแยก Profile",
+        "description": "เพิ่มลิงก์ .m3u / .m3u8 หรือไฟล์ในเครื่องแยกเป็นโปรไฟล์ ดูทีวีออนไลน์และสลับช่องได้ลื่นไหล"
+      },
+      {
+        "title": "▶️ YouTube สไตล์ SmartTube",
+        "description": "รับชม YouTube แบบไม่มีโฆษณา ล็อกอินบัญชีผ่าน google.com/device ไม่ต้องพิมพ์รหัสผ่านบนจอรถ"
+      },
+      {
+        "title": "🪟 หน้าต่าง Popup ลอย 2 นิ้ว",
+        "description": "ลากย้ายตำแหน่งด้วย 1 นิ้ว และจีบ/ถ่าง 2 นิ้วเพื่อย่อ-ขยายขนาดหน้าต่างระหว่างเปิดแอปนำทางได้"
+      },
+      {
+        "title": "🔧 โหมด Backup ก่อนเข้าศูนย์",
+        "description": "ซ่อนแอปและสำรองข้อมูลผ่าน Wi-Fi ก่อนนำรถเข้าศูนย์บริการ และกดกู้คืนกลับมาได้ครบภายในคลิกเดียว"
+      }
+    ],
+    "support": {
+      "title": "สนับสนุนผู้พัฒนา & ติดต่อสอบถาม",
+      "description": "หากใช้งานแล้วถูกใจ สามารถร่วมสนับสนุนค่ากาแฟผู้พัฒนาผ่าน PromptPay QR หรือแจ้งปัญหาการใช้งานได้ที่หน้าคู่มือ",
+      "qrImage": "./assets/qr-promptpay.png",
+      "contactText": "GitHub: pgbizarre/JaecooMedia",
+      "contactUrl": "https://github.com/pgbizarre/JaecooMedia"
+    },
+    "footerText": "JaecooMedia & JaecooStudio Portal • ออกแบบมาเพื่อผู้ใช้รถ Jaecoo J5 โดยเฉพาะ"
+  },
+  "releases": {
+    "active": {
+      "macos": "rel_mac_1_0_0",
+      "windows": "rel_win_1_0_0",
+      "android_installer": "rel_inst_1_0_0",
+      "android_media": "rel_media_3_7_12"
+    },
+    "items": [
+      {
+        "id": "rel_mac_1_0_0",
+        "platform": "macos",
+        "label": "JaecooStudio สำหรับ macOS",
+        "fileName": "JaecooStudio-1.0.0.dmg",
+        "version": "1.0.0",
+        "sizeBytes": 193465212,
+        "sha256": "local-dist",
+        "downloadUrl": "/api/download/macos",
+        "changelog": "เวอร์ชันแรกสำหรับ Mac รวม ADB และ JaecooMedia / JaecooInstaller APK ในตัว",
+        "requirements": "macOS 12+ (Apple Silicon & Intel)",
+        "available": true,
+        "uploadedAt": "2026-12-07T20:25:00+07:00"
+      },
+      {
+        "id": "rel_win_1_0_0",
+        "platform": "windows",
+        "label": "JaecooStudio สำหรับ Windows",
+        "fileName": "JaecooStudio-1.0.0.exe",
+        "version": "1.0.0",
+        "sizeBytes": 0,
+        "sha256": "pending-build",
+        "downloadUrl": "/api/download/windows",
+        "changelog": "ตัวติดตั้ง Windows 10/11 (64-bit) — รออัปโหลดไฟล์ .exe จาก GitHub Actions หรือหน้า Admin",
+        "requirements": "Windows 10 / 11 (64-bit)",
+        "available": false,
+        "uploadedAt": "2026-12-08T13:00:00+07:00"
+      },
+      {
+        "id": "rel_inst_1_0_0",
+        "platform": "android_installer",
+        "label": "JaecooInstaller (ติดตั้งจากมือถือ)",
+        "fileName": "JaecooInstaller-v1.0.0.apk",
+        "version": "1.0.0",
+        "sizeBytes": 30262740,
+        "sha256": "local-apk",
+        "downloadUrl": "/api/download/android_installer",
+        "changelog": "แอปมือถือ Android สำหรับยิงติดตั้ง JaecooMedia เข้าจอรถผ่าน Wi-Fi โดยไม่ง้อคอมพิวเตอร์",
+        "requirements": "Android 8.0+",
+        "available": true,
+        "uploadedAt": "2026-12-07T20:16:00+07:00"
+      },
+      {
+        "id": "rel_media_3_7_12",
+        "platform": "android_media",
+        "label": "JaecooMedia (APK หลักสำหรับจอรถ)",
+        "fileName": "JaecooMedia-v3.7.12.apk",
+        "version": "3.7.12",
+        "sizeBytes": 18186175,
+        "sha256": "local-apk",
+        "downloadUrl": "/api/download/android_media",
+        "changelog": "ปรับปรุงตัวเล่น TV / M3U + SmartTube YouTube + Popup ลอย 2 นิ้ว และระบบ OTA",
+        "requirements": "จอรถ Jaecoo J5 (Android 8.0+)",
+        "available": true,
+        "uploadedAt": "2026-12-08T11:32:00+07:00"
+      }
+    ]
+  },
+  "howto": {
+    "categories": [
+      {
+        "id": "prepare",
+        "title": "1. เตรียมรถและ Wi-Fi",
+        "icon": "🚗",
+        "description": "ขั้นตอนสำคัญที่ต้องทำก่อนเริ่มติดตั้งทุกวิธี"
+      },
+      {
+        "id": "macos",
+        "title": "2. ติดตั้งด้วย Mac",
+        "icon": "🍎",
+        "description": "สำหรับผู้ใช้ MacBook / iMac ด้วยไฟล์ .dmg"
+      },
+      {
+        "id": "windows",
+        "title": "3. ติดตั้งด้วย Windows",
+        "icon": "🪟",
+        "description": "สำหรับผู้ใช้โน้ตบุ๊ก/พีซี Windows ด้วยไฟล์ .exe"
+      },
+      {
+        "id": "android",
+        "title": "4. ติดตั้งด้วยมือถือ Android",
+        "icon": "📱",
+        "description": "วิธีติดตั้งไร้สายผ่านแอป JaecooInstaller"
+      },
+      {
+        "id": "service",
+        "title": "5. สำรองข้อมูลก่อนเข้าศูนย์",
+        "icon": "🔧",
+        "description": "วิธีซ่อนและกู้คืนแอปด้วย Backup & Service Center"
+      }
+    ],
+    "steps": [
+      {
+        "id": "step_prep_1",
+        "category": "prepare",
+        "title": "เชื่อมต่อจอรถและคอมพิวเตอร์ใน Wi-Fi / Hotspot วงเดียวกัน",
+        "body": "เปิด Hotspot จากมือถือ หรือเชื่อมต่อ Wi-Fi บ้านเดียวกันทั้งจอรถ Jaecoo J5 และเครื่องคอมพิวเตอร์ (Mac/Windows) เพื่อให้สามารถสื่อสารกันแบบไร้สายได้",
+        "callout": "ห้ามเปิด VPN ระหว่างติดตั้ง และควรจอดรถในที่สัญญาณเสถียร (เกียร์ P)",
+        "calloutType": "warning",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_prep_2",
+        "category": "prepare",
+        "title": "ตรวจสอบ IP Address และเปิด Wireless ADB (:5555) บนจอรถ",
+        "body": "เข้าไปที่การตั้งค่า Wi-Fi ของจอรถเพื่อดูเลข IP (เช่น 192.168.43.1 หรือ 192.168.1.xx) และตรวจสอบว่าโหมด ADB บนจอรถเปิดอยู่แล้ว",
+        "callout": "หากไม่ทราบ IP ของรถ สามารถใช้ปุ่ม 'สแกนหารถ' ในโปรแกรม JaecooStudio เพื่อค้นหาอัตโนมัติได้เลย",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_mac_1",
+        "category": "macos",
+        "title": "ดาวน์โหลดและติดตั้ง JaecooStudio (.dmg)",
+        "body": "เปิดไฟล์ JaecooStudio-1.0.0.dmg แล้วลากไอคอน JaecooStudio ไปวางในโฟลเดอร์ Applications",
+        "callout": "หากเปิดครั้งแรกแล้ว macOS แจ้งว่า 'cannot be opened because the developer cannot be verified' ให้คลิกขวาที่แอปแล้วเลือก Open หรือไปที่ System Settings > Privacy & Security แล้วกด Open Anyway",
+        "calloutType": "warning",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_mac_2",
+        "category": "macos",
+        "title": "สแกนหา IP รถและกดติดตั้งครบชุดอัตโนมัติ",
+        "body": "เปิดแอป JaecooStudio → กดปุ่ม '🔍 สแกนหารถ' (หรือพิมพ์ IP รถแล้วกด 'เชื่อมต่อ') → รอให้ปุ่มมุมขวาบนขึ้นไฟเขียว 'ADB :5555' → จากนั้นกดปุ่ม '🚀 ติดตั้งครบชุดอัตโนมัติ*'",
+        "callout": "หากหน้าจอรถเด้งหน้าต่างถาม 'Allow USB/Wireless debugging?' ให้กดติ๊ก Always allow และกด Allow",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_win_1",
+        "category": "windows",
+        "title": "ดาวน์โหลดและเปิด JaecooStudio (.exe)",
+        "body": "ดาวน์โหลดไฟล์ JaecooStudio-1.0.0.exe แล้วดับเบิลคลิกเพื่อติดตั้งลงในเครื่อง Windows 10 หรือ Windows 11",
+        "callout": "หากเจอหน้าต่างสีฟ้า Windows protected your PC (SmartScreen) ให้กดคำว่า 'More info' แล้วกดปุ่ม 'Run anyway'",
+        "calloutType": "warning",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_win_2",
+        "category": "windows",
+        "title": "เชื่อมต่อรถและติดตั้งอัตโนมัติผ่าน Wi-Fi",
+        "body": "เมื่อเข้าโปรแกรม JaecooStudio แล้ว ให้กด '🔍 สแกนหารถ' เลือก IP ของจอรถ แล้วกด '🚀 ติดตั้งครบชุดอัตโนมัติ*' ระบบจะติดตั้ง JaecooMedia และตั้งสิทธิ์ Device Owner ให้ครบโดยอัตโนมัติ",
+        "callout": "หาก Windows Firewall ถามขออนุญาตเครือข่าย ให้กด Allow access ทั้ง Private และ Public เพื่อให้สแกนหารถได้",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_and_1",
+        "category": "android",
+        "title": "ติดตั้ง JaecooInstaller ลงในมือถือ Android",
+        "body": "ดาวน์โหลดไฟล์ JaecooInstaller-v1.0.0.apk ลงบนมือถือ Android ของคุณ (อนุญาต Install unknown apps ให้เบราว์เซอร์ก่อน)",
+        "callout": "ต้องต่อ Hotspot หรือ Wi-Fi วงเดียวกับจอรถ Jaecoo J5",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_and_2",
+        "category": "android",
+        "title": "ใส่ IP รถแล้วกด Provision จากมือถือ",
+        "body": "เปิดแอป JaecooInstaller กรอก IP ของจอรถ แล้วกดปุ่มติดตั้ง แอปจะส่ง JaecooMedia เข้าไปติดตั้งบนจอรถไร้สายทันที",
+        "callout": "",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      },
+      {
+        "id": "step_svc_1",
+        "category": "service",
+        "title": "สำรองข้อมูลและซ่อนแอปก่อนเข้าศูนย์",
+        "body": "เปิดโปรแกรม JaecooStudio เชื่อมต่อรถให้ขึ้นไฟเขียวทั้ง ADB :5555 และ HTTP :8088 แล้วเลือกเมนู 'Backup & Service' ด้านซ้าย จากนั้นกดสำรองข้อมูล (Auto Backup) และซ่อนแอปก่อนส่งรถเข้าศูนย์",
+        "callout": "หลังรับรถออกจากศูนย์แล้ว สามารถกลับมาเชื่อมต่อในหน้าเดิมเพื่อกู้คืนแอปและการตั้งค่าเดิมทั้งหมดได้ทันที",
+        "calloutType": "info",
+        "imageUrl": "",
+        "videoUrl": ""
+      }
+    ],
+    "faqs": [
+      {
+        "id": "faq_1",
+        "question": "กด 'สแกนหารถ' แล้วไม่เจอ IP ของรถ ต้องทำอย่างไร?",
+        "answer": "ตรวจสอบว่าคอมพิวเตอร์/มือถือและจอรถต่อ Wi-Fi หรือ Hotspot วงเดียวกัน และไม่ได้เปิด VPN ค้างไว้ หากยังไม่เจอให้ดูเลข IP จากหน้าตั้งค่า Wi-Fi บนจอรถแล้วพิมพ์กรอกลงในช่อง IP ด้านบนของ JaecooStudio ด้วยตนเอง"
+      },
+      {
+        "id": "faq_2",
+        "question": "สถานะขึ้น 'ADB รออนุญาต' (Unauthorized) แก้อย่างไร?",
+        "answer": "ให้หันไปดูที่หน้าจอรถ Jaecoo J5 จะมีป๊อปอัปถามขอสิทธิ์ Debugging ให้กดเลือก Always allow แล้วกด OK จากนั้นกดเชื่อมต่ออีกครั้ง"
+      },
+      {
+        "id": "faq_3",
+        "question": "ล็อกอิน YouTube ใน JaecooMedia ต้องพิมพ์รหัสผ่านบนจอรถไหม?",
+        "answer": "ไม่ต้องครับ JaecooMedia ใช้ระบบ TV Device Code ให้เอามือถือเข้าเว็บ google.com/device แล้วกรอกรหัสที่แสดงบนจอรถ เพื่อยืนยันผ่านมือถือได้เลย"
+      }
+    ]
+  }
+}

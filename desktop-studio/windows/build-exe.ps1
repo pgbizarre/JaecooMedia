@@ -1,0 +1,29 @@
+$ErrorActionPreference = "Stop"
+
+$Root = (Resolve-Path "$PSScriptRoot\..\..").Path
+$Dist = "$Root\dist"
+
+Push-Location $Root
+try {
+    $PtZip = "$env:TEMP\platform-tools-win.zip"
+    $PtDir = "$Root\desktop-studio\src\main\resources\bundled\windows"
+    if (-not (Test-Path "$PtDir\adb.exe")) {
+        New-Item -ItemType Directory -Force -Path $PtDir | Out-Null
+        Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $PtZip
+        Expand-Archive -Path $PtZip -DestinationPath "$env:TEMP\pt-win" -Force
+        Copy-Item "$env:TEMP\pt-win\platform-tools\adb.exe" "$PtDir\adb.exe" -Force
+        Copy-Item "$env:TEMP\pt-win\platform-tools\AdbWinApi.dll" "$PtDir\AdbWinApi.dll" -Force
+        Copy-Item "$env:TEMP\pt-win\platform-tools\AdbWinUsbApi.dll" "$PtDir\AdbWinUsbApi.dll" -Force
+    }
+
+    .\gradlew.bat :desktop-studio:packageExe --no-daemon
+
+    New-Item -ItemType Directory -Force -Path $Dist | Out-Null
+    $ExeFile = Get-ChildItem -Path "$env:SystemDrive\tmp\jaecoo-media-build\desktop-studio\compose\binaries", "$Root\desktop-studio\build\compose\binaries" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $ExeFile) { throw "Built Windows .exe installer not found" }
+
+    Copy-Item $ExeFile.FullName "$Dist\JaecooStudio-1.0.0.exe" -Force
+    Write-Host "Built Standalone Windows Installer: $Dist\JaecooStudio-1.0.0.exe"
+} finally {
+    Pop-Location
+}

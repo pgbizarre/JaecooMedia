@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JaecooStudio & JaecooMedia • ดาวน์โหลดตัวติดตั้งสำหรับ Jaecoo J5</title>
+  <link rel="icon" href="./assets/jaecoo-studio.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="aurora">
+    <div class="aurora-blob blob-violet"></div>
+    <div class="aurora-blob blob-cyan"></div>
+    <div class="aurora-blob blob-indigo"></div>
+  </div>
+
+  <div id="announcementBar" class="announcement-bar hidden"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo" src="./assets/jaecoo-studio.png" alt="JaecooStudio Logo" />
+        <div>
+          <div class="brand-title" id="brandName">JAECOO STUDIO &amp; MEDIA</div>
+          <div class="brand-sub" id="brandTagline">Wireless Head-Unit Portal สำหรับ Jaecoo J5</div>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a class="nav-link active" href="./index.html">ดาวน์โหลด</a>
+        <a class="nav-link" href="./how-to.html">คู่มือ How-To</a>
+        <a class="nav-link" href="./admin.html">จัดการเว็บ (Admin)</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="btn btn-sm" title="สลับโหมดสว่าง / มืด">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="glass-card hero">
+      <div>
+        <span class="badge cyan" id="heroBadge">ไม่ต้องใช้สาย USB • ติดตั้งผ่าน Wi-Fi</span>
+        <h1 id="heroTitle">ติดตั้งแอปและจัดการจอรถ Jaecoo J5 ได้ในคลิกเดียว</h1>
+        <p id="heroSubtitle">กำลังโหลดข้อมูลล่าสุด...</p>
+        <div class="hero-actions">
+          <a id="primaryHeroBtn" href="#downloads" class="btn btn-primary btn-lg">⬇️ ดาวน์โหลดเวอร์ชันแนะนำ</a>
+          <a href="./how-to.html" class="btn btn-lg">📖 อ่านวิธีติดตั้งทีละขั้น</a>
+        </div>
+      </div>
+
+      <div class="os-detect-box" id="detectedOsCard">
+        <div class="os-detect-label">ตรวจพบอุปกรณ์ของคุณ</div>
+        <div class="dl-title" id="detectedTitle">กำลังตรวจสอบระบบปฏิบัติการ...</div>
+        <div class="dl-sub" id="detectedSub">-</div>
+        <div class="os-meta-row">
+          <span id="detectedVersion">เวอร์ชัน: -</span>
+          <span id="detectedSize">ขนาด: -</span>
+        </div>
+        <div class="dl-card-actions">
+          <a id="detectedDownloadBtn" href="#downloads" class="btn btn-cyan">⬇️ ดาวน์โหลดสำหรับเครื่องนี้</a>
+          <a id="detectedHowtoBtn" href="./how-to.html" class="btn btn-sm">ดูขั้นตอนติดตั้งสำหรับเครื่องนี้</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="downloads">
+      <div class="section-header">
+        <div>
+          <h2>เลือกตัวติดตั้งตามอุปกรณ์ของคุณ</h2>
+          <p>ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุดที่ตั้งค่าไว้ในระบบหลังบ้าน</p>
+        </div>
+        <span class="badge mint" id="dataSourceBadge">กำลังเชื่อมต่อ...</span>
+      </div>
+
+      <div class="download-grid" id="downloadGrid"></div>
+    </section>
+
+    <section>
+      <div class="section-header">
+        <div>
+          <h2>ความสามารถหลักของ JaecooMedia &amp; Studio</h2>
+          <p>ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์</p>
+        </div>
+      </div>
+      <div class="feature-grid" id="featureGrid"></div>
+    </section>
+
+    <section class="glass-card support-box" id="supportBox">
+      <div style="max-width:640px;">
+        <h2 id="supportTitle" style="font-size:20px;margin-bottom:8px;">สนับสนุนผู้พัฒนา</h2>
+        <p id="supportDesc" style="color:var(--muted);font-size:14px;margin-bottom:14px;"></p>
+        <div class="hero-actions">
+          <a id="supportLink" href="https://github.com/pgbizarre/JaecooMedia" target="_blank" rel="noopener" class="btn btn-sm">🔗 GitHub Repository</a>
+          <a href="./how-to.html#faq" class="btn btn-sm">❓ คำถามที่พบบ่อย (FAQ)</a>
+        </div>
+      </div>
+      <img id="supportQrImg" class="qr-preview" src="./assets/qr-promptpay.png" alt="PromptPay QR" />
+    </section>
+  </main>
+
+  <footer class="footer" id="footerText">JaecooMedia &amp; JaecooStudio Portal</footer>
+
+  <script type="module" src="./js/home.js"></script>
+</body>
+</html>

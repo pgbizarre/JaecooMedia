@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.jaecoo.media.player.PopupTouchContainer xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/popup_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/popup_bg"
+    android:clipChildren="true"
+    android:clipToPadding="true"
+    android:padding="2dp">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/popup_player_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:resize_mode="fit"
+        app:surface_type="texture_view"
+        app:use_controller="false" />
+
+    <FrameLayout
+        android:id="@+id/popup_controls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000"
+        android:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_gravity="top"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingTop="4dp">
+
+            <TextView
+                android:id="@+id/popup_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingEnd="6dp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_remote"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="รีโมต iPhone"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_remote_qr" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_expand"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="ขยายกลับเต็มแอป"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_expand" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_close"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/popup_btn_close_bg"
+                android:contentDescription="ปิดหน้าต่าง"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btn_popup_prev"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="ย้อนดูวิดีโอก่อนหน้า"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_skip_previous" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_play_pause"
+                android:layout_width="70dp"
+                android:layout_height="70dp"
+                android:layout_marginHorizontal="14dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="เล่นหรือหยุด"
+                android:padding="15dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_pause" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_next"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="เล่นวิดีโอถัดไป"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_skip_next" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="#88000000"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <SeekBar
+                    android:id="@+id/popup_seek_bar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="1000"
+                    android:progressTint="#22D3EE"
+                    android:secondaryProgressTint="#94A3B8"
+                    android:progressBackgroundTint="#475569"
+                    android:thumbTint="#22D3EE" />
+
+                <TextView
+                    android:id="@+id/popup_time_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="00:00"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:text="แตะ 1 ที ปิด/เปิดแถบ • แตะ 2 ครั้งซ้าย/ขวา ±10วิ • ลากเพื่อย้าย"
+                android:textColor="#CBD5E1"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/popup_remote_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F00A111D"
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="รีโมต iPhone (Safari)"
+                android:textColor="#22D3EE"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_remote_refresh"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/popup_btn_circle_bg"
+                android:contentDescription="รีเฟรช IP"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_refresh" />
+
+            <ImageButton
+                android:id="@+id/btn_popup_remote_close"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/popup_btn_close_bg"
+                android:contentDescription="ปิดหน้ารีโมต"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="4dp">
+
+            <ImageView
+                android:id="@+id/popup_remote_qr"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:background="#FFFFFF"
+                android:contentDescription="QR Code รีโมต iPhone"
+                android:padding="5dp"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/popup_remote_url"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="กำลังตรวจสอบ IP..."
+                    android:textColor="#22D3EE"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/popup_remote_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="สแกน QR ด้วยกล้อง iPhone ในวง Wi-Fi / Hotspot เดียวกัน"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/popup_seek_feedback"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginHorizontal="16dp"
+        android:background="#CC000000"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="7dp"
+        android:textColor="#22D3EE"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+</com.jaecoo.media.player.PopupTouchContainer>

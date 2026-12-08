@@ -1,0 +1,93 @@
+name: Build Standalone JaecooStudio Desktop Apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (เช่น v1.0.0) เพื่ออัปโหลดไฟล์ขึ้น GitHub Releases (เว้นว่างถ้าไม่ต้องการสร้าง Release)'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+    paths:
+      - 'desktop-studio/**'
+      - 'apk/**'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build Standalone JaecooStudio Windows .exe
+        shell: pwsh
+        run: ./desktop-studio/windows/build-exe.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JaecooStudio-Windows-EXE
+          path: dist/JaecooStudio-1.0.0.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download Android platform-tools adb for macOS
+        run: |
+          mkdir -p "$HOME/Library/Android/sdk"
+          curl -sL https://dl.google.com/android/repository/platform-tools-latest-darwin.zip -o /tmp/pt.zip
+          unzip -q /tmp/pt.zip -d "$HOME/Library/Android/sdk/"
+      - name: Build Standalone JaecooStudio macOS .dmg
+        run: bash desktop-studio/mac/build-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JaecooStudio-macOS-DMG
+          path: dist/JaecooStudio-1.0.0.dmg
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: JaecooStudio-Windows-EXE
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: JaecooStudio-macOS-DMG
+          path: release-assets
+      - name: Collect latest Android APKs
+        run: |
+          mkdir -p release-assets
+          cp apk/JaecooInstaller-*.apk release-assets/ 2>/dev/null || true
+          LATEST_MEDIA=$(ls -t apk/JaecooMedia-*.apk 2>/dev/null | head -n 1 || true)
+          if [ -n "$LATEST_MEDIA" ]; then
+            cp "$LATEST_MEDIA" release-assets/
+          fi
+          ls -lh release-assets/
+      - name: Determine Release Tag
+        id: tag
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: JaecooStudio & JaecooMedia (${{ steps.tag.outputs.name }})
+          generate_release_notes: true
+          files: release-assets/*

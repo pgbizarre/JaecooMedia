@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+JDK_HOME="${JAVA_HOME:-/Users/pong/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home}"
+DIST_DIR="$ROOT_DIR/dist"
+
+cd "$ROOT_DIR"
+JAVA_HOME="$JDK_HOME" sh gradlew :desktop-studio:packageDmg --no-daemon --max-workers=1 --project-cache-dir /tmp/jaecoo-project-cache
+
+DMG_OUT="$(find /tmp/jaecoo-media-build/desktop-studio/compose/binaries -name '*.dmg' | head -n 1)"
+if [ -z "$DMG_OUT" ] || [ ! -f "$DMG_OUT" ]; then
+  echo "DMG build output not found"
+  exit 1
+fi
+
+mkdir -p "$DIST_DIR"
+cp "$DMG_OUT" "$DIST_DIR/JaecooStudio-1.0.0.dmg"
+ls -lh "$DIST_DIR/JaecooStudio-1.0.0.dmg"

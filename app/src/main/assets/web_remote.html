@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>JaecooMedia Remote</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #141a22;
+      --elevated: #1c2430;
+      --border: #283344;
+      --cyan: #38bdf8;
+      --blue: #2563eb;
+      --red: #ef4444;
+      --gold: #facc15;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 10px 10px 52px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .brand { font-size: 14.5px; font-weight: 800; color: var(--cyan); }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .icon-btn {
+      min-height: 26px;
+      min-width: 29px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .icon-btn.active {
+      border-color: var(--cyan);
+      background: #102a3d;
+      color: var(--cyan);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .now-title {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .now-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .controls-secondary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .controls-secondary button {
+      min-height: 31px;
+      font-size: 11px;
+      border-radius: 9px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .audio-bar {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .audio-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .audio-label {
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      margin-bottom: 0;
+    }
+    .audio-label b {
+      color: var(--cyan);
+      font-size: 10.5px;
+      background: #102a3d;
+      border: 1px solid #1d4e6f;
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+    .audio-btns {
+      display: flex;
+      gap: 5px;
+      flex: 1;
+      max-width: 176px;
+    }
+    .audio-btns button {
+      flex: 1;
+      min-height: 29px;
+      font-size: 10.5px;
+      padding: 3px 5px;
+      border-radius: 7px;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      min-height: 35px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--elevated);
+      padding: 6px 8px;
+    }
+    button:active { opacity: 0.75; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    .btn-cyan { background: var(--cyan); color: #031525; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-red { background: #4a151b; color: #fca5a5; }
+    .btn-yt { background: var(--red); color: #fff; }
+    .btn-sm {
+      min-height: 29px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      border-radius: 8px;
+    }
+    .sub-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 7px;
+    }
+    .pill {
+      padding: 4px 10px;
+      min-height: 28px;
+      border-radius: 999px;
+      font-size: 10px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: #102a3d;
+    }
+    .pill.yt-active {
+      border-color: var(--red);
+      color: #fff;
+      background: #2e1216;
+    }
+    .yt-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+    .yt-pagination {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      align-items: center;
+      padding: 10px 0 5px;
+    }
+    .yt-page-btn {
+      min-height: 29px;
+      min-width: 30px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 10.5px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      flex: 0 0 auto;
+    }
+    .yt-page-btn.active {
+      border-color: var(--red);
+      background: var(--red);
+      color: #fff;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .settings-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      min-height: 38px;
+      font-size: 11px;
+      padding: 5px 4px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn.active-m3u { border-color: var(--cyan); background: #102a3d; color: var(--cyan); }
+    .tab-btn.active-yt { border-color: var(--red); background: #2e1216; color: #fff; }
+    .tab-btn.active-radio { border-color: #22c55e; background: #0e2a1b; color: #22c55e; }
+    .tab-btn.active-service { border-color: var(--gold); background: #2e2408; color: var(--gold); }
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    input, select {
+      flex: 1;
+      min-width: 0;
+      min-height: 35px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 0 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--cyan); }
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+    }
+    .chips button { flex: 0 0 auto; }
+    .list { display: flex; flex-direction: column; gap: 6px; }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px;
+      cursor: pointer;
+    }
+    .item.playing { border-color: var(--cyan); background: #12263a; }
+    .item-logo {
+      width: 35px;
+      height: 35px;
+      border-radius: 8px;
+      object-fit: contain;
+      background: #0d131a;
+      flex-shrink: 0;
+      padding: 3px;
+    }
+    .item-thumb {
+      width: 90px;
+      height: 50px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #000;
+      flex-shrink: 0;
+    }
+    .item-info { flex: 1; min-width: 0; }
+    .item-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .item-sub {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .profile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+    }
+    .profile-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .profile-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .profile-actions button { flex: 1; }
+    .star-btn {
+      min-height: 30px;
+      min-width: 30px;
+      padding: 0;
+      border-radius: 8px;
+      background: var(--elevated);
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .star-btn.fav { color: var(--gold); }
+    .empty-card {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 13px;
+      padding: 19px 13px;
+      text-align: center;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 13px;
+      z-index: 100;
+    }
+    .modal {
+      width: 100%;
+      max-width: 352px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+    }
+    .modal-title { font-size: 13.5px; font-weight: 800; margin-bottom: 10px; }
+    .modal-field { margin-bottom: 8px; }
+    .modal-field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .modal-field input { width: 100%; }
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      display: none;
+      z-index: 120;
+      max-width: 90%;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">JaecooMedia Remote</div>
+    <div class="header-right">
+      <div id="connBadge" class="badge">กำลังเชื่อมต่อ...</div>
+      <button id="settingsIconBtn" class="icon-btn" title="ตั้งค่า" aria-label="ตั้งค่า" onclick="toggleSettingsView()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="nowTitle" class="now-title">ยังไม่ได้เล่นสื่อ</div>
+    <div id="nowSub" class="now-sub">เลือกช่อง TV หรือ YouTube ด้านล่าง</div>
+
+    <div class="controls">
+      <button id="prevBtn" onclick="post('/api/player/prev')" title="วิดีโอก่อนหน้า">|&lt;</button>
+      <button onclick="seek(-10000)">-10วิ</button>
+      <button id="playBtn" class="btn-blue" onclick="post('/api/player/toggle')">⏯</button>
+      <button onclick="seek(10000)">+10วิ</button>
+      <button id="nextBtn" onclick="post('/api/player/next')" title="วิดีโอถัดไป">&gt;|</button>
+    </div>
+
+    <div class="controls-secondary">
+      <button id="popupBtn" class="btn-cyan" onclick="togglePopup()">Popup</button>
+      <button class="btn-red" onclick="post('/api/player/stop')">ปิด</button>
+    </div>
+
+    <div class="audio-bar">
+      <div class="audio-box">
+        <div class="audio-label"><span>🎚 บูสต์แอป</span><b id="gainDbText">0 dB</b></div>
+        <div class="audio-btns">
+          <button onclick="stepGain(-6)">-6 dB</button>
+          <button onclick="setGain(0)">0</button>
+          <button class="btn-cyan" onclick="stepGain(6)">+6 dB</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="extraControls" class="sub-controls"></div>
+  </div>
+
+  <div class="tabs">
+    <button id="tabM3u" class="tab-btn active-m3u" onclick="switchTab('m3u')">📺 TV</button>
+    <button id="tabYt" class="tab-btn" onclick="switchTab('yt')">▶ YouTube</button>
+    <button id="tabRadio" class="tab-btn" onclick="switchTab('radio')">📻 Radio</button>
+  </div>
+
+  <!-- TV / M3U PANE -->
+  <div id="m3uPane">
+    <!-- Hidden file input for iPhone Files (.m3u / .m3u8) -->
+    <input id="m3uFileInput" type="file" accept=".m3u,.m3u8,.txt,text/*" style="display:none;" onchange="handleM3uFileUpload(event)" />
+
+    <!-- Profile List View -->
+    <div id="m3uProfilesView">
+      <div class="row">
+        <button class="btn-blue" style="flex:1;" onclick="openAddProfileModal()">+ เพิ่มลิงก์ M3U</button>
+        <button style="flex:1;color:var(--cyan);" onclick="document.getElementById('m3uFileInput').click()">📂 นำเข้าไฟล์ .m3u</button>
+      </div>
+      <div id="m3uProfileList" class="list"></div>
+      <div style="margin-top:12px;text-align:center;">
+        <button class="pill" onclick="loadDemoProfile()">โหลดโปรไฟล์ทดสอบระบบ (ลองเล่น/Popup ทันที)</button>
+      </div>
+    </div>
+
+    <!-- Profile Channels View -->
+    <div id="m3uChannelsView" style="display:none;">
+      <div class="row">
+        <button class="btn-sm" style="color:var(--cyan);flex:0 0 auto;" onclick="closeM3uProfile()">← โปรไฟล์</button>
+        <div style="flex:1;min-width:0;">
+          <div id="openedProfileName" class="now-title">ชื่อโปรไฟล์</div>
+          <div id="openedProfileMeta" class="now-sub">0 ช่อง</div>
+        </div>
+        <button class="btn-sm" style="flex:0 0 auto;" onclick="openEditCurrentProfile()">✏️</button>
+        <button class="btn-sm" style="flex:0 0 auto;color:var(--cyan);" onclick="refreshProfile(openedProfileId)">🔄</button>
+      </div>
+      <div class="row">
+        <input id="m3uSearch" type="search" placeholder="ค้นหาชื่อช่อง หรือหมวดหมู่..." oninput="loadChannels()" />
+      </div>
+      <div id="m3uCategories" class="chips"></div>
+      <div id="m3uList" class="list"></div>
+    </div>
+  </div>
+
+  <!-- YOUTUBE PANE -->
+  <div id="ytPane" style="display:none;">
+    <form class="row" action="javascript:void(0)" onsubmit="searchYt()">
+      <input id="ytSearch" type="search" enterkeyhint="search" placeholder="พิมพ์ค้นหา YouTube หรือวางลิงก์..." oninput="toggleYtClearBtn()" />
+      <button id="ytClearBtn" type="button" class="btn-sm" style="display:none;flex:0 0 auto;min-height:35px;padding:0 10px;" onclick="clearYtSearchInput()">✕</button>
+      <button type="submit" class="btn-yt" style="flex:0 0 auto;padding:0 13px;">ค้นหา</button>
+    </form>
+    <div id="ytTabs" class="chips"></div>
+    <div id="ytSubTabs" class="chips" style="display:none;"></div>
+    <div id="ytHeader" class="yt-header-bar" style="display:none;"></div>
+    <div id="ytList" class="list"></div>
+    <div id="ytPagination" class="yt-pagination" style="display:none;"></div>
+  </div>
+
+  <!-- RADIO PANE -->
+  <div id="radioPane" style="display:none;">
+    <div class="row">
+      <input id="radioSearch" type="search" placeholder="ค้นหาสถานีวิทยุ FM / จังหวัด..." oninput="loadRadioStations()" />
+      <button class="btn-sm" style="flex:0 0 auto;color:#22c55e;padding:0 12px;" onclick="refreshRadioOnline()">🔄</button>
+    </div>
+    <div id="radioCategories" class="chips"></div>
+    <div id="radioList" class="list"></div>
+  </div>
+
+  <!-- SETTINGS PANE (Update + Service Center) -->
+  <div id="settingsPane" style="display:none;">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <div class="now-title" style="color:var(--cyan);font-size:13px;">⚙️ ตั้งค่า & อัปเดตแอป</div>
+      <button class="btn-sm" onclick="closeSettingsView()">✕ กลับ</button>
+    </div>
+
+    <div class="settings-tabs">
+      <button id="setTabOta" class="tab-btn active-m3u" onclick="switchSettingsSubTab('ota')">🔄 อัปเดตแอป</button>
+      <button id="setTabService" class="tab-btn" onclick="switchSettingsSubTab('service')">🔧 เข้าศูนย์</button>
+    </div>
+
+    <!-- OTA UPDATE SUB-PANE -->
+    <div id="otaSubPane">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div>
+            <div class="now-sub" style="margin-top:0;">JaecooMedia เวอร์ชันปัจจุบัน</div>
+            <div id="otaCurVersion" class="now-title" style="font-size:13.5px;">กำลังโหลดเวอร์ชัน...</div>
+          </div>
+          <button class="btn-sm" onclick="loadOtaStatus()">🔄</button>
+        </div>
+        <div id="otaDhizukuText" class="now-sub" style="margin-bottom:10px;">กำลังตรวจสอบสิทธิ์ติดตั้งอัปเดต...</div>
+        <div class="row" style="margin-bottom:0;">
+          <button id="otaRefreshHomeBtn" class="btn-sm" style="flex:1;color:var(--cyan);display:none;" onclick="refreshOtaHomeLauncher()">🔄 รีเฟรชหน้า Home</button>
+          <button id="otaRebootBtn" class="btn-sm btn-red" style="flex:1;display:none;" onclick="rebootOtaDevice()">⚡ รีสตาร์ทจอรถ</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="now-title" style="margin-bottom:6px;">ลิงก์สำหรับอัปเดตเวอร์ชันใหม่ (OTA)</div>
+        <div class="now-sub" style="margin-bottom:10px;">ใส่ลิงก์ GitHub Repo, Releases API, ไฟล์ .apk หรือ version.json</div>
+        <div class="row">
+          <input id="otaUrlInput" type="url" placeholder="https://github.com/pgbizarre/JaecooMedia" autocapitalize="none" autocorrect="off" />
+        </div>
+        <button id="otaCheckBtn" class="btn-blue" style="width:100%;" onclick="checkOtaUpdate()">🔍 ตรวจสอบ / เตรียมอัปเดต</button>
+      </div>
+
+      <div id="otaProgressBox" class="card" style="display:none;border-color:var(--cyan);background:#102a3d;">
+        <div id="otaProgressText" style="font-size:10.5px;font-weight:700;color:var(--cyan);">กำลังดาวน์โหลดอัปเดต... 0%</div>
+        <div style="margin-top:6px;height:6px;background:#0b1220;border-radius:999px;overflow:hidden;border:1px solid var(--border);">
+          <div id="otaProgressBarFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width 0.15s ease;"></div>
+        </div>
+      </div>
+
+      <div id="otaStatusBox" class="card" style="display:none;border-color:#22c55e;background:#0e3a24;">
+        <div id="otaStatusText" style="font-size:10.5px;color:#86efac;"></div>
+      </div>
+      <div id="otaErrorBox" class="card" style="display:none;border-color:var(--red);background:#7f1d1d;">
+        <div id="otaErrorText" style="font-size:10.5px;color:#fff;"></div>
+      </div>
+
+      <div id="otaInfoCard" class="card" style="display:none;border-color:var(--cyan);">
+        <div id="otaServerVerTitle" class="now-title" style="color:var(--cyan);margin-bottom:5px;">เวอร์ชันบนเซิร์ฟเวอร์</div>
+        <div id="otaChangelog" style="font-size:10.5px;color:var(--muted);white-space:pre-wrap;margin-bottom:10px;"></div>
+        <button id="otaInstallBtn" class="btn-cyan" style="width:100%;margin-bottom:8px;" onclick="downloadAndInstallOta()">⬇ ดาวน์โหลดและติดตั้งอัปเดตทันที</button>
+        <div id="otaDownloadedActions" style="display:none;gap:8px;" class="row">
+          <button class="btn-sm" style="flex:1;color:var(--cyan);" onclick="reinstallOtaApk()">📲 ติดตั้งไฟล์ที่โหลดไว้ซ้ำ</button>
+          <button class="btn-sm" style="flex:1;" onclick="saveOtaToDownloads()">💾 บันทึกลง Download</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SERVICE CENTER SUB-PANE -->
+    <div id="servicePane" style="display:none;">
+    <input id="svcZipInput" type="file" accept=".zip,application/zip" style="display:none;" onchange="handleServiceZipUpload(event)" />
+
+    <div id="svcProgressBox" class="card" style="display:none;border-color:var(--cyan);background:#102a3d;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div id="svcProgressText" style="font-size:10.5px;font-weight:700;color:var(--cyan);flex:1;min-width:0;">กำลังดำเนินการ...</div>
+        <button id="svcCancelUploadBtn" class="btn-sm" style="display:none;flex:0 0 auto;color:#f87171;border-color:#7f1d1d;" onclick="cancelServiceZipUpload()">ยกเลิก</button>
+      </div>
+      <div id="svcProgressBarWrap" style="display:none;margin-top:6px;height:6px;background:#0b1220;border-radius:999px;overflow:hidden;border:1px solid var(--border);">
+        <div id="svcProgressBarFill" style="height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width 0.15s ease;"></div>
+      </div>
+    </div>
+    <div id="svcStatusBox" class="card" style="display:none;border-color:#22c55e;background:#0e3a24;">
+      <div id="svcStatusText" style="font-size:10.5px;color:#86efac;"></div>
+    </div>
+    <div id="svcErrorBox" class="card" style="display:none;border-color:var(--red);background:#7f1d1d;">
+      <div id="svcErrorText" style="font-size:10.5px;color:#fff;"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div class="now-title" style="color:var(--gold);">🔧 โหมดเข้าศูนย์ (Backup / Clean / Restore)</div>
+        <button class="btn-sm" onclick="loadServiceStatus()">🔄</button>
+      </div>
+      <div id="svcOwnerText" class="now-sub" style="margin-bottom:8px;">กำลังตรวจสอบสิทธิ์ Device Owner...</div>
+      <div id="svcLatestInfo" class="now-sub" style="color:#86efac;"></div>
+    </div>
+
+    <div class="card">
+      <div class="now-title" style="margin-bottom:8px;">1. สำรองข้อมูลแอป & ตั้งค่า (.zip)</div>
+      <div class="row" style="margin-bottom:0;">
+        <button class="btn-blue" style="flex:1;" onclick="startServiceBackup()">📦 สำรองข้อมูลทุกแอป</button>
+        <button id="svcDownloadBtn" class="btn-cyan" style="flex:1;" onclick="downloadServiceBackup()">⬇ โหลด .zip ลงคอมพ์</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="now-title" style="margin-bottom:6px;">2. เตรียมรถเข้าศูนย์</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);margin-bottom:8px;">
+        <input id="svcAutoBackupChk" type="checkbox" checked style="flex:0 0 auto;min-height:15px;width:15px;height:15px;" />
+        สำรอง .zip อัตโนมัติก่อนลบ/ซ่อน
+      </label>
+      <div class="row">
+        <button style="flex:1;color:var(--cyan);" onclick="cleanForService('hide')">👁 ซ่อนแอปทั้งหมด</button>
+        <button class="btn-red" style="flex:1;" onclick="cleanForService('uninstall')">🗑 ลบแอปเสริมทั้งหมด</button>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <button style="flex:1;background:#5c1118;color:#fecaca;border-color:#dc2626;" onclick="factoryResetForService()">🔄 คืนรถเดิม 100% (ลบทุกแอป + JaecooMedia + Dhizuku)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="now-title" style="margin-bottom:8px;">3. คืนค่าหลังกลับจากศูนย์</div>
+      <div class="row">
+        <button id="svcUploadBtn" class="btn-cyan" style="flex:1;" onclick="if(!svcIsUploading) document.getElementById('svcZipInput').click()">📤 อัปโหลด .zip จากคอมพ์เพื่อคืนค่า</button>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <button style="flex:1;color:#22c55e;" onclick="restoreServiceHidden()">🔓 เลิกซ่อนทั้งหมด</button>
+        <button class="btn-blue" style="flex:1;" onclick="restoreServiceLocal()">📲 คืนจากไฟล์ล่าสุดบนรถ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+        <div id="svcAppsHeader" class="now-title">เลือกแอปเสริมบนรถ (0/0 แอป)</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-sm" style="color:var(--cyan);" onclick="selectAllSvcApps(true)">เลือกทั้งหมด</button>
+          <button class="btn-sm" onclick="selectAllSvcApps(false)">ล้างทั้งหมด</button>
+        </div>
+      </div>
+      <div id="svcAppsList" class="list"></div>
+    </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit M3U Profile Modal -->
+  <div id="profileModal" class="modal-backdrop" onclick="if(event.target===this)closeProfileModal()">
+    <div class="modal">
+      <div id="modalTitle" class="modal-title">เพิ่มโปรไฟล์ M3U ใหม่</div>
+      <div class="modal-field">
+        <label>ชื่อโปรไฟล์ (ไม่บังคับ)</label>
+        <input id="modalProfileName" type="text" placeholder="เช่น ทีวีไทย, กีฬา" />
+      </div>
+      <div id="modalUrlGroup" class="modal-field">
+        <label>ลิงก์ URL (.m3u / .m3u8)</label>
+        <input id="modalProfileUrl" type="url" placeholder="https://..." autocapitalize="none" autocorrect="off" />
+      </div>
+      <div class="row" style="margin-top:14px;margin-bottom:0;">
+        <button style="flex:1;" onclick="closeProfileModal()">ยกเลิก</button>
+        <button id="modalSaveBtn" class="btn-cyan" style="flex:1;" onclick="saveProfileModal()">บันทึกและโหลดช่อง</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentTab = 'm3u';
+    let lastMediaTab = 'm3u';
+    let settingsSubTab = 'ota';
+    let otaPollTimer = null;
+    let otaLastUrlInput = '';
+    let currentState = null;
+    let openedProfileId = null;
+    let activeM3uCategory = 'ทั้งหมด';
+    let modalEditProfileId = null;
+    let modalIsLocalFile = false;
+    let activeYtFeed = 'HOME';
+    let activeYtSubByTab = {};
+    let ytSearchMode = false;
+    let ytLoadedOnce = false;
+    let ytItems = [];
+    let ytPage = 1;
+    let ytContToken = '';
+    let ytContIsSearch = false;
+    let ytLoadingMore = false;
+    let ytIsChannelList = false;
+    let ytIsSearchHistory = false;
+    let ytSearchHistory = [];
+    let ytHeaderText = '';
+    let ytEmptyMessage = '';
+    let ytInOpenedChannel = false;
+    const YT_PAGE_SIZE = 20;
+    let activeRadioCategory = 'ทั้งหมด';
+    let radioLoadedOnce = false;
+    let lastProfilesFingerprint = '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+    }
+
+    async function post(url, body = {}, skipRefresh = false) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.error) showToast(data.error);
+        if (!skipRefresh) await refreshState();
+        return data;
+      } catch (e) {
+        showToast('เชื่อมต่อรถไม่ได้');
+        return null;
+      }
+    }
+
+    function seek(deltaMs) { post('/api/player/seek', { deltaMs }); }
+    function stepGain(deltaDb) { post('/api/audio/gain', { deltaDb }); }
+    function setGain(gainDb) { post('/api/audio/gain', { gainDb }); }
+
+    async function togglePopup() {
+      const res = await post('/api/player/popup');
+      if (res && res.ok) showToast(res.popup ? 'เปิดหน้าต่างลอย Popup แล้ว' : 'ดึงกลับเข้าแอปแล้ว');
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      if (tab !== 'settings') {
+        lastMediaTab = tab;
+      }
+      document.getElementById('m3uPane').style.display = tab === 'm3u' ? 'block' : 'none';
+      document.getElementById('ytPane').style.display = tab === 'yt' ? 'block' : 'none';
+      document.getElementById('radioPane').style.display = tab === 'radio' ? 'block' : 'none';
+      document.getElementById('settingsPane').style.display = tab === 'settings' ? 'block' : 'none';
+      document.getElementById('tabM3u').className = 'tab-btn ' + (tab === 'm3u' ? 'active-m3u' : '');
+      document.getElementById('tabYt').className = 'tab-btn ' + (tab === 'yt' ? 'active-yt' : '');
+      document.getElementById('tabRadio').className = 'tab-btn ' + (tab === 'radio' ? 'active-radio' : '');
+      document.getElementById('settingsIconBtn').className = 'icon-btn ' + (tab === 'settings' ? 'active' : '');
+      if (tab === 'yt' && !ytLoadedOnce) {
+        ytLoadedOnce = true;
+        loadYtFeed(activeYtFeed);
+      }
+      if (tab === 'radio' && !radioLoadedOnce) {
+        radioLoadedOnce = true;
+        loadRadioStations();
+      }
+      if (tab === 'settings') {
+        switchSettingsSubTab(settingsSubTab);
+      }
+    }
+
+    function toggleSettingsView() {
+      if (currentTab === 'settings') {
+        switchTab(lastMediaTab || 'm3u');
+      } else {
+        switchTab('settings');
+      }
+    }
+
+    function closeSettingsView() {
+      switchTab(lastMediaTab || 'm3u');
+    }
+
+    function switchSettingsSubTab(sub) {
+      settingsSubTab = sub;
+      document.getElementById('otaSubPane').style.display = sub === 'ota' ? 'block' : 'none';
+      document.getElementById('servicePane').style.display = sub === 'service' ? 'block' : 'none';
+      document.getElementById('setTabOta').className = 'tab-btn ' + (sub === 'ota' ? 'active-m3u' : '');
+      document.getElementById('setTabService').className = 'tab-btn ' + (sub === 'service' ? 'active-service' : '');
+      if (sub === 'ota') {
+        loadOtaStatus();
+      } else if (sub === 'service') {
+        loadServiceStatus();
+      }
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch('/api/state');
+        const st = await res.json();
+        currentState = st;
+        document.getElementById('connBadge').textContent = st.isPlaying ? 'กำลังเล่น' : 'พร้อมควบคุม';
+
+        const active = st.activeMedia || { type: 'none' };
+        document.getElementById('nowTitle').textContent = active.title || 'ยังไม่ได้เล่นสื่อ';
+        document.getElementById('nowSub').textContent = active.subtitle || 'เลือกช่อง TV หรือ YouTube ด้านล่าง';
+        document.getElementById('playBtn').textContent = st.isPlaying ? '⏸' : '▶';
+        document.getElementById('popupBtn').textContent = st.isPopupActive ? 'ดึงกลับ' : 'Popup';
+        const isYtActive = active.type === 'youtube';
+        document.getElementById('prevBtn').disabled = !isYtActive;
+        document.getElementById('nextBtn').disabled = !isYtActive;
+
+        // Audio status
+        const g = st.audioGainDb ?? 0;
+        document.getElementById('gainDbText').textContent = (g > 0 ? '+' : '') + g + ' dB';
+
+        // M3U Profiles sync
+        const fp = JSON.stringify((st.profiles || []).map(p => [p.id, p.name, p.channelCount, p.location]));
+        if (fp !== lastProfilesFingerprint) {
+          lastProfilesFingerprint = fp;
+          renderProfileList(st.profiles || []);
+          if (openedProfileId) {
+            const exists = (st.profiles || []).find(p => p.id === openedProfileId);
+            if (!exists) {
+              closeM3uProfile();
+            } else {
+              document.getElementById('openedProfileName').textContent = exists.name;
+              document.getElementById('openedProfileMeta').textContent = exists.channelCount + ' ช่อง';
+              loadChannels();
+            }
+          }
+        }
+
+        // YT tabs
+        const ytTabsEl = document.getElementById('ytTabs');
+        if (st.ytTabs && ytTabsEl.children.length === 0) {
+          renderYtTabs();
+          renderYtSubTabs();
+        }
+
+        // Speed & Quality pills for YouTube
+        const extra = document.getElementById('extraControls');
+        if (active.type === 'youtube') {
+          let html = [0.75, 1, 1.25, 1.5, 2].map(s =>
+            `<button class="pill ${Math.abs(st.playbackSpeed - s) < 0.05 ? 'active' : ''}" onclick="post('/api/player/speed',{speed:${s}})">${s}x</button>`
+          ).join('');
+          if (active.qualities && active.qualities.length > 1) {
+            html += active.qualities.map(q =>
+              `<button class="pill ${q.index === active.selectedQualityIndex ? 'active' : ''}" onclick="post('/api/player/quality',{index:${q.index}})">${escapeHtml(q.label)}</button>`
+            ).join('');
+          }
+          if (active.audioTracks && active.audioTracks.length > 0) {
+            html += active.audioTracks.map(a =>
+              `<button class="pill ${a.index === active.selectedAudioIndex ? 'active' : ''}" onclick="post('/api/player/audioTrack',{index:${a.index}})">🌐 ${escapeHtml(a.label)}</button>`
+            ).join('');
+          }
+          extra.innerHTML = html;
+        } else {
+          extra.innerHTML = '';
+        }
+      } catch (e) {
+        document.getElementById('connBadge').textContent = 'ขาดการเชื่อมต่อ';
+      }
+    }
+
+    // --- M3U Profiles & Channels Management ---
+
+    function renderProfileList(profiles) {
+      const container = document.getElementById('m3uProfileList');
+      if (!profiles || profiles.length === 0) {
+        container.innerHTML = `
+          <div class="empty-card">
+            <div style="font-size:13px;font-weight:700;margin-bottom:5px;">ยังไม่มีโปรไฟล์ M3U ที่บันทึกไว้</div>
+            <div style="font-size:10.5px;color:var(--muted);">กด "+ เพิ่มลิงก์ M3U" หรือ "นำเข้าไฟล์ .m3u" จาก iPhone เพื่อเพิ่มช่องทีวีได้เลยครับ</div>
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = profiles.map(p => `
+        <div class="profile-card">
+          <div class="profile-top" onclick="openM3uProfile('${escapeAttr(p.id)}')">
+            <div style="flex:1;min-width:0;">
+              <div class="now-title">📺 ${escapeHtml(p.name)}</div>
+              <div class="now-sub">${p.channelCount} ช่อง • ${p.isLocalFile ? 'ไฟล์ในเครื่อง' : escapeHtml(p.location)}</div>
+            </div>
+            <button class="btn-sm btn-cyan" style="flex:0 0 auto;">เปิดดู ›</button>
+          </div>
+          <div class="profile-actions">
+            <button class="btn-sm" onclick="openEditProfileModal('${escapeAttr(p.id)}')">✏️ แก้ไข</button>
+            <button class="btn-sm" style="color:var(--cyan);" onclick="refreshProfile('${escapeAttr(p.id)}')">🔄 อัปเดต</button>
+            <button class="btn-sm btn-red" onclick="deleteProfile('${escapeAttr(p.id)}','${escapeAttr(p.name)}')">🗑 ลบ</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openM3uProfile(profileId) {
+      openedProfileId = profileId;
+      activeM3uCategory = 'ทั้งหมด';
+      document.getElementById('m3uSearch').value = '';
+      const prof = (currentState?.profiles || []).find(p => p.id === profileId);
+      document.getElementById('openedProfileName').textContent = prof?.name || 'โปรไฟล์ M3U';
+      document.getElementById('openedProfileMeta').textContent = (prof?.channelCount ?? 0) + ' ช่อง';
+      document.getElementById('m3uProfilesView').style.display = 'none';
+      document.getElementById('m3uChannelsView').style.display = 'block';
+      loadChannels();
+    }
+
+    function closeM3uProfile() {
+      openedProfileId = null;
+      document.getElementById('m3uChannelsView').style.display = 'none';
+      document.getElementById('m3uProfilesView').style.display = 'block';
+    }
+
+    function openAddProfileModal() {
+      modalEditProfileId = null;
+      modalIsLocalFile = false;
+      document.getElementById('modalTitle').textContent = 'เพิ่มโปรไฟล์ M3U ใหม่';
+      document.getElementById('modalProfileName').value = '';
+      document.getElementById('modalProfileUrl').value = '';
+      document.getElementById('modalUrlGroup').style.display = 'block';
+      document.getElementById('modalSaveBtn').textContent = 'บันทึกและโหลดช่อง';
+      document.getElementById('profileModal').style.display = 'flex';
+    }
+
+    function openEditCurrentProfile() {
+      if (openedProfileId) openEditProfileModal(openedProfileId);
+    }
+
+    function openEditProfileModal(profileId) {
+      const prof = (currentState?.profiles || []).find(p => p.id === profileId);
+      if (!prof) return;
+      modalEditProfileId = prof.id;
+      modalIsLocalFile = !!prof.isLocalFile;
+      document.getElementById('modalTitle').textContent = 'แก้ไขโปรไฟล์';
+      document.getElementById('modalProfileName').value = prof.name || '';
+      document.getElementById('modalProfileUrl').value = prof.location || '';
+      document.getElementById('modalUrlGroup').style.display = modalIsLocalFile ? 'none' : 'block';
+      document.getElementById('modalSaveBtn').textContent = 'บันทึกการแก้ไข';
+      document.getElementById('profileModal').style.display = 'flex';
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profileModal').style.display = 'none';
+    }
+
+    async function saveProfileModal() {
+      const name = document.getElementById('modalProfileName').value.trim();
+      const url = document.getElementById('modalProfileUrl').value.trim();
+      const btn = document.getElementById('modalSaveBtn');
+      if (!modalEditProfileId && !url) {
+        showToast('กรุณาวางลิงก์ M3U ก่อนครับ');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'กำลังโหลด...';
+      try {
+        let res;
+        if (modalEditProfileId) {
+          res = await post('/api/m3u/profile/update', {
+            profileId: modalEditProfileId,
+            name,
+            location: url
+          });
+          if (res && res.ok) {
+            closeProfileModal();
+            showToast('บันทึกโปรไฟล์ "' + res.profile.name + '" แล้ว');
+          }
+        } else {
+          res = await post('/api/m3u/profile/add', { name, url });
+          if (res && res.ok) {
+            closeProfileModal();
+            showToast('เพิ่ม "' + res.profile.name + '" (' + res.profile.channelCount + ' ช่อง)');
+            openM3uProfile(res.profile.id);
+          }
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = modalEditProfileId ? 'บันทึกการแก้ไข' : 'บันทึกและโหลดช่อง';
+      }
+    }
+
+    async function handleM3uFileUpload(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      showToast('กำลังนำเข้า ' + file.name + '...');
+      const text = await file.text();
+      const baseName = file.name.replace(/\.(m3u8?|txt)$/i, '');
+      const res = await post('/api/m3u/profile/importText', { name: baseName, content: text });
+      if (res && res.ok) {
+        showToast('นำเข้า "' + res.profile.name + '" (' + res.profile.channelCount + ' ช่อง)');
+        openM3uProfile(res.profile.id);
+      }
+    }
+
+    async function refreshProfile(profileId) {
+      if (!profileId) return;
+      showToast('กำลังอัปเดตรายการช่อง...');
+      const res = await post('/api/m3u/profile/refresh', { profileId });
+      if (res && res.ok) {
+        showToast('อัปเดต "' + res.profile.name + '" แล้ว (' + res.profile.channelCount + ' ช่อง)');
+        if (openedProfileId === profileId) loadChannels();
+      }
+    }
+
+    async function deleteProfile(profileId, name) {
+      if (!confirm('ต้องการลบโปรไฟล์ "' + name + '" ออกจากรายการหรือไม่?')) return;
+      const res = await post('/api/m3u/profile/delete', { profileId });
+      if (res && res.ok) {
+        showToast('ลบโปรไฟล์แล้ว');
+        if (openedProfileId === profileId) closeM3uProfile();
+      }
+    }
+
+    async function loadDemoProfile() {
+      showToast('กำลังโหลดช่องทดสอบ...');
+      const res = await post('/api/m3u/profile/demo', {});
+      if (res && res.ok) {
+        showToast('เพิ่มโปรไฟล์ทดสอบแล้ว');
+        openM3uProfile(res.profile.id);
+      }
+    }
+
+    function selectM3uCategory(cat) {
+      activeM3uCategory = cat;
+      loadChannels();
+    }
+
+    async function loadChannels() {
+      if (!openedProfileId) return;
+      const q = document.getElementById('m3uSearch').value || '';
+      const res = await fetch(
+        `/api/m3u/channels?profileId=${encodeURIComponent(openedProfileId)}&category=${encodeURIComponent(activeM3uCategory)}&q=${encodeURIComponent(q)}`
+      );
+      const data = await res.json();
+
+      // Category chips
+      const cats = data.categories || ['ทั้งหมด'];
+      activeM3uCategory = data.activeCategory || 'ทั้งหมด';
+      document.getElementById('m3uCategories').innerHTML = cats.map(c =>
+        `<button class="pill ${c === activeM3uCategory ? 'active' : ''}" onclick="selectM3uCategory('${escapeAttr(c)}')">${escapeHtml(c)}</button>`
+      ).join('');
+
+      const list = document.getElementById('m3uList');
+      const playingUrl = currentState?.activeMedia?.url || '';
+      if (!data.channels || data.channels.length === 0) {
+        list.innerHTML = '<div class="item"><div class="item-info"><div class="item-title">ไม่พบช่องที่ตรงกับเงื่อนไข</div></div></div>';
+        return;
+      }
+      list.innerHTML = data.channels.map(ch => `
+        <div class="item ${ch.url === playingUrl ? 'playing' : ''}" onclick="playM3u('${escapeAttr(openedProfileId)}','${escapeAttr(ch.url)}','${escapeAttr(ch.name)}')">
+          ${ch.logoUrl ? `<img class="item-logo" src="${escapeAttr(ch.logoUrl)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ''}
+          <div class="item-info">
+            <div class="item-title">${escapeHtml(ch.name)}</div>
+            <div class="item-sub">${escapeHtml(ch.group)}</div>
+          </div>
+          <button class="star-btn ${ch.isFavorite ? 'fav' : ''}" onclick="event.stopPropagation();toggleFav('${escapeAttr(openedProfileId)}','${escapeAttr(ch.url)}')">${ch.isFavorite ? '★' : '☆'}</button>
+        </div>
+      `).join('');
+    }
+
+    async function toggleFav(profileId, url) {
+      await post('/api/m3u/favorite', { profileId, url });
+      loadChannels();
+    }
+
+    async function playM3u(profileId, url, name) {
+      showToast('กำลังเปิด ' + name);
+      await post('/api/m3u/play', { profileId, url });
+      loadChannels();
+    }
+
+    // --- YouTube ---
+
+    function toggleYtClearBtn() {
+      const input = document.getElementById('ytSearch');
+      document.getElementById('ytClearBtn').style.display = input.value.length > 0 ? 'inline-flex' : 'none';
+    }
+
+    function clearYtSearchInput() {
+      const input = document.getElementById('ytSearch');
+      input.value = '';
+      toggleYtClearBtn();
+      input.focus();
+    }
+
+    function renderYtTabs() {
+      const ytTabsEl = document.getElementById('ytTabs');
+      const tabs = currentState?.ytTabs || [];
+      ytTabsEl.innerHTML = tabs.map(t =>
+        `<button class="pill ${!ytSearchMode && t.id === activeYtFeed ? 'yt-active' : ''}" onclick="loadYtFeed('${t.id}')">${escapeHtml(t.label)}</button>`
+      ).join('');
+    }
+
+    function renderYtSubTabs() {
+      const subEl = document.getElementById('ytSubTabs');
+      const tabs = currentState?.ytTabs || [];
+      const tabObj = tabs.find(t => t.id === activeYtFeed);
+      const subs = (!ytSearchMode && tabObj && Array.isArray(tabObj.subCategories)) ? tabObj.subCategories : [];
+      if (subs.length === 0) {
+        subEl.style.display = 'none';
+        subEl.innerHTML = '';
+        return;
+      }
+      const activeSubId = activeYtSubByTab[activeYtFeed] || subs[0].id;
+      subEl.style.display = 'flex';
+      subEl.innerHTML = subs.map(s =>
+        `<button class="pill ${s.id === activeSubId ? 'active' : ''}" onclick="selectYtSub('${escapeAttr(activeYtFeed)}','${escapeAttr(s.id)}')">${escapeHtml(s.label)}</button>`
+      ).join('');
+    }
+
+    function selectYtSub(tabId, subId) {
+      activeYtSubByTab[tabId] = subId;
+      loadYtFeed(tabId, subId);
+    }
+
+    async function loadYtFeed(tabId, explicitSubId) {
+      activeYtFeed = tabId;
+      ytSearchMode = false;
+      ytInOpenedChannel = false;
+      if (explicitSubId) {
+        activeYtSubByTab[tabId] = explicitSubId;
+      }
+      const tabs = currentState?.ytTabs || [];
+      const tabObj = tabs.find(t => t.id === tabId);
+      const subs = (tabObj && Array.isArray(tabObj.subCategories)) ? tabObj.subCategories : [];
+      const subId = explicitSubId || activeYtSubByTab[tabId] || (subs[0]?.id || '');
+      if (subId) activeYtSubByTab[tabId] = subId;
+
+      renderYtTabs();
+      renderYtSubTabs();
+      document.getElementById('ytHeader').style.display = 'none';
+      document.getElementById('ytPagination').style.display = 'none';
+      document.getElementById('ytList').innerHTML = '<div class="item"><div class="item-info"><div class="item-title">กำลังโหลด...</div></div></div>';
+      try {
+        const res = await fetch(`/api/yt/feed?tab=${encodeURIComponent(tabId)}&sub=${encodeURIComponent(subId)}`);
+        const data = await res.json();
+        renderYtList(data);
+      } catch (e) {
+        renderYtList({ ok: false, error: 'เชื่อมต่อรถไม่สำเร็จ' });
+      }
+    }
+
+    async function searchYt(customQuery) {
+      const input = document.getElementById('ytSearch');
+      if (typeof customQuery === 'string') {
+        input.value = customQuery;
+        toggleYtClearBtn();
+      }
+      const q = input.value.trim();
+      if (!q) return;
+      input.blur();
+      ytSearchMode = true;
+      ytInOpenedChannel = false;
+      renderYtTabs();
+      renderYtSubTabs();
+      document.getElementById('ytHeader').style.display = 'none';
+      document.getElementById('ytPagination').style.display = 'none';
+      document.getElementById('ytList').innerHTML = '<div class="item"><div class="item-info"><div class="item-title">กำลังค้นหา...</div></div></div>';
+      try {
+        const res = await fetch(`/api/yt/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        renderYtList(data);
+      } catch (e) {
+        renderYtList({ ok: false, error: 'เชื่อมต่อรถไม่สำเร็จ' });
+      }
+    }
+
+    function renderYtList(data) {
+      if (!data.ok) {
+        ytItems = [];
+        ytContToken = '';
+        ytIsChannelList = false;
+        ytIsSearchHistory = false;
+        document.getElementById('ytHeader').style.display = 'none';
+        document.getElementById('ytPagination').style.display = 'none';
+        document.getElementById('ytList').innerHTML = `<div class="item"><div class="item-info"><div class="item-title" style="color:#fca5a5;">${escapeHtml(data.error || 'โหลดไม่สำเร็จ')}</div></div></div>`;
+        return;
+      }
+
+      ytPage = 1;
+      ytIsChannelList = !!data.isChannelList;
+      ytIsSearchHistory = !!data.isSearchHistory;
+      ytSearchHistory = Array.isArray(data.history) ? data.history : [];
+      ytItems = Array.isArray(data.items) ? data.items : [];
+      ytContToken = data.continuationToken || '';
+      ytContIsSearch = !!data.continuationIsSearch;
+      ytHeaderText = data.headerText || '';
+      ytEmptyMessage = data.emptyMessage || '';
+      renderCurrentYtPage();
+    }
+
+    function selectYtPage(p) {
+      ytPage = p;
+      renderCurrentYtPage();
+      document.getElementById('ytList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function loadNextYtPage() {
+      const totalItems = ytIsSearchHistory ? ytSearchHistory.length : ytItems.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / YT_PAGE_SIZE));
+      if (ytPage < totalPages) {
+        selectYtPage(ytPage + 1);
+        return;
+      }
+      if (!ytContToken || ytLoadingMore) return;
+      ytLoadingMore = true;
+      renderYtPagination(totalPages);
+      try {
+        const res = await fetch(`/api/yt/more?token=${encodeURIComponent(ytContToken)}&isSearch=${ytContIsSearch}`);
+        const data = await res.json();
+        ytLoadingMore = false;
+        if (data.ok && Array.isArray(data.items)) {
+          const seen = new Set(ytItems.map(v => v.url));
+          data.items.forEach(v => {
+            if (!seen.has(v.url)) {
+              seen.add(v.url);
+              ytItems.push(v);
+            }
+          });
+          ytContToken = data.continuationToken || '';
+          const newTotal = Math.max(1, Math.ceil(ytItems.length / YT_PAGE_SIZE));
+          if (newTotal > totalPages) ytPage = totalPages + 1;
+          renderCurrentYtPage();
+          document.getElementById('ytList').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          showToast(data.error || 'โหลดหน้าถัดไปไม่สำเร็จ');
+          renderYtPagination(totalPages);
+        }
+      } catch (e) {
+        ytLoadingMore = false;
+        showToast('เชื่อมต่อรถไม่สำเร็จ');
+        renderYtPagination(totalPages);
+      }
+    }
+
+    function renderCurrentYtPage() {
+      const headerEl = document.getElementById('ytHeader');
+      const list = document.getElementById('ytList');
+
+      if (ytIsSearchHistory) {
+        headerEl.style.display = 'flex';
+        headerEl.innerHTML = `<span>ประวัติการค้นหา (${ytSearchHistory.length})</span>` +
+          (ytSearchHistory.length > 0 ? `<button class="btn-sm btn-red" onclick="clearAllYtHistory()">ล้างทั้งหมด</button>` : '');
+
+        if (ytSearchHistory.length === 0) {
+          list.innerHTML = '<div class="item"><div class="item-info"><div class="item-title">ยังไม่มีประวัติการค้นหา</div></div></div>';
+          document.getElementById('ytPagination').style.display = 'none';
+          return;
+        }
+        const totalPages = Math.max(1, Math.ceil(ytSearchHistory.length / YT_PAGE_SIZE));
+        ytPage = Math.min(Math.max(1, ytPage), totalPages);
+        const pageRows = ytSearchHistory.slice((ytPage - 1) * YT_PAGE_SIZE, ytPage * YT_PAGE_SIZE);
+        list.innerHTML = pageRows.map(q => `
+          <div class="item" onclick="searchYt('${escapeAttr(q)}')">
+            <div class="item-info">
+              <div class="item-title">🕒 ${escapeHtml(q)}</div>
+            </div>
+            <button class="btn-sm" style="flex:0 0 auto;" onclick="event.stopPropagation();deleteYtHistory('${escapeAttr(q)}')">✕</button>
+          </div>
+        `).join('');
+        renderYtPagination(totalPages);
+        return;
+      }
+
+      if (ytInOpenedChannel || ytHeaderText) {
+        headerEl.style.display = 'flex';
+        const backBtn = ytInOpenedChannel ? `<button class="btn-sm" onclick="loadYtFeed('CHANNELS')">← กลับรายชื่อช่อง</button>` : '';
+        headerEl.innerHTML = `<span>${escapeHtml(ytHeaderText)}</span>${backBtn}`;
+      } else {
+        headerEl.style.display = 'none';
+      }
+
+      if (ytItems.length === 0) {
+        list.innerHTML = `<div class="item"><div class="item-info"><div class="item-title">${escapeHtml(ytEmptyMessage || 'ไม่พบวิดีโอ')}</div></div></div>`;
+        document.getElementById('ytPagination').style.display = 'none';
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(ytItems.length / YT_PAGE_SIZE));
+      ytPage = Math.min(Math.max(1, ytPage), totalPages);
+      const pageItems = ytItems.slice((ytPage - 1) * YT_PAGE_SIZE, ytPage * YT_PAGE_SIZE);
+
+      if (ytIsChannelList) {
+        list.innerHTML = pageItems.map(ch => `
+          <div class="item" onclick="openYtChannel('${escapeAttr(ch.url)}','${escapeAttr(ch.title)}')">
+            ${ch.thumbnailUrl ? `<img class="item-logo" style="border-radius:50%;" src="${escapeAttr(ch.thumbnailUrl)}" alt="" loading="lazy" />` : ''}
+            <div class="item-info">
+              <div class="item-title">${escapeHtml(ch.title)}</div>
+              <div class="item-sub">${escapeHtml(ch.channelName)}</div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        list.innerHTML = pageItems.map(v => `
+          <div class="item" onclick="playYt('${escapeAttr(v.url)}','${escapeAttr(v.title)}')">
+            <img class="item-thumb" src="${escapeAttr(v.thumbnailUrl)}" alt="" loading="lazy" />
+            <div class="item-info">
+              <div class="item-title">${escapeHtml(v.title)}</div>
+              <div class="item-sub">${escapeHtml(v.channelName)}${v.durationText ? ' • ' + escapeHtml(v.durationText) : ''}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+      renderYtPagination(totalPages);
+    }
+
+    function renderYtPagination(totalPages) {
+      const pagEl = document.getElementById('ytPagination');
+      if (totalPages <= 1 && !ytContToken) {
+        pagEl.style.display = 'none';
+        pagEl.innerHTML = '';
+        return;
+      }
+      let html = `<span style="font-size:10px;color:var(--muted);flex:0 0 auto;">หน้า:</span>`;
+      if (ytPage > 1) {
+        html += `<button class="yt-page-btn" onclick="selectYtPage(${ytPage - 1})">◀</button>`;
+      }
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button class="yt-page-btn ${p === ytPage ? 'active' : ''}" onclick="selectYtPage(${p})">${p}</button>`;
+      }
+      if (ytPage < totalPages || ytContToken) {
+        const nextLabel = ytLoadingMore ? 'โหลด...' : (ytPage < totalPages ? 'ถัดไป ▶' : `โหลดหน้า ${totalPages + 1} ▶`);
+        html += `<button class="yt-page-btn" style="background:var(--blue);border-color:var(--blue);" onclick="loadNextYtPage()">${nextLabel}</button>`;
+      }
+      pagEl.style.display = 'flex';
+      pagEl.innerHTML = html;
+    }
+
+    async function deleteYtHistory(q) {
+      const res = await post('/api/yt/history/delete', { query: q }, true);
+      if (res && res.ok) {
+        ytSearchHistory = res.history || [];
+        renderCurrentYtPage();
+      }
+    }
+
+    async function clearAllYtHistory() {
+      const res = await post('/api/yt/history/clear', {}, true);
+      if (res && res.ok) {
+        ytSearchHistory = [];
+        renderCurrentYtPage();
+      }
+    }
+
+    async function openYtChannel(cid, title) {
+      ytInOpenedChannel = true;
+      document.getElementById('ytList').innerHTML = `<div class="item"><div class="item-info"><div class="item-title">กำลังโหลดคลิปของ ${escapeHtml(title)}...</div></div></div>`;
+      try {
+        const res = await fetch(`/api/yt/channel?id=${encodeURIComponent(cid)}&title=${encodeURIComponent(title)}`);
+        const data = await res.json();
+        renderYtList(data);
+      } catch (e) {
+        renderYtList({ ok: false, error: 'โหลดคลิปในช่องไม่สำเร็จ' });
+      }
+    }
+
+    // --- Radio ---
+
+    function selectRadioCategory(cat) {
+      activeRadioCategory = cat;
+      loadRadioStations();
+    }
+
+    async function loadRadioStations() {
+      const q = document.getElementById('radioSearch').value || '';
+      try {
+        const res = await fetch(`/api/radio/stations?category=${encodeURIComponent(activeRadioCategory)}&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const cats = data.categories || ['ทั้งหมด'];
+        activeRadioCategory = data.activeCategory || 'ทั้งหมด';
+        document.getElementById('radioCategories').innerHTML = cats.map(c =>
+          `<button class="pill ${c === activeRadioCategory ? 'active' : ''}" onclick="selectRadioCategory('${escapeAttr(c)}')">${escapeHtml(c)}</button>`
+        ).join('');
+
+        const list = document.getElementById('radioList');
+        const playingUrl = currentState?.activeMedia?.url || '';
+        if (!data.stations || data.stations.length === 0) {
+          list.innerHTML = '<div class="item"><div class="item-info"><div class="item-title">ไม่พบสถานีวิทยุ</div></div></div>';
+          return;
+        }
+        list.innerHTML = data.stations.map(st => `
+          <div class="item ${st.streamUrl === playingUrl ? 'playing' : ''}" onclick="playRadio('${escapeAttr(st.id)}','${escapeAttr(st.name)}')">
+            ${st.logoUrl ? `<img class="item-logo" src="${escapeAttr(st.logoUrl)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ''}
+            <div class="item-info">
+              <div class="item-title">📻 ${escapeHtml(st.name)}</div>
+              <div class="item-sub">${escapeHtml(st.category)}${st.state ? ' • ' + escapeHtml(st.state) : ''}${st.bitrate > 0 ? ' • ' + st.bitrate + 'kbps' : ''}</div>
+            </div>
+            <button class="star-btn ${st.isFavorite ? 'fav' : ''}" onclick="event.stopPropagation();toggleRadioFav('${escapeAttr(st.id)}')">${st.isFavorite ? '★' : '☆'}</button>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('radioList').innerHTML = '<div class="item"><div class="item-info"><div class="item-title">โหลดรายการวิทยุไม่สำเร็จ</div></div></div>';
+      }
+    }
+
+    async function playRadio(stationId, name) {
+      showToast('กำลังเปิดวิทยุ ' + name);
+      await post('/api/radio/play', { stationId });
+      loadRadioStations();
+    }
+
+    async function toggleRadioFav(stationId) {
+      await post('/api/radio/favorite', { stationId });
+      loadRadioStations();
+    }
+
+    async function refreshRadioOnline() {
+      showToast('กำลังอัปเดตสถานีวิทยุออนไลน์...');
+      const res = await post('/api/radio/refresh', {});
+      if (res && res.ok) showToast(`อัปเดตแล้ว ${res.count} สถานี`);
+      loadRadioStations();
+    }
+
+    async function playYt(url, title) {
+      showToast('กำลังโหลดคลิป...');
+      const res = await post('/api/yt/play', { url, title });
+      if (res && res.ok) {
+        loadYtFeed('PLAY_NEXT');
+      }
+    }
+
+    // --- Service Center (Backup / Clean / Restore) ---
+
+    let svcPollTimer = null;
+    let svcAppsCache = [];
+    let svcKnownPkgs = new Set();
+    let svcSelectedPkgs = new Set();
+    let svcUploadXhr = null;
+    let svcIsUploading = false;
+    let svcLocalError = '';
+
+    function syncSvcSelectedApps(apps) {
+      const currentPkgs = new Set(apps.map(a => a.packageName));
+      const nextSelected = new Set();
+      svcSelectedPkgs.forEach(pkg => {
+        if (currentPkgs.has(pkg)) nextSelected.add(pkg);
+      });
+      apps.forEach(a => {
+        if (!svcKnownPkgs.has(a.packageName)) nextSelected.add(a.packageName);
+      });
+      svcSelectedPkgs = nextSelected;
+      svcKnownPkgs = currentPkgs;
+    }
+
+    function renderSvcAppsList() {
+      const apps = svcAppsCache;
+      document.getElementById('svcAppsHeader').textContent = `เลือกแอปเสริมบนรถ (${svcSelectedPkgs.size}/${apps.length} แอป)`;
+      document.getElementById('svcAppsList').innerHTML = apps.length === 0
+        ? '<div class="item"><div class="item-info"><div class="item-title">ไม่มีแอปเสริมที่ติดตั้งไว้</div></div></div>'
+        : apps.map(a => {
+            const checked = svcSelectedPkgs.has(a.packageName);
+            const isCore = Boolean(a.isCoreApp) || a.packageName === 'com.jaecoo.media' || a.packageName === 'com.rosan.dhizuku';
+            const coreStyle = isCore
+              ? 'background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.45);'
+              : '';
+            const badge = isCore
+              ? ' <span style="display:inline-block;padding:1px 7px;margin-left:6px;border-radius:999px;background:rgba(244,63,94,0.22);border:1px solid rgba(244,63,94,0.55);color:#fda4af;font-size:11px;font-weight:700;">แอปหลัก</span>'
+              : '';
+            return `
+              <div class="item" style="${coreStyle}" onclick="toggleSvcAppPkg('${escapeAttr(a.packageName)}')">
+                <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation();toggleSvcAppPkg('${escapeAttr(a.packageName)}')" style="flex:0 0 auto;min-height:20px;width:20px;height:20px;" />
+                <div class="item-info">
+                  <div class="item-title" style="${isCore ? 'color:#fecdd3;' : ''}">${escapeHtml(a.label)}${badge}${a.isHidden ? ' (ซ่อนอยู่)' : ''}</div>
+                  <div class="item-sub">${escapeHtml(a.packageName)} • ${Number(a.sizeMb || 0).toFixed(1)} MB</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    function toggleSvcAppPkg(pkg) {
+      if (svcSelectedPkgs.has(pkg)) svcSelectedPkgs.delete(pkg);
+      else svcSelectedPkgs.add(pkg);
+      renderSvcAppsList();
+    }
+
+    function selectAllSvcApps(selectAll) {
+      svcSelectedPkgs = selectAll ? new Set(svcAppsCache.map(a => a.packageName)) : new Set();
+      renderSvcAppsList();
+    }
+
+    async function loadServiceStatus() {
+      try {
+        const res = await fetch('/api/service/status');
+        const st = await res.json();
+        if (!st.ok) return;
+
+        if (!svcIsUploading) {
+          document.getElementById('svcProgressBox').style.display = (st.isBusy && st.progressText) ? 'block' : 'none';
+          document.getElementById('svcProgressText').textContent = st.progressText || '';
+          document.getElementById('svcProgressBarWrap').style.display = 'none';
+          document.getElementById('svcCancelUploadBtn').style.display = 'none';
+          if (st.errorMessage) svcLocalError = '';
+          const errText = (!st.isBusy && (st.errorMessage || svcLocalError)) ? (st.errorMessage || svcLocalError) : '';
+          document.getElementById('svcErrorBox').style.display = errText ? 'block' : 'none';
+          document.getElementById('svcErrorText').textContent = errText;
+        }
+        document.getElementById('svcStatusBox').style.display = (!svcIsUploading && !st.isBusy && st.statusMessage) ? 'block' : 'none';
+        document.getElementById('svcStatusText').textContent = st.statusMessage || '';
+
+        const ownerEl = document.getElementById('svcOwnerText');
+        ownerEl.textContent = st.isDirectOwner
+          ? `✓ JaecooMedia เป็น Device Owner โดยตรง • แอปเสริม ${st.userAppsCount} แอป • ซ่อนอยู่ ${st.hiddenAppsCount} แอป`
+          : `⚠ ยังไม่ได้เป็น Device Owner โดยตรง (แนะนำโหมดซ่อนแอป) • แอปเสริม ${st.userAppsCount} แอป`;
+        ownerEl.style.color = st.isDirectOwner ? '#22c55e' : '#facc15';
+
+        const latestEl = document.getElementById('svcLatestInfo');
+        const dlBtn = document.getElementById('svcDownloadBtn');
+        if (st.latestBackupName) {
+          const mb = (st.latestBackupSizeBytes / (1024 * 1024)).toFixed(1);
+          latestEl.textContent = `ไฟล์สำรองล่าสุด: ${st.latestBackupName} (${st.latestBackupAppCount} แอป • ${mb} MB)`;
+          dlBtn.disabled = false;
+          dlBtn.style.opacity = '1';
+        } else {
+          latestEl.textContent = 'ยังไม่มีไฟล์สำรองบนรถ';
+          dlBtn.disabled = true;
+          dlBtn.style.opacity = '0.5';
+        }
+
+        svcAppsCache = st.userApps || [];
+        syncSvcSelectedApps(svcAppsCache);
+        renderSvcAppsList();
+
+        if (st.isBusy) {
+          clearTimeout(svcPollTimer);
+          svcPollTimer = setTimeout(loadServiceStatus, 1200);
+        }
+      } catch (e) {
+        // ignore transient errors
+      }
+    }
+
+    async function startServiceBackup() {
+      const pkgs = Array.from(svcSelectedPkgs);
+      if (!confirm(`ยืนยันสำรองข้อมูลแอปที่เลือก (${pkgs.length}/${svcAppsCache.length} แอป) และตั้งค่า JaecooMedia หรือไม่?`)) return;
+      const res = await post('/api/service/backup', { packages: pkgs }, true);
+      if (res && res.ok) {
+        showToast(`กำลังสร้างไฟล์สำรอง .zip (${pkgs.length} แอป)...`);
+        loadServiceStatus();
+      }
+    }
+
+    function downloadServiceBackup() {
+      window.location.href = '/api/service/backup/download';
+    }
+
+    async function cleanForService(mode) {
+      const pkgs = Array.from(svcSelectedPkgs);
+      if (pkgs.length === 0) {
+        showToast('กรุณาเลือกแอปอย่างน้อย 1 แอป');
+        return;
+      }
+      const label = mode === 'uninstall'
+        ? `ยืนยัน "ลบแอปที่เลือก ${pkgs.length} แอป" ออกจากรถก่อนเข้าศูนย์หรือไม่?`
+        : `ยืนยัน "ซ่อนแอปที่เลือก ${pkgs.length} แอป" ชั่วคราวก่อนเข้าศูนย์หรือไม่?`;
+      if (!confirm(label)) return;
+      const autoBackup = document.getElementById('svcAutoBackupChk').checked;
+      const res = await post('/api/service/clean', { mode, autoBackup, packages: pkgs }, true);
+      if (res && res.ok) {
+        showToast('เริ่มเตรียมรถเข้าศูนย์...');
+        loadServiceStatus();
+      }
+    }
+
+    async function factoryResetForService() {
+      const pkgs = Array.from(svcSelectedPkgs);
+      if (!confirm('ยืนยัน "คืนรถเดิม 100%" (สำรองลง Download + เปิดแสดงแอปที่ซ่อนทั้งหมด + ลบแอปเสริม + ล้างสิทธิ์ Device Owner + ลบ Dhizuku และ JaecooMedia) หรือไม่?\n\nแนะนำกด "โหลด .zip ลงคอมพ์" เก็บสำรองไว้ก่อนด้วยครับ')) return;
+      const autoBackup = document.getElementById('svcAutoBackupChk').checked;
+      const res = await post('/api/service/factory-reset', { autoBackup, promptSelfDelete: true, packages: pkgs }, true);
+      if (res && res.ok) {
+        showToast('กำลังล้างรถกลับสภาพเดิม...');
+        loadServiceStatus();
+      }
+    }
+
+    async function restoreServiceHidden() {
+      const res = await post('/api/service/restore/hidden', {}, true);
+      if (res && res.ok) {
+        showToast('กำลังเปิดแสดงแอปที่ซ่อนไว้...');
+        loadServiceStatus();
+      }
+    }
+
+    async function restoreServiceLocal() {
+      if (!confirm('ยืนยันติดตั้งคืนแอปและตั้งค่าทั้งหมดจากไฟล์สำรองล่าสุดบนรถหรือไม่?')) return;
+      const res = await post('/api/service/restore/local', {}, true);
+      if (res && res.ok) {
+        showToast('เริ่มกู้คืนจากไฟล์สำรองล่าสุด...');
+        loadServiceStatus();
+      }
+    }
+
+    function cancelServiceZipUpload() {
+      if (svcUploadXhr) {
+        svcUploadXhr.abort();
+      }
+    }
+
+    function setSvcUploadUiActive(active) {
+      const btn = document.getElementById('svcUploadBtn');
+      if (btn) {
+        btn.disabled = active;
+        btn.style.opacity = active ? '0.6' : '1';
+      }
+    }
+
+    function handleServiceZipUpload(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file || svcIsUploading) return;
+      const totalMb = (file.size / (1024 * 1024)).toFixed(1);
+      if (!confirm(`อัปโหลดไฟล์ "${file.name}" (${totalMb} MB) ไปคืนค่าแอปและตั้งค่าทั้งหมดบนรถหรือไม่?`)) return;
+
+      svcIsUploading = true;
+      svcLocalError = '';
+      setSvcUploadUiActive(true);
+      document.getElementById('svcErrorBox').style.display = 'none';
+      document.getElementById('svcStatusBox').style.display = 'none';
+      document.getElementById('svcProgressBox').style.display = 'block';
+      document.getElementById('svcProgressBarWrap').style.display = 'block';
+      document.getElementById('svcCancelUploadBtn').style.display = 'inline-block';
+      document.getElementById('svcProgressBarFill').style.width = '0%';
+      document.getElementById('svcProgressText').textContent = `กำลังอัปโหลด ${file.name} • 0% (0.0 / ${totalMb} MB)...`;
+
+      const xhr = new XMLHttpRequest();
+      svcUploadXhr = xhr;
+      const startedAt = Date.now();
+      xhr.open('POST', '/api/service/restore/upload', true);
+      xhr.timeout = 0;
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable || e.total <= 0) return;
+        const pct = Math.min(100, Math.round((e.loaded * 100) / e.total));
+        const loadedMb = (e.loaded / (1024 * 1024)).toFixed(1);
+        const targetMb = (e.total / (1024 * 1024)).toFixed(1);
+        const elapsedSec = Math.max(0.2, (Date.now() - startedAt) / 1000);
+        const speedMb = (e.loaded / (1024 * 1024) / elapsedSec).toFixed(1);
+        document.getElementById('svcProgressBarFill').style.width = pct + '%';
+        if (e.loaded >= e.total) {
+          document.getElementById('svcProgressText').textContent =
+            `อัปโหลดครบ 100% (${targetMb} MB) • กำลังตรวจสอบไฟล์บนรถ...`;
+        } else {
+          document.getElementById('svcProgressText').textContent =
+            `กำลังอัปโหลด ${file.name} • ${pct}% (${loadedMb} / ${targetMb} MB • ${speedMb} MB/s)`;
+        }
+      };
+
+      function finishUploadUi() {
+        svcIsUploading = false;
+        svcUploadXhr = null;
+        setSvcUploadUiActive(false);
+        document.getElementById('svcProgressBarWrap').style.display = 'none';
+        document.getElementById('svcCancelUploadBtn').style.display = 'none';
+      }
+
+      xhr.onload = function () {
+        finishUploadUi();
+        let data = null;
+        try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.ok) {
+          showToast('อัปโหลดครบ 100% แล้ว กำลังติดตั้งแอปคืน...');
+          loadServiceStatus();
+        } else {
+          const errMsg = (data && data.error) ? data.error : `อัปโหลดไฟล์ไม่สำเร็จ (HTTP ${xhr.status})`;
+          svcLocalError = errMsg;
+          document.getElementById('svcProgressBox').style.display = 'none';
+          document.getElementById('svcErrorBox').style.display = 'block';
+          document.getElementById('svcErrorText').textContent = errMsg;
+          showToast(errMsg);
+          loadServiceStatus();
+        }
+      };
+
+      xhr.onerror = function () {
+        finishUploadUi();
+        const errMsg = 'การเชื่อมต่อขาดระหว่างอัปโหลด กรุณาตรวจสอบ Wi-Fi แล้วลองใหม่';
+        svcLocalError = errMsg;
+        document.getElementById('svcProgressBox').style.display = 'none';
+        document.getElementById('svcErrorBox').style.display = 'block';
+        document.getElementById('svcErrorText').textContent = errMsg;
+        showToast(errMsg);
+      };
+
+      xhr.onabort = function () {
+        finishUploadUi();
+        document.getElementById('svcProgressBox').style.display = 'none';
+        showToast('ยกเลิกการอัปโหลดแล้ว');
+      };
+
+      xhr.send(file);
+    }
+
+    // --- OTA Update ---
+
+    function renderOtaStatus(st) {
+      if (!st || !st.ok) return;
+      document.getElementById('otaCurVersion').textContent = `v${st.currentVersionName} (Build ${st.currentVersionCode})`;
+      const dzEl = document.getElementById('otaDhizukuText');
+      if (st.dhizukuReady) {
+        dzEl.textContent = '✓ Dhizuku (Device Owner) พร้อมใช้งาน: อัปเดตจาก GitHub จะติดตั้งเงียบให้อัตโนมัติ';
+        dzEl.style.color = '#22c55e';
+        document.getElementById('otaRefreshHomeBtn').style.display = 'inline-block';
+        document.getElementById('otaRebootBtn').style.display = st.isDirectOwner ? 'inline-block' : 'none';
+      } else {
+        dzEl.textContent = '⚠ Dhizuku ยังไม่พร้อม: กดอัปเดตได้ (อาจเด้งหน้ายืนยันติดตั้งบนจอรถ)';
+        dzEl.style.color = '#facc15';
+        document.getElementById('otaRefreshHomeBtn').style.display = 'none';
+        document.getElementById('otaRebootBtn').style.display = 'none';
+      }
+
+      const urlEl = document.getElementById('otaUrlInput');
+      if (st.urlInput && (!urlEl.value || urlEl.value === otaLastUrlInput)) {
+        urlEl.value = st.urlInput;
+        otaLastUrlInput = st.urlInput;
+      }
+
+      const checkBtn = document.getElementById('otaCheckBtn');
+      checkBtn.disabled = !!(st.isChecking || st.isDownloading);
+      checkBtn.textContent = st.isChecking ? 'กำลังตรวจสอบ...' : '🔍 ตรวจสอบ / เตรียมอัปเดต';
+
+      const progBox = document.getElementById('otaProgressBox');
+      if (st.isDownloading) {
+        progBox.style.display = 'block';
+        const pct = st.downloadProgress ?? 0;
+        document.getElementById('otaProgressText').textContent = `กำลังดาวน์โหลดไฟล์อัปเดต... ${pct}%`;
+        document.getElementById('otaProgressBarFill').style.width = pct + '%';
+      } else {
+        progBox.style.display = 'none';
+      }
+
+      document.getElementById('otaStatusBox').style.display = (!st.isDownloading && st.statusMessage) ? 'block' : 'none';
+      document.getElementById('otaStatusText').textContent = st.statusMessage || '';
+
+      document.getElementById('otaErrorBox').style.display = (!st.isDownloading && st.errorMessage) ? 'block' : 'none';
+      document.getElementById('otaErrorText').textContent = st.errorMessage || '';
+
+      const info = st.updateInfo;
+      const infoCard = document.getElementById('otaInfoCard');
+      if (info) {
+        infoCard.style.display = 'block';
+        document.getElementById('otaServerVerTitle').textContent = info.isDirectApk
+          ? 'พร้อมดาวน์โหลดและติดตั้ง'
+          : `เวอร์ชันบนเซิร์ฟเวอร์: ${info.versionName}`;
+        document.getElementById('otaChangelog').textContent = info.changelog || '';
+        const installBtn = document.getElementById('otaInstallBtn');
+        installBtn.disabled = !!(st.isChecking || st.isDownloading);
+        installBtn.style.display = st.isDownloading ? 'none' : 'block';
+        const dlActions = document.getElementById('otaDownloadedActions');
+        dlActions.style.display = (st.hasDownloadedApk && !st.isDownloading) ? 'flex' : 'none';
+      } else {
+        infoCard.style.display = 'none';
+      }
+
+      if (st.isChecking || st.isDownloading) {
+        clearTimeout(otaPollTimer);
+        otaPollTimer = setTimeout(loadOtaStatus, 800);
+      }
+    }
+
+    async function loadOtaStatus() {
+      try {
+        const res = await fetch('/api/ota/status');
+        const st = await res.json();
+        renderOtaStatus(st);
+      } catch (e) {
+        // ignore transient errors during app restart after OTA
+      }
+    }
+
+    async function checkOtaUpdate() {
+      const url = document.getElementById('otaUrlInput').value.trim();
+      if (!url) {
+        showToast('กรุณาใส่ลิงก์อัปเดตก่อนครับ');
+        return;
+      }
+      const btn = document.getElementById('otaCheckBtn');
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบ...';
+      try {
+        const res = await post('/api/ota/check', { url }, true);
+        renderOtaStatus(res);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function downloadAndInstallOta() {
+      if (!confirm('ยืนยันดาวน์โหลดและติดตั้งอัปเดตบนจอรถตอนนี้หรือไม่?')) return;
+      const res = await post('/api/ota/install', {}, true);
+      if (res && res.ok) {
+        showToast('เริ่มดาวน์โหลดและติดตั้งอัปเดต...');
+        loadOtaStatus();
+      }
+    }
+
+    async function reinstallOtaApk() {
+      const res = await post('/api/ota/reinstall', {}, true);
+      if (res && res.ok) {
+        showToast('กำลังติดตั้งไฟล์ที่โหลดไว้...');
+        setTimeout(loadOtaStatus, 800);
+      }
+    }
+
+    async function saveOtaToDownloads() {
+      const res = await post('/api/ota/saveDownloads', {}, true);
+      renderOtaStatus(res);
+      if (res && res.statusMessage) showToast(res.statusMessage);
+    }
+
+    async function refreshOtaHomeLauncher() {
+      const res = await post('/api/ota/refreshHome', {}, true);
+      renderOtaStatus(res);
+      if (res && res.statusMessage) showToast(res.statusMessage);
+    }
+
+    async function rebootOtaDevice() {
+      if (!confirm('ยืนยันรีสตาร์ทจอรถ Jaecoo J5 ทันทีหรือไม่?')) return;
+      const res = await post('/api/ota/reboot', {}, true);
+      renderOtaStatus(res);
+      if (res && res.statusMessage) showToast(res.statusMessage);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function escapeAttr(s) {
+      return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+    }
+
+    refreshState();
+    setInterval(refreshState, 2000);
+  </script>
+</body>
+</html>

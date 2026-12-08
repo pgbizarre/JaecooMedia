@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin CMS • จัดการข้อความ How-To และไฟล์ดาวน์โหลด</title>
+  <link rel="icon" href="./assets/jaecoo-studio.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="aurora">
+    <div class="aurora-blob blob-violet"></div>
+    <div class="aurora-blob blob-cyan"></div>
+    <div class="aurora-blob blob-indigo"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo" src="./assets/jaecoo-studio.png" alt="JaecooStudio Logo" />
+        <div>
+          <div class="brand-title">JAECOO ADMIN CMS</div>
+          <div class="brand-sub">แก้ไขข้อความหน้าเว็บ คู่มือ How-To และสลับไฟล์ดาวน์โหลด</div>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a class="nav-link" href="./index.html">ดูหน้าเว็บหลัก</a>
+        <a class="nav-link" href="./how-to.html">ดูหน้า How-To</a>
+      </nav>
+
+      <div class="nav-actions">
+        <span id="backendStatusBadge" class="badge amber">กำลังตรวจสอบ...</span>
+        <button id="saveAllBtn" class="btn btn-mint btn-sm" style="display:none;">💾 บันทึกการเปลี่ยนแปลง</button>
+        <button id="themeToggleBtn" class="btn btn-sm">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login Gate -->
+    <section id="adminLoginCard" class="glass-card" style="max-width:460px;margin:48px auto;padding:30px;">
+      <span class="badge">Admin Access</span>
+      <h1 style="font-size:24px;margin:12px 0 8px;">เข้าสู่ระบบจัดการเว็บ</h1>
+      <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">
+        กรอก Admin Password / Token ที่ตั้งค่าไว้ใน Server หรือ Cloudflare Pages (ค่าเริ่มต้นสำหรับทดสอบบนเครื่อง: <code>jaecoo2026</code>)
+      </p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Admin Token / Password</label>
+          <input id="adminPasswordInput" class="input" type="password" placeholder="กรอกรหัสผ่านผู้ดูแล..." />
+        </div>
+        <button id="adminLoginBtn" class="btn btn-primary">🔓 เข้าสู่หน้าจัดการ</button>
+      </div>
+    </section>
+
+    <!-- Admin Workspace -->
+    <section id="adminWorkspace" class="admin-shell" style="display:none;">
+      <aside class="glass-card admin-sidebar">
+        <button class="admin-nav-btn active" data-panel="content">📝 ข้อความหน้าเว็บ</button>
+        <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To &amp; FAQ</button>
+        <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
+        <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
+        <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+        <button id="logoutBtn" class="admin-nav-btn" style="color:#fda4af;">🚪 ออกจากระบบ</button>
+      </aside>
+
+      <div class="glass-card admin-panel">
+        <!-- Panel 1: Site Content -->
+        <div id="panel-content" class="admin-tab-panel">
+          <h2 style="margin-bottom:6px;">แก้ไขข้อความบนหน้าเว็บ</h2>
+          <p style="color:var(--muted);font-size:13px;margin-bottom:20px;">
+            แก้ไขเสร็จแล้วกดปุ่ม "บันทึกการเปลี่ยนแปลง" มุมขวาบนเพื่ออัปเดตหน้าเว็บทันที
+          </p>
+
+          <div class="form-grid">
+            <div class="form-row-2">
+              <div class="field">
+                <label>ชื่อแบรนด์ (Topbar)</label>
+                <input id="cfgBrandName" class="input" type="text" />
+              </div>
+              <div class="field">
+                <label>คำอธิบายใต้แบรนด์</label>
+                <input id="cfgBrandTagline" class="input" type="text" />
+              </div>
+            </div>
+
+            <div class="glass-card" style="padding:16px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <strong>แถบประกาศด้านบน (Announcement Banner)</strong>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                  <input id="cfgAnnEnabled" type="checkbox" /> เปิดแสดงผล
+                </label>
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>ข้อความประกาศ</label>
+                  <input id="cfgAnnText" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>โทนสี</label>
+                  <select id="cfgAnnTone" class="select">
+                    <option value="info">Info (ม่วง-ฟ้า)</option>
+                    <option value="warning">Warning (เหลือง-แดง แจ้งเตือน)</option>
+                    <option value="success">Success (เขียวมิ้นต์)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Hero Badge (ป้ายเล็กเหนือหัวข้อ)</label>
+              <input id="cfgHeroBadge" class="input" type="text" />
+            </div>
+            <div class="field">
+              <label>Hero Title (หัวข้อใหญ่หน้าแรก)</label>
+              <input id="cfgHeroTitle" class="input" type="text" />
+            </div>
+            <div class="field">
+              <label>Hero Subtitle (คำโปรยใต้หัวข้อ)</label>
+              <textarea id="cfgHeroSubtitle" class="textarea"></textarea>
+            </div>
+
+            <div class="glass-card" style="padding:16px;">
+              <strong style="display:block;margin-bottom:10px;">จุดเด่น / ฟีเจอร์ (4 การ์ดหน้าแรก)</strong>
+              <div id="featuresEditor" class="form-grid"></div>
+            </div>
+
+            <div class="glass-card" style="padding:16px;">
+              <strong style="display:block;margin-bottom:10px;">ส่วนสนับสนุน &amp; ติดต่อ</strong>
+              <div class="form-grid">
+                <div class="field">
+                  <label>หัวข้อ</label>
+                  <input id="cfgSupportTitle" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label>คำอธิบาย</label>
+                  <textarea id="cfgSupportDesc" class="textarea"></textarea>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label>ชื่อลิงก์ติดต่อ</label>
+                    <input id="cfgSupportContactText" class="input" type="text" />
+                  </div>
+                  <div class="field">
+                    <label>URL ลิงก์ติดต่อ</label>
+                    <input id="cfgSupportContactUrl" class="input" type="text" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>รูป QR Code (URL หรืออัปโหลดรูปใหม่)</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="cfgSupportQr" class="input" type="text" />
+                    <label class="btn btn-sm" style="white-space:nowrap;">
+                      อัปโหลดรูป
+                      <input id="qrUploadInput" type="file" accept="image/*" hidden />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>ข้อความ Footer ด้านล่าง</label>
+              <input id="cfgFooterText" class="input" type="text" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: How-To & FAQ -->
+        <div id="panel-howto" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h2>จัดการคู่มือ How-To และ FAQ</h2>
+              <p style="color:var(--muted);font-size:13px;">เพิ่ม ลบ สลับลำดับขั้นตอน และอัปโหลดรูปภาพประกอบได้ทันที</p>
+            </div>
+            <button id="addStepBtn" class="btn btn-primary btn-sm">➕ เพิ่มขั้นตอนใหม่</button>
+          </div>
+
+          <div class="field" style="margin-bottom:16px;max-width:320px;">
+            <label>กรองตามหมวดหมู่</label>
+            <select id="howtoFilterCat" class="select"></select>
+          </div>
+
+          <div id="stepsEditorList" class="form-grid" style="margin-bottom:28px;"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3>จัดการคำถามที่พบบ่อย (FAQ)</h3>
+            <button id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
+          </div>
+          <div id="faqsEditorList" class="form-grid"></div>
+        </div>
+
+        <!-- Panel 3: Releases & File Switcher -->
+        <div id="panel-releases" class="admin-tab-panel" style="display:none;">
+          <h2 style="margin-bottom:6px;">จัดการไฟล์ Download &amp; สลับเวอร์ชันหลัก</h2>
+          <p style="color:var(--muted);font-size:13px;margin-bottom:18px;">
+            อัปโหลดไฟล์ <code>.dmg</code>, <code>.exe</code>, <code>.apk</code> ขึ้นที่เก็บไฟล์ (Cloudflare R2 / Local Server) หรือวางลิงก์จาก GitHub Releases แล้วกด <strong>ตั้งเป็นตัวหลัก</strong> เพื่อเปลี่ยนไฟล์หน้าเว็บทันที
+          </p>
+
+          <div class="glass-card" style="padding:20px;margin-bottom:22px;">
+            <strong style="display:block;margin-bottom:12px;">➕ เพิ่มไฟล์เวอร์ชันใหม่</strong>
+            <div class="form-grid">
+              <div class="form-row-2">
+                <div class="field">
+                  <label>แพลตฟอร์ม (Platform)</label>
+                  <select id="relPlatform" class="select">
+                    <option value="macos">macOS (.dmg)</option>
+                    <option value="windows">Windows (.exe)</option>
+                    <option value="android_installer">Android Installer (.apk)</option>
+                    <option value="android_media">JaecooMedia APK (.apk)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>เลขเวอร์ชัน (Version)</label>
+                  <input id="relVersion" class="input" type="text" placeholder="เช่น 1.0.1 หรือ 3.8.0" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label>ชื่อแสดงบนการ์ด</label>
+                  <input id="relLabel" class="input" type="text" placeholder="เช่น JaecooStudio สำหรับ Windows" />
+                </div>
+                <div class="field">
+                  <label>ความต้องการระบบ</label>
+                  <input id="relReq" class="input" type="text" placeholder="เช่น Windows 10 / 11 (64-bit)" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>บันทึกการเปลี่ยนแปลง (Changelog)</label>
+                <input id="relChangelog" class="input" type="text" placeholder="เช่น เพิ่มระบบสแกนอัตโนมัติและแก้ไขบั๊ก..." />
+              </div>
+
+              <div class="dropzone" id="fileDropzone">
+                <div style="font-weight:700;margin-bottom:6px;">ลากไฟล์ (.dmg / .exe / .apk) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</div>
+                <div style="font-size:12.5px;color:var(--muted);" id="selectedFileInfo">ระบบจะอัปโหลดขึ้น Storage และคำนวณขนาด + SHA-256 ให้อัตโนมัติ</div>
+                <input id="relFileInput" type="file" hidden />
+              </div>
+
+              <div class="progress-track" id="uploadProgressWrap" style="display:none;">
+                <div class="progress-fill" id="uploadProgressFill"></div>
+              </div>
+
+              <div class="field">
+                <label>หรือระบุลิงก์ไฟล์ภายนอกเอง (เช่น ลิงก์จาก GitHub Releases)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <input id="relExternalUrl" class="input" style="flex:1;min-width:240px;" type="url" placeholder="https://github.com/pgbizarre/JaecooMedia/releases/download/..." />
+                  <button id="fetchGithubBtn" type="button" class="btn btn-sm">🐙 ดึงจาก GitHub Releases</button>
+                </div>
+              </div>
+
+              <div id="githubAssetsBox" style="display:none;background:rgba(2,6,23,0.4);padding:12px;border-radius:10px;border:1px solid var(--border);"></div>
+
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                  <input id="relSetActiveNow" type="checkbox" checked /> ตั้งเป็นตัวหลักหน้าเว็บทันทีหลังเพิ่ม
+                </label>
+                <button id="addReleaseBtn" type="button" class="btn btn-primary">🚀 อัปโหลดและเพิ่มเวอร์ชันนี้</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-header" style="margin-top:0;">
+            <div>
+              <h3>รายการไฟล์ทั้งหมดในระบบ</h3>
+              <p>กด "ตั้งเป็นตัวหลัก" เพื่อสลับไฟล์ที่ให้ผู้ใช้ดาวน์โหลดบนหน้าแรก (สามารถ Rollback กลับได้ตลอด)</p>
+            </div>
+            <select id="relFilterPlatform" class="select" style="width:auto;">
+              <option value="all">ทุกแพลตฟอร์ม</option>
+              <option value="macos">macOS (.dmg)</option>
+              <option value="windows">Windows (.exe)</option>
+              <option value="android_installer">Android Installer (.apk)</option>
+              <option value="android_media">JaecooMedia (.apk)</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>สถานะ</th>
+                  <th>แพลตฟอร์ม</th>
+                  <th>ไฟล์ &amp; เวอร์ชัน</th>
+                  <th>ขนาด</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="releasesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Panel 4: Export / Import -->
+        <div id="panel-backup" class="admin-tab-panel" style="display:none;">
+          <h2 style="margin-bottom:8px;">สำรองข้อมูลและนำเข้า Config</h2>
+          <p style="color:var(--muted);font-size:13.5px;margin-bottom:18px;">
+            คุณสามารถ Export ค่าข้อความ How-To และรายการ Releases ทั้งหมดออกมาเป็นไฟล์ <code>site-data.json</code> เพื่อสำรองไว้ หรือ Import กลับมาได้ทันที
+          </p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
+            <button id="exportJsonBtn" class="btn btn-cyan">⬇️ Export site-data.json</button>
+            <label class="btn">
+              ⬆️ Import site-data.json
+              <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+            </label>
+          </div>
+          <div class="field">
+            <label>JSON Preview</label>
+            <textarea id="rawJsonPreview" class="textarea" style="min-height:280px;font-family:monospace;font-size:12px;" readonly></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/admin.js"></script>
+</body>
+</html>
