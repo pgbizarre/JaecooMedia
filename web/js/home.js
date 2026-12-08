@@ -30,7 +30,6 @@ function renderDetectedCard(data) {
   const verEl = document.getElementById("detectedVersion");
   const sizeEl = document.getElementById("detectedSize");
   const dlBtn = document.getElementById("detectedDownloadBtn");
-  const heroBtn = document.getElementById("primaryHeroBtn");
   const howtoBtn = document.getElementById("detectedHowtoBtn");
 
   howtoBtn.href = `./how-to.html?tab=${HOWTO_TAB_MAP[platform] || "prepare"}`;
@@ -43,8 +42,6 @@ function renderDetectedCard(data) {
     dlBtn.textContent = "⏳ เร็วๆ นี้ (กำลังอัปเดตไฟล์)";
     dlBtn.href = "#downloads";
     dlBtn.className = "btn";
-    heroBtn.textContent = `📖 ดูวิธีติดตั้ง (${meta.name})`;
-    heroBtn.href = howtoBtn.href;
     return;
   }
 
@@ -56,10 +53,6 @@ function renderDetectedCard(data) {
   dlBtn.href = rel.downloadUrl;
   dlBtn.setAttribute("download", rel.fileName || "");
   dlBtn.textContent = `⬇️ ดาวน์โหลด ${rel.fileName}`;
-
-  heroBtn.href = rel.downloadUrl;
-  heroBtn.setAttribute("download", rel.fileName || "");
-  heroBtn.textContent = `⬇️ ดาวน์โหลดสำหรับ ${meta.name} (v${rel.version})`;
 }
 
 function renderDownloadGrid(data) {
@@ -152,7 +145,7 @@ function renderFeatures(site) {
     .join("");
 }
 
-function renderHeroAndSections(site, source) {
+function renderHeroAndSections(site) {
   document.getElementById("heroBadge").textContent = site?.hero?.badge || "";
   document.getElementById("heroTitle").textContent = site?.hero?.title || "";
   document.getElementById("heroSubtitle").textContent = site?.hero?.subtitle || "";
@@ -178,23 +171,12 @@ function renderHeroAndSections(site, source) {
   } else {
     link.style.display = "none";
   }
-
-  const qr = document.getElementById("supportQrImg");
-  if (site?.support?.qrImage) {
-    qr.src = site.support.qrImage;
-    qr.style.display = "block";
-  } else {
-    qr.style.display = "none";
-  }
-
-  const badge = document.getElementById("dataSourceBadge");
-  badge.textContent = source === "api" ? "Live Config • เชื่อมต่อหลังบ้านแล้ว" : "Static Preview Mode";
 }
 
 async function main() {
-  const { data, source } = await loadSiteData();
+  const { data } = await loadSiteData();
   applySharedChrome(data.site);
-  renderHeroAndSections(data.site, source);
+  renderHeroAndSections(data.site);
   renderDetectedCard(data);
   renderDownloadGrid(data);
   renderFeatures(data.site);
