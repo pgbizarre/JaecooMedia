@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.media"
         minSdk = 26
         targetSdk = 35
-        versionCode = 54
-        versionName = "3.7.13"
+        versionCode = 55
+        versionName = "3.7.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -344,6 +344,7 @@ class PopupPlayerService : Service() {
                         layoutParams.x = (centerX - newWidth / 2).coerceIn(0, maxX)
                         layoutParams.y = (centerY - newHeight / 2).coerceIn(0, maxY)
                         windowManager.updateViewLayout(view, layoutParams)
+                        updateRemoteQrSize()
                     }
                     return true
                 }
@@ -422,7 +423,21 @@ class PopupPlayerService : Service() {
         }
 
         windowManager.addView(view, layoutParams)
+        updateRemoteQrSize()
         scheduleControlsAutoHide()
+    }
+
+    private fun updateRemoteQrSize() {
+        val qrView = remoteQrView ?: return
+        val availableH = (layoutParams.height - dpToPx(130)).coerceAtLeast(dpToPx(96))
+        val availableW = (layoutParams.width * 0.42f).roundToInt().coerceAtLeast(dpToPx(96))
+        val targetSize = minOf(availableH, availableW, dpToPx(320)).coerceAtLeast(dpToPx(110))
+        val lp = qrView.layoutParams ?: return
+        if (lp.width != targetSize || lp.height != targetSize) {
+            lp.width = targetSize
+            lp.height = targetSize
+            qrView.layoutParams = lp
+        }
     }
 
     private fun showSeekFeedback(isRewind: Boolean) {
@@ -447,6 +462,7 @@ class PopupPlayerService : Service() {
         } else {
             webRemoteServer.refreshAddresses()
         }
+        updateRemoteQrSize()
         updateRemotePanelUi(webRemoteServer.status.value)
     }
 
@@ -474,7 +490,7 @@ class PopupPlayerService : Service() {
             qrView.visibility = View.VISIBLE
             if (primaryUrl != lastQrUrl) {
                 lastQrUrl = primaryUrl
-                qrView.setImageBitmap(QrCodeHelper.generateQrBitmap(primaryUrl, 360))
+                qrView.setImageBitmap(QrCodeHelper.generateQrBitmap(primaryUrl, 720))
             }
         } else {
             urlView.text = "ยังไม่พบ IP Wi-Fi / Hotspot"
