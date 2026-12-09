@@ -118,23 +118,282 @@ function renderDownloadGrid(data, source) {
     .join("");
 }
 
+function extractLeadingEmoji(title) {
+  const str = String(title || "").trim();
+  const m = str.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]+)\s*/u);
+  return m ? m[1] : "✨";
+}
+
 function renderFeatures(site) {
   const grid = document.getElementById("featureGrid");
   const list = site?.features || [];
-  grid.innerHTML = list
-    .map((f) => {
-      const imgHtml = f.imageUrl
-        ? `<img class="feature-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="lazy" />`
-        : "";
+  if (list.length === 0) {
+    grid.innerHTML = "";
+    return;
+  }
+
+  grid.classList.add("feature-showcase-host");
+  const total = list.length;
+  const isMulti = total > 1;
+
+  const slidesHtml = list
+    .map((f, idx) => {
+      const icon = extractLeadingEmoji(f.title);
+      const numLabel = String(idx + 1).padStart(2, "0");
+      const totalLabel = String(total).padStart(2, "0");
+      const mediaHtml = f.imageUrl
+        ? `
+          <div class="feature-stage has-image">
+            <img class="feature-stage-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="${idx === 0 ? "eager" : "lazy"}" data-feat-img="${idx}" />
+            <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+          </div>
+        `
+        : `
+          <div class="feature-stage is-placeholder">
+            <div class="feature-orb">${escapeHtml(icon)}</div>
+            <div class="feature-stage-placeholder-tag">JAECOO J5 • FEATURE ${numLabel}</div>
+          </div>
+        `;
+
       return `
-        <div class="glass-card feature-card">
-          ${imgHtml}
-          <h3>${escapeHtml(f.title)}</h3>
-          <p>${escapeHtml(f.description)}</p>
+        <div class="feature-slide" data-slide-idx="${idx}">
+          ${mediaHtml}
+          <div class="feature-slide-caption">
+            <div class="feature-slide-kicker">
+              <span class="badge cyan">FEATURE ${numLabel} / ${totalLabel}</span>
+            </div>
+            <h3>${escapeHtml(f.title)}</h3>
+            <p>${escapeHtml(f.description)}</p>
+          </div>
         </div>
       `;
     })
     .join("");
+
+  const controlsHtml = isMulti
+    ? `
+      <button type="button" class="carousel-nav prev feature-nav-prev" aria-label="ความสามารถก่อนหน้า">‹</button>
+      <button type="button" class="carousel-nav next feature-nav-next" aria-label="ความสามารถถัดไป">›</button>
+    `
+    : "";
+
+  const footerHtml = isMulti
+    ? `
+      <div class="feature-showcase-footer">
+        <div class="feature-progress-track">
+          <div class="feature-progress-bar" id="featureAutoBar"></div>
+        </div>
+        <div class="feature-showcase-controls">
+          <div class="carousel-dots feature-dots" role="tablist" aria-label="เลือกดูความสามารถ">
+            ${list
+              .map(
+                (f, i) =>
+                  `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-feat-dot="${i}" title="${escapeHtml(f.title)}" aria-label="${escapeHtml(f.title)}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
+              )
+              .join("")}
+          </div>
+          <div class="feature-controls-right">
+            <span class="feature-counter-text" id="featureCounterText">1 / ${total}</span>
+            <button type="button" class="btn btn-sm feature-autoplay-btn" id="featureAutoToggle" title="หยุด/เล่นสไลด์อัตโนมัติ">⏸ เลื่อนอัตโนมัติ</button>
+          </div>
+        </div>
+      </div>
+    `
+    : "";
+
+  grid.innerHTML = `
+    <div class="glass-card feature-showcase" id="featureShowcase">
+      <div class="feature-viewport" id="featureViewport">
+        <div class="feature-track" id="featureTrack">${slidesHtml}</div>
+        ${controlsHtml}
+      </div>
+      ${footerHtml}
+    </div>
+  `;
+
+  initFeatureShowcase(list);
+}
+
+let featureAutoTimer = null;
+let featureLightboxState = null;
+
+function ensureFeatureLightbox() {
+  let lb = document.getElementById("featureLightbox");
+  if (lb) return lb;
+  lb = document.createElement("div");
+  lb.id = "featureLightbox";
+  lb.className = "howto-lightbox";
+  lb.innerHTML = `
+    <div class="howto-lightbox-backdrop"></div>
+    <div class="howto-lightbox-dialog" role="dialog" aria-modal="true" aria-label="ดูรูปความสามารถขนาดเต็ม">
+      <div class="howto-lightbox-top">
+        <span class="howto-lightbox-title" id="flbTitle"></span>
+        <button type="button" class="howto-lightbox-close" id="flbCloseBtn" aria-label="ปิด">✕</button>
+      </div>
+      <div class="howto-lightbox-stage">
+        <img id="flbImg" src="" alt="" />
+      </div>
+    </div>
+  `;
+  document.body.appendChild(lb);
+
+  const close = () => {
+    lb.classList.remove("open");
+    document.body.style.overflow = "";
+    if (featureLightboxState?.onClose) featureLightboxState.onClose();
+    featureLightboxState = null;
+  };
+  lb.querySelector(".howto-lightbox-backdrop").addEventListener("click", close);
+  lb.querySelector("#flbCloseBtn").addEventListener("click", close);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && featureLightboxState) close();
+  });
+  return lb;
+}
+
+function initFeatureShowcase(list) {
+  if (featureAutoTimer) {
+    clearInterval(featureAutoTimer);
+    featureAutoTimer = null;
+  }
+  const showcase = document.getElementById("featureShowcase");
+  const track = document.getElementById("featureTrack");
+  const viewport = document.getElementById("featureViewport");
+  if (!showcase || !track) return;
+
+  const total = list.length;
+  const dots = Array.from(showcase.querySelectorAll("[data-feat-dot]"));
+  const counterText = document.getElementById("featureCounterText");
+  const autoBar = document.getElementById("featureAutoBar");
+  const autoToggle = document.getElementById("featureAutoToggle");
+  const prevBtn = showcase.querySelector(".feature-nav-prev");
+  const nextBtn = showcase.querySelector(".feature-nav-next");
+
+  const INTERVAL_MS = 5000;
+  let current = 0;
+  let userPaused = false;
+  let hoverPaused = false;
+  let modalPaused = false;
+
+  function restartProgressAnim() {
+    if (!autoBar) return;
+    autoBar.style.transition = "none";
+    autoBar.style.width = "0%";
+    if (userPaused || hoverPaused || modalPaused || total <= 1) return;
+    void autoBar.offsetWidth;
+    autoBar.style.transition = `width ${INTERVAL_MS}ms linear`;
+    autoBar.style.width = "100%";
+  }
+
+  function scheduleTimer() {
+    if (featureAutoTimer) {
+      clearInterval(featureAutoTimer);
+      featureAutoTimer = null;
+    }
+    if (total <= 1 || userPaused || hoverPaused || modalPaused) {
+      restartProgressAnim();
+      return;
+    }
+    restartProgressAnim();
+    featureAutoTimer = setInterval(() => {
+      goTo((current + 1) % total);
+    }, INTERVAL_MS);
+  }
+
+  function goTo(idx) {
+    current = ((idx % total) + total) % total;
+    track.style.transform = `translateX(-${current * 100}%)`;
+    if (counterText) counterText.textContent = `${current + 1} / ${total}`;
+    dots.forEach((d, i) => {
+      const active = i === current;
+      d.classList.toggle("active", active);
+      if (active) d.setAttribute("aria-current", "true");
+      else d.removeAttribute("aria-current");
+    });
+    scheduleTimer();
+  }
+
+  if (prevBtn) prevBtn.addEventListener("click", () => goTo(current - 1));
+  if (nextBtn) nextBtn.addEventListener("click", () => goTo(current + 1));
+  dots.forEach((d, i) => d.addEventListener("click", () => goTo(i)));
+
+  if (autoToggle) {
+    autoToggle.addEventListener("click", () => {
+      userPaused = !userPaused;
+      autoToggle.textContent = userPaused ? "▶ เล่นสไลด์ต่อ" : "⏸ เลื่อนอัตโนมัติ";
+      scheduleTimer();
+    });
+  }
+
+  showcase.addEventListener("mouseenter", () => {
+    hoverPaused = true;
+    scheduleTimer();
+  });
+  showcase.addEventListener("mouseleave", () => {
+    hoverPaused = false;
+    scheduleTimer();
+  });
+
+  // Touch swipe support on mobile
+  if (viewport && total > 1) {
+    let startX = 0;
+    let startY = 0;
+    viewport.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        hoverPaused = true;
+        scheduleTimer();
+      },
+      { passive: true }
+    );
+    viewport.addEventListener(
+      "touchend",
+      (e) => {
+        hoverPaused = false;
+        if (e.changedTouches.length) {
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            if (dx < 0) goTo(current + 1);
+            else goTo(current - 1);
+            return;
+          }
+        }
+        scheduleTimer();
+      },
+      { passive: true }
+    );
+  }
+
+  // Click image to zoom in lightbox
+  showcase.querySelectorAll("[data-feat-img]").forEach((imgEl) => {
+    imgEl.addEventListener("click", () => {
+      const idx = Number(imgEl.dataset.featImg || current);
+      const f = list[idx];
+      if (!f?.imageUrl) return;
+      const lb = ensureFeatureLightbox();
+      modalPaused = true;
+      scheduleTimer();
+      lb.querySelector("#flbTitle").textContent = f.title || "";
+      lb.querySelector("#flbImg").src = f.imageUrl;
+      lb.querySelector("#flbImg").alt = f.title || "";
+      featureLightboxState = {
+        onClose: () => {
+          modalPaused = false;
+          scheduleTimer();
+        }
+      };
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+    });
+  });
+
+  if (total > 1) {
+    scheduleTimer();
+  }
 }
 
 function renderHeroAndSections(site) {

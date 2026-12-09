@@ -567,6 +567,210 @@ body.light .dl-specs {
   color: var(--muted);
 }
 
+/* Feature Showcase Auto-Sliding Carousel (Home Page) */
+.feature-grid.feature-showcase-host {
+  display: block;
+}
+
+.feature-showcase {
+  overflow: hidden;
+  border-color: rgba(124, 58, 237, 0.28);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(10, 15, 30, 0.96));
+}
+
+body.light .feature-showcase {
+  background: linear-gradient(160deg, #ffffff, #f8fafc);
+  border-color: rgba(79, 70, 229, 0.22);
+}
+
+.feature-viewport {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.feature-track {
+  display: flex;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.feature-slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.feature-stage {
+  position: relative;
+  width: 100%;
+  height: 390px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 56px;
+  background:
+    radial-gradient(circle at 25% 20%, rgba(124, 58, 237, 0.18), transparent 52%),
+    radial-gradient(circle at 78% 75%, rgba(6, 182, 212, 0.16), transparent 52%),
+    rgba(2, 6, 23, 0.58);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+
+body.light .feature-stage {
+  background:
+    radial-gradient(circle at 25% 20%, rgba(124, 58, 237, 0.08), transparent 52%),
+    radial-gradient(circle at 78% 75%, rgba(6, 182, 212, 0.08), transparent 52%),
+    rgba(15, 23, 42, 0.04);
+}
+
+.feature-stage-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+  cursor: zoom-in;
+  transition: transform 0.25s ease;
+}
+
+.feature-stage-img:hover {
+  transform: scale(1.015);
+}
+
+.feature-stage.is-placeholder {
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feature-orb {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 46px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(6, 182, 212, 0.28));
+  border: 1px solid rgba(103, 232, 249, 0.42);
+  box-shadow: 0 14px 36px rgba(124, 58, 237, 0.32);
+}
+
+.feature-stage-placeholder-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  color: var(--cyan);
+  opacity: 0.85;
+}
+
+.feature-slide-caption {
+  padding: 20px 26px 16px;
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.feature-slide-kicker {
+  margin-bottom: 8px;
+}
+
+.feature-slide-caption h3 {
+  font-size: clamp(16px, 2.2vw, 21px);
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.feature-slide-caption p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.feature-showcase .carousel-nav {
+  top: 195px;
+  width: 42px;
+  height: 42px;
+  font-size: 26px;
+}
+
+.feature-showcase-footer {
+  padding: 0 22px 16px;
+}
+
+.feature-progress-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.feature-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+}
+
+.feature-showcase-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.feature-dots {
+  margin-top: 0;
+}
+
+.feature-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feature-counter-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feature-autoplay-btn {
+  font-size: 10.5px;
+  padding: 4px 10px;
+}
+
+@media (max-width: 640px) {
+  .feature-stage {
+    height: 240px;
+    padding: 12px 42px;
+  }
+  .feature-showcase .carousel-nav {
+    top: 120px;
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+  .feature-slide-caption {
+    padding: 14px 16px 12px;
+  }
+  .feature-slide-caption p {
+    font-size: 12px;
+  }
+  .feature-showcase-footer {
+    padding: 0 14px 14px;
+  }
+}
+
 .support-box {
   margin-top: 22px;
   padding: 18px;
