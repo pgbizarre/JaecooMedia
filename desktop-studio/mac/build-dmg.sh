@@ -20,6 +20,8 @@ if [ -z "$DMG_OUT" ] || [ ! -f "$DMG_OUT" ]; then
   exit 1
 fi
 
+DMG_NAME="$(basename "$DMG_OUT")"
 mkdir -p "$DIST_DIR"
-cp "$DMG_OUT" "$DIST_DIR/JaecooStudio-1.0.0.dmg"
-ls -lh "$DIST_DIR/JaecooStudio-1.0.0.dmg"
+rm -f "$DIST_DIR"/JaecooStudio-*.dmg
+cp "$DMG_OUT" "$DIST_DIR/$DMG_NAME"
+ls -lh "$DIST_DIR/$DMG_NAME"

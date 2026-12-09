@@ -66,7 +66,7 @@ data class InstallerUiState(
     val statusText: String = "พร้อมเชื่อมต่อจอรถผ่าน Hotspot / Wi-Fi",
     val discovered: List<DiscoveredCar> = emptyList(),
     val telemetry: CarTelemetry? = null,
-    val logs: List<String> = listOf("[SYS] Jaecoo Studio Mobile v1.0.0 ready.")
+    val logs: List<String> = listOf("[SYS] Jaecoo Studio Mobile v${BuildConfig.VERSION_NAME} ready.")
 )
 
 class InstallerViewModel(private val context: Context) : ViewModel() {

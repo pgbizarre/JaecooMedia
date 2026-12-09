@@ -30,8 +30,10 @@ try {
     if (-not $ExeFile) { throw "Built Windows .exe installer not found in: $($SearchPaths -join ', ')" }
 
     Write-Host "Found Windows Installer: $($ExeFile.FullName) ($([math]::Round($ExeFile.Length / 1MB, 1)) MB)"
-    Copy-Item $ExeFile.FullName "$Dist\JaecooStudio-1.0.0.exe" -Force
-    Write-Host "Built Standalone Windows Installer: $Dist\JaecooStudio-1.0.0.exe"
+    Get-ChildItem -Path $Dist -Filter "JaecooStudio-*.exe" -ErrorAction SilentlyContinue | Remove-Item -Force
+    $DestExe = Join-Path $Dist $ExeFile.Name
+    Copy-Item $ExeFile.FullName $DestExe -Force
+    Write-Host "Built Standalone Windows Installer: $DestExe"
 } finally {
     Pop-Location
 }

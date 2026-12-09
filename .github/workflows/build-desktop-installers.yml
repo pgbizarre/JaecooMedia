@@ -26,7 +26,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: JaecooStudio-Windows-EXE
-          path: dist/JaecooStudio-1.0.0.exe
+          path: dist/JaecooStudio-*.exe
 
   build-macos:
     runs-on: macos-latest
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: JaecooStudio-macOS-DMG
-          path: dist/JaecooStudio-1.0.0.dmg
+          path: dist/JaecooStudio-*.dmg
 
   publish-release:
     needs: [build-windows, build-macos]

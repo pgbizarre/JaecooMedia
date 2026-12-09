@@ -9,8 +9,10 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+val studioVersion = "1.0.1"
+
 group = "com.jaecoo.studio"
-version = "1.0.0"
+version = studioVersion
 
 kotlin {
     jvmToolchain(17)
@@ -102,7 +104,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Msi)
             packageName = "JaecooStudio"
-            packageVersion = "1.0.0"
+            packageVersion = studioVersion
             description = "Jaecoo Studio - Standalone Wireless Car Provisioner"
             vendor = "JaecooMedia"
             includeAllModules = true

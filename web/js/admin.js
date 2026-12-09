@@ -1368,12 +1368,21 @@ function bindEvents() {
         box.textContent = "ยังไม่พบไฟล์แนบใน GitHub Releases ของ pgbizarre/JaecooMedia";
         return;
       }
+      rows.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
       box.innerHTML = rows
         .map(
           (a) =>
-            `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);gap:8px;">
-              <span><strong>${escapeHtml(a.name)}</strong> (${escapeHtml(a.tag)} • ${formatBytes(a.size)})</span>
-              <button type="button" class="btn btn-sm pick-gh-asset" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-name="${escapeHtml(a.name)}" data-size="${a.size || 0}" data-published="${escapeHtml(a.publishedAt)}">ใช้ไฟล์นี้</button>
+            `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);gap:8px;">
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${escapeHtml(a.name)}</strong>
+                  <span class="badge cyan">${escapeHtml(a.tag)}</span>
+                </div>
+                <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">
+                  ${formatBytes(a.size)} • 🕒 อัปโหลด: ${formatDateTh(a.publishedAt)}
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm pick-gh-asset" style="flex-shrink:0;" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-name="${escapeHtml(a.name)}" data-size="${a.size || 0}" data-published="${escapeHtml(a.publishedAt)}">ใช้ไฟล์นี้</button>
             </div>`
         )
         .join("");
@@ -1384,7 +1393,7 @@ function bindEvents() {
           selectedExternalSize = Number(b.dataset.size || 0);
           const tagVer = (b.dataset.tag || "").replace(/^v/i, "").trim();
           const fileVer = extractVersionFromFileName(b.dataset.name);
-          const resolvedVer = tagVer || fileVer;
+          const resolvedVer = fileVer || tagVer;
           if (resolvedVer) {
             document.getElementById("relVersion").value = resolvedVer;
           }
