@@ -426,10 +426,33 @@ function collectContentForm() {
   };
   s.footerText = document.getElementById("cfgFooterText").value.trim();
   if (!siteData.howto) siteData.howto = { categories: [], steps: [], faqs: [] };
+  (siteData.howto.steps || []).forEach((st) => {
+    const cleaned = getStepImagesRaw(st)
+      .map((u) => String(u || "").trim())
+      .filter(Boolean);
+    st.images = cleaned;
+    st.imageUrl = cleaned[0] || "";
+  });
   siteData.howto.faqSection = {
     title: document.getElementById("cfgFaqTitle").value.trim() || "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)",
     subtitle: document.getElementById("cfgFaqSubtitle").value.trim()
   };
+}
+
+function getStepImagesRaw(st) {
+  if (Array.isArray(st.images)) return st.images;
+  if (st.imageUrl && String(st.imageUrl).trim()) {
+    st.images = [String(st.imageUrl).trim()];
+  } else {
+    st.images = [];
+  }
+  return st.images;
+}
+
+function syncStepPrimaryImage(st) {
+  const imgs = getStepImagesRaw(st);
+  const firstValid = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+  st.imageUrl = firstValid;
 }
 
 function renderCategoriesEditor() {
@@ -609,9 +632,40 @@ function renderHowtoEditor() {
       const catOptions = cats
         .map((c) => `<option value="${escapeHtml(c.id)}" ${st.category === c.id ? "selected" : ""}>${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</option>`)
         .join("");
-      const imgPreview = st.imageUrl
-        ? `<img src="${escapeHtml(st.imageUrl)}" alt="step" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
-        : "";
+      const stepImages = getStepImagesRaw(st);
+      const validCount = stepImages.filter((u) => String(u || "").trim()).length;
+      const galleryItemsHtml =
+        stepImages.length === 0
+          ? `<div class="step-gallery-empty">ยังไม่มีรูปภาพประกอบ กด <strong>"📤 อัปโหลดรูป"</strong> (เลือกได้หลายรูปพร้อมกัน) หรือ <strong>"➕ เพิ่มช่องลิงก์รูป"</strong> ด้านบนได้เลย</div>`
+          : stepImages
+              .map((imgUrl, imgIdx) => {
+                const cleanUrl = String(imgUrl || "").trim();
+                const thumbHtml = cleanUrl
+                  ? `<img class="step-gallery-thumb" src="${escapeHtml(cleanUrl)}" alt="รูปที่ ${imgIdx + 1}" />`
+                  : `<div class="step-gallery-thumb step-gallery-thumb-placeholder">🖼</div>`;
+                const isFirst = imgIdx === 0;
+                const isLast = imgIdx === stepImages.length - 1;
+                return `
+                  <div class="step-gallery-item" draggable="true" data-step-idx="${idx}" data-img-idx="${imgIdx}">
+                    <div class="step-gallery-thumb-wrap" title="ลากเพื่อสลับลำดับรูป">
+                      <span class="step-gallery-order ${isFirst ? "is-first" : ""}">#${imgIdx + 1}</span>
+                      ${thumbHtml}
+                    </div>
+                    <div class="step-gallery-item-body">
+                      <div class="step-gallery-item-top">
+                        <span class="step-gallery-drag-hint">⠿ รูปที่ ${imgIdx + 1}${isFirst ? " (รูปแรก)" : ""}</span>
+                        <div class="step-gallery-actions">
+                          <button type="button" class="btn btn-sm step-img-prev" data-step-idx="${idx}" data-img-idx="${imgIdx}" ${isFirst ? "disabled" : ""} title="เลื่อนไปก่อนหน้า">←</button>
+                          <button type="button" class="btn btn-sm step-img-next" data-step-idx="${idx}" data-img-idx="${imgIdx}" ${isLast ? "disabled" : ""} title="เลื่อนไปถัดไป">→</button>
+                          <button type="button" class="btn btn-sm btn-danger step-img-del" data-step-idx="${idx}" data-img-idx="${imgIdx}" title="ลบรูปนี้">✕</button>
+                        </div>
+                      </div>
+                      <input class="input step-img-url" data-step-idx="${idx}" data-img-idx="${imgIdx}" value="${escapeHtml(imgUrl || "")}" placeholder="./assets/step${imgIdx + 1}.png หรือ https://..." />
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
       const stepHiddenBadge = st.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : "";
       return `
         <div class="glass-card" style="padding:14px;${st.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : ""}" data-step-idx="${idx}">
@@ -657,22 +711,28 @@ function renderHowtoEditor() {
                 </select>
               </div>
             </div>
-            <div class="form-row-2">
-              <div class="field">
-                <label>ลิงก์รูปภาพประกอบ (หรืออัปโหลดรูป)</label>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  ${imgPreview}
-                  <input class="input step-img" data-idx="${idx}" value="${escapeHtml(st.imageUrl || "")}" placeholder="./assets/step1.png หรือ https://..." />
-                  <label class="btn btn-sm" style="white-space:nowrap;">
-                    อัปโหลด
-                    <input type="file" accept="image/*" class="step-img-upload" data-idx="${idx}" hidden />
+            <div class="field step-gallery-box" data-step-idx="${idx}">
+              <div class="step-gallery-head">
+                <label style="margin:0;">
+                  🖼 รูปภาพประกอบขั้นตอน
+                  <span class="badge cyan" style="margin-left:5px;">${validCount} รูป</span>
+                  <span style="font-weight:500;margin-left:4px;">(แสดงเป็นสไลด์ซ้าย→ขวา ลากการ์ดหรือกด ← → เพื่อสลับลำดับได้)</span>
+                </label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm step-img-add-url" data-idx="${idx}">➕ เพิ่มช่องลิงก์รูป</button>
+                  <label class="btn btn-sm btn-cyan" style="white-space:nowrap;cursor:pointer;">
+                    📤 อัปโหลดรูป (หลายรูปได้)
+                    <input type="file" accept="image/*" multiple class="step-img-upload" data-idx="${idx}" hidden />
                   </label>
                 </div>
               </div>
-              <div class="field">
-                <label>ลิงก์วิดีโอ YouTube (ถ้ามี)</label>
-                <input class="input step-video" data-idx="${idx}" value="${escapeHtml(st.videoUrl || "")}" placeholder="https://youtu.be/..." />
+              <div class="step-gallery-list" data-step-idx="${idx}">
+                ${galleryItemsHtml}
               </div>
+            </div>
+            <div class="field">
+              <label>ลิงก์วิดีโอ YouTube (ถ้ามี)</label>
+              <input class="input step-video" data-idx="${idx}" value="${escapeHtml(st.videoUrl || "")}" placeholder="https://youtu.be/..." />
             </div>
           </div>
         </div>
@@ -711,32 +771,189 @@ function renderHowtoEditor() {
       steps[Number(e.target.dataset.idx)].calloutType = e.target.value;
     })
   );
-  list.querySelectorAll(".step-img").forEach((el) =>
-    el.addEventListener("input", (e) => {
-      steps[Number(e.target.dataset.idx)].imageUrl = e.target.value;
-    })
-  );
   list.querySelectorAll(".step-video").forEach((el) =>
     el.addEventListener("input", (e) => {
       steps[Number(e.target.dataset.idx)].videoUrl = e.target.value;
     })
   );
-  list.querySelectorAll(".step-img-upload").forEach((el) =>
-    el.addEventListener("change", async (e) => {
-      const f = e.target.files?.[0];
-      const idx = Number(e.target.dataset.idx);
-      if (!f) return;
-      try {
-        showToast("กำลังอัปโหลดรูปภาพ...");
-        const out = await uploadFileWithProgress(f, "images");
-        steps[idx].imageUrl = out.url;
-        renderHowtoEditor();
-        showToast("อัปโหลดรูปประกอบสำเร็จ กดบันทึกเพื่อเผยแพร่");
-      } catch (err) {
-        showToast(`อัปโหลดไม่สำเร็จ: ${err.message}`);
+  list.querySelectorAll(".step-img-add-url").forEach((el) =>
+    el.addEventListener("click", () => {
+      const idx = Number(el.dataset.idx);
+      const imgs = getStepImagesRaw(steps[idx]);
+      imgs.push("");
+      renderHowtoEditor();
+      const targetInput = list.querySelector(
+        `.step-img-url[data-step-idx="${idx}"][data-img-idx="${imgs.length - 1}"]`
+      );
+      if (targetInput) targetInput.focus();
+    })
+  );
+  list.querySelectorAll(".step-img-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const stepIdx = Number(e.target.dataset.stepIdx);
+      const imgIdx = Number(e.target.dataset.imgIdx);
+      const imgs = getStepImagesRaw(steps[stepIdx]);
+      imgs[imgIdx] = e.target.value;
+      syncStepPrimaryImage(steps[stepIdx]);
+
+      const card = e.target.closest(".step-gallery-item");
+      const thumbWrap = card?.querySelector(".step-gallery-thumb-wrap");
+      if (thumbWrap) {
+        const val = e.target.value.trim();
+        const existingThumb = thumbWrap.querySelector(".step-gallery-thumb");
+        if (val) {
+          if (existingThumb && existingThumb.tagName === "IMG") {
+            existingThumb.src = val;
+          } else if (existingThumb) {
+            const img = document.createElement("img");
+            img.className = "step-gallery-thumb";
+            img.src = val;
+            img.alt = `รูปที่ ${imgIdx + 1}`;
+            existingThumb.replaceWith(img);
+          }
+        } else if (existingThumb && existingThumb.tagName === "IMG") {
+          const ph = document.createElement("div");
+          ph.className = "step-gallery-thumb step-gallery-thumb-placeholder";
+          ph.textContent = "🖼";
+          existingThumb.replaceWith(ph);
+        }
       }
     })
   );
+  list.querySelectorAll(".step-img-prev").forEach((el) =>
+    el.addEventListener("click", () => {
+      const stepIdx = Number(el.dataset.stepIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(steps[stepIdx]);
+      if (imgIdx > 0) {
+        [imgs[imgIdx - 1], imgs[imgIdx]] = [imgs[imgIdx], imgs[imgIdx - 1]];
+        syncStepPrimaryImage(steps[stepIdx]);
+        renderHowtoEditor();
+      }
+    })
+  );
+  list.querySelectorAll(".step-img-next").forEach((el) =>
+    el.addEventListener("click", () => {
+      const stepIdx = Number(el.dataset.stepIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(steps[stepIdx]);
+      if (imgIdx < imgs.length - 1) {
+        [imgs[imgIdx + 1], imgs[imgIdx]] = [imgs[imgIdx], imgs[imgIdx + 1]];
+        syncStepPrimaryImage(steps[stepIdx]);
+        renderHowtoEditor();
+      }
+    })
+  );
+  list.querySelectorAll(".step-img-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const stepIdx = Number(el.dataset.stepIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(steps[stepIdx]);
+      imgs.splice(imgIdx, 1);
+      syncStepPrimaryImage(steps[stepIdx]);
+      renderHowtoEditor();
+    })
+  );
+
+  // Drag & Drop Reorder for Step Images
+  let dragState = null;
+  list.querySelectorAll(".step-gallery-item").forEach((item) => {
+    item.addEventListener("dragstart", (e) => {
+      if (e.target && e.target.tagName === "INPUT") {
+        e.preventDefault();
+        return;
+      }
+      dragState = {
+        stepIdx: Number(item.dataset.stepIdx),
+        imgIdx: Number(item.dataset.imgIdx)
+      };
+      item.classList.add("is-dragging");
+      e.dataTransfer.effectAllowed = "move";
+      try {
+        e.dataTransfer.setData("text/plain", `${dragState.stepIdx}:${dragState.imgIdx}`);
+      } catch (_) {}
+    });
+    item.addEventListener("dragend", () => {
+      item.classList.remove("is-dragging");
+      list.querySelectorAll(".step-gallery-item.drag-over").forEach((x) => x.classList.remove("drag-over"));
+      dragState = null;
+    });
+    item.addEventListener("dragover", (e) => {
+      if (!dragState) return;
+      if (Number(item.dataset.stepIdx) !== dragState.stepIdx) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      item.classList.add("drag-over");
+    });
+    item.addEventListener("dragleave", () => {
+      item.classList.remove("drag-over");
+    });
+    item.addEventListener("drop", (e) => {
+      item.classList.remove("drag-over");
+      if (!dragState) return;
+      const targetStepIdx = Number(item.dataset.stepIdx);
+      const targetImgIdx = Number(item.dataset.imgIdx);
+      if (targetStepIdx !== dragState.stepIdx || targetImgIdx === dragState.imgIdx) return;
+      e.preventDefault();
+      const imgs = getStepImagesRaw(steps[targetStepIdx]);
+      const [moved] = imgs.splice(dragState.imgIdx, 1);
+      imgs.splice(targetImgIdx, 0, moved);
+      syncStepPrimaryImage(steps[targetStepIdx]);
+      dragState = null;
+      renderHowtoEditor();
+    });
+  });
+
+  // Upload one or multiple images (via file picker or dropping files onto gallery box)
+  async function uploadStepImageFiles(idx, fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith("image/"));
+    if (files.length === 0) return;
+    const imgs = getStepImagesRaw(steps[idx]);
+    let uploadedCount = 0;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        showToast(`กำลังอัปโหลดรูปภาพ (${i + 1}/${files.length})...`);
+        const out = await uploadFileWithProgress(files[i], "images");
+        imgs.push(out.url);
+        uploadedCount++;
+      } catch (err) {
+        showToast(`อัปโหลดรูปที่ ${i + 1} ไม่สำเร็จ: ${err.message}`, 4500);
+      }
+    }
+    if (uploadedCount > 0) {
+      syncStepPrimaryImage(steps[idx]);
+      renderHowtoEditor();
+      showToast(`อัปโหลดรูปประกอบสำเร็จ ${uploadedCount} รูป — กด "💾 บันทึกการเปลี่ยนแปลง" เพื่อเผยแพร่`);
+    }
+  }
+
+  list.querySelectorAll(".step-img-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const idx = Number(e.target.dataset.idx);
+      await uploadStepImageFiles(idx, e.target.files);
+      e.target.value = "";
+    })
+  );
+
+  list.querySelectorAll(".step-gallery-box").forEach((box) => {
+    box.addEventListener("dragover", (e) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+        box.classList.add("file-drag-over");
+      }
+    });
+    box.addEventListener("dragleave", () => {
+      box.classList.remove("file-drag-over");
+    });
+    box.addEventListener("drop", async (e) => {
+      box.classList.remove("file-drag-over");
+      if (e.dataTransfer?.files?.length) {
+        e.preventDefault();
+        const idx = Number(box.dataset.stepIdx);
+        await uploadStepImageFiles(idx, e.dataTransfer.files);
+      }
+    });
+  });
   list.querySelectorAll(".step-up").forEach((el) =>
     el.addEventListener("click", () => {
       const i = Number(el.dataset.idx);
@@ -1043,6 +1260,7 @@ function bindEvents() {
       body: "ใส่คำอธิบายสำหรับผู้ใช้...",
       callout: "",
       calloutType: "info",
+      images: [],
       imageUrl: "",
       videoUrl: "",
       hidden: false

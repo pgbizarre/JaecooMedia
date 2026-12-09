@@ -784,6 +784,423 @@ body.light .callout.info {
   display: block;
 }
 
+/* How-To Multi-Image Carousel */
+.step-body {
+  min-width: 0;
+}
+
+.step-carousel {
+  margin-top: 12px;
+  width: 100%;
+  max-width: 680px;
+}
+
+.carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(2, 6, 23, 0.55);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.light .carousel-viewport {
+  background: rgba(15, 23, 42, 0.045);
+}
+
+.carousel-track {
+  display: flex;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.carousel-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+  cursor: zoom-in;
+}
+
+.carousel-counter {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(6, 9, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.carousel-zoom-hint {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(6, 9, 19, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  opacity: 0.75;
+  transition: opacity 0.2s ease;
+}
+
+.carousel-viewport:hover .carousel-zoom-hint {
+  opacity: 1;
+}
+
+.carousel-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 9, 19, 0.74);
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+  padding-bottom: 2px;
+}
+
+.carousel-nav.prev {
+  left: 10px;
+}
+
+.carousel-nav.next {
+  right: 10px;
+}
+
+.carousel-nav:hover:not(:disabled) {
+  background: rgba(124, 58, 237, 0.88);
+  border-color: rgba(103, 232, 249, 0.65);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.carousel-nav:disabled {
+  opacity: 0.24;
+  cursor: default;
+}
+
+.carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.carousel-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.36);
+  cursor: pointer;
+  transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+}
+
+body.light .carousel-dot {
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.carousel-dot:hover {
+  background: rgba(103, 232, 249, 0.75);
+}
+
+.carousel-dot.active {
+  width: 24px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.45);
+}
+
+/* Fullscreen Lightbox for How-To Images */
+.howto-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.howto-lightbox.open {
+  display: flex;
+}
+
+.howto-lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.88);
+}
+
+.howto-lightbox-dialog {
+  position: relative;
+  z-index: 2;
+  width: min(980px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.howto-lightbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.howto-lightbox-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.howto-lightbox-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.howto-lightbox-close:hover {
+  background: rgba(244, 63, 94, 0.4);
+  color: #ffffff;
+}
+
+.howto-lightbox-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  max-height: 74vh;
+  background: rgba(2, 6, 23, 0.65);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 8px;
+}
+
+.howto-lightbox-stage img {
+  max-width: 100%;
+  max-height: 71vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+/* Admin Multi-Image Step Gallery Editor */
+.step-gallery-box {
+  background: rgba(2, 6, 23, 0.3);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 11px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+body.light .step-gallery-box {
+  background: rgba(15, 23, 42, 0.03);
+}
+
+.step-gallery-box.file-drag-over {
+  border-color: var(--cyan);
+  background: rgba(6, 182, 212, 0.12);
+}
+
+.step-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.step-gallery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 9px;
+}
+
+.step-gallery-empty {
+  grid-column: 1 / -1;
+  padding: 14px;
+  text-align: center;
+  border: 1.5px dashed var(--border);
+  border-radius: 9px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.step-gallery-item {
+  display: flex;
+  gap: 9px;
+  align-items: stretch;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  cursor: grab;
+  transition: border-color 0.18s ease, transform 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+
+.step-gallery-item:active {
+  cursor: grabbing;
+}
+
+.step-gallery-item.is-dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+}
+
+.step-gallery-item.drag-over {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.35);
+}
+
+.step-gallery-thumb-wrap {
+  position: relative;
+  width: 78px;
+  min-width: 78px;
+  height: 62px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: rgba(2, 6, 23, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.light .step-gallery-thumb-wrap {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.step-gallery-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.step-gallery-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.step-gallery-order {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(6, 9, 19, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  z-index: 2;
+}
+
+.step-gallery-order.is-first {
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+  border-color: transparent;
+}
+
+.step-gallery-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.step-gallery-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.step-gallery-drag-hint {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-gallery-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.step-gallery-actions .btn-sm {
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 600px) {
+  .carousel-img {
+    max-height: 260px;
+  }
+  .carousel-nav {
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+  }
+  .step-gallery-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 .faq-item {
   padding: 13px 16px;
 }
