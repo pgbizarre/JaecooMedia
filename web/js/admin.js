@@ -73,11 +73,52 @@ async function uploadSingle(file, folder) {
   });
 }
 
-async function uploadFileWithProgress(file, folder = "installers") {
-  const CHUNK_SIZE = 20 * 1024 * 1024;
-  if (file.size <= CHUNK_SIZE) {
-    return uploadSingle(file, folder);
+async function optimizeImageIfLarge(file) {
+  // Keep small images, GIFs, and SVGs untouched; resize/compress huge camera photos > 2 MB
+  if (!file || !file.type?.startsWith("image/")) return file;
+  if (file.type === "image/gif" || file.type === "image/svg+xml" || file.size <= 2 * 1024 * 1024) {
+    return file;
   }
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 1920;
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim) {
+      const scale = maxDim / Math.max(width, height);
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    if (blob && blob.size < file.size) {
+      const baseName = file.name.replace(/\.[^.]+$/, "");
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+    }
+  } catch (_) {}
+  return file;
+}
+
+async function uploadFileWithProgress(file, folder = "installers") {
+  const preparedFile = folder === "images" ? await optimizeImageIfLarge(file) : file;
+  const CHUNK_SIZE = 20 * 1024 * 1024;
+  if (preparedFile.size <= CHUNK_SIZE) {
+    return uploadSingle(preparedFile, folder);
+  }
+  file = preparedFile;
 
   const wrap = document.getElementById("uploadProgressWrap");
   const fill = document.getElementById("uploadProgressFill");
