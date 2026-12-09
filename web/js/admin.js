@@ -1319,18 +1319,27 @@ function bindEvents() {
   dz.addEventListener("dragleave", () => {
     dz.style.background = "rgba(124, 58, 237, 0.08)";
   });
+  function extractVersionFromFileName(name) {
+    const m = String(name || "").match(/-v?(\d+(?:\.\d+)+)(?:\.[a-z0-9]+)?$/i);
+    return m ? m[1] : "";
+  }
+
   dz.addEventListener("drop", (e) => {
     e.preventDefault();
     dz.style.background = "rgba(124, 58, 237, 0.08)";
     if (e.dataTransfer.files?.[0]) {
       pendingFile = e.dataTransfer.files[0];
       infoEl.textContent = `เลือกไฟล์แล้ว: ${pendingFile.name} (${formatBytes(pendingFile.size)})`;
+      const detectedVer = extractVersionFromFileName(pendingFile.name);
+      if (detectedVer) document.getElementById("relVersion").value = detectedVer;
     }
   });
   fileInput.addEventListener("change", () => {
     if (fileInput.files?.[0]) {
       pendingFile = fileInput.files[0];
       infoEl.textContent = `เลือกไฟล์แล้ว: ${pendingFile.name} (${formatBytes(pendingFile.size)})`;
+      const detectedVer = extractVersionFromFileName(pendingFile.name);
+      if (detectedVer) document.getElementById("relVersion").value = detectedVer;
     }
   });
 
@@ -1350,7 +1359,8 @@ function bindEvents() {
             tag: rel.tag_name,
             name: asset.name,
             size: asset.size,
-            url: asset.browser_download_url
+            url: asset.browser_download_url,
+            publishedAt: asset.updated_at || rel.published_at || ""
           });
         }
       }
@@ -1363,7 +1373,7 @@ function bindEvents() {
           (a) =>
             `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);gap:8px;">
               <span><strong>${escapeHtml(a.name)}</strong> (${escapeHtml(a.tag)} • ${formatBytes(a.size)})</span>
-              <button type="button" class="btn btn-sm pick-gh-asset" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-size="${a.size || 0}">ใช้ไฟล์นี้</button>
+              <button type="button" class="btn btn-sm pick-gh-asset" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-name="${escapeHtml(a.name)}" data-size="${a.size || 0}" data-published="${escapeHtml(a.publishedAt)}">ใช้ไฟล์นี้</button>
             </div>`
         )
         .join("");
@@ -1372,10 +1382,13 @@ function bindEvents() {
         b.addEventListener("click", () => {
           document.getElementById("relExternalUrl").value = b.dataset.url;
           selectedExternalSize = Number(b.dataset.size || 0);
-          if (!document.getElementById("relVersion").value) {
-            document.getElementById("relVersion").value = (b.dataset.tag || "").replace(/^v/, "");
+          const tagVer = (b.dataset.tag || "").replace(/^v/i, "").trim();
+          const fileVer = extractVersionFromFileName(b.dataset.name);
+          const resolvedVer = tagVer || fileVer;
+          if (resolvedVer) {
+            document.getElementById("relVersion").value = resolvedVer;
           }
-          showToast("นำเข้าลิงก์จาก GitHub Releases แล้ว");
+          showToast(`นำเข้าลิงก์ ${b.dataset.name} (v${resolvedVer || "-"}) แล้ว`);
         })
       );
     } catch (err) {
@@ -1416,6 +1429,10 @@ function bindEvents() {
       if (editingReleaseId) {
         const target = siteData.releases.items.find((x) => x.id === editingReleaseId);
         if (target) {
+          const changedFileOrVersion =
+            Boolean(pendingFile) ||
+            (downloadUrl && downloadUrl !== target.downloadUrl) ||
+            version !== target.version;
           target.platform = platform;
           target.version = version;
           target.label = label;
@@ -1427,6 +1444,7 @@ function bindEvents() {
             target.available = true;
           }
           if (sizeBytes > 0) target.sizeBytes = sizeBytes;
+          if (changedFileOrVersion) target.uploadedAt = new Date().toISOString();
           if (setActiveNow) siteData.releases.active[platform] = target.id;
         }
       } else {

@@ -5,7 +5,6 @@ import {
   detectUserPlatform,
   escapeHtml,
   formatBytes,
-  formatDateTh,
   getActiveRelease,
   initThemeToggle,
   loadSiteData,
@@ -107,7 +106,7 @@ function renderDownloadGrid(data, source) {
           <p style="font-size:11px;color:var(--muted);">${escapeHtml(rel.changelog || "")}</p>
           <div class="dl-specs">
             <div>ไฟล์: <code>${escapeHtml(rel.fileName)}</code></div>
-            <div>ขนาด: <strong>${formatBytes(rel.sizeBytes, isReady)}</strong> • อัปเดต: ${formatDateTh(rel.uploadedAt)}</div>
+            <div>ขนาด: <strong>${formatBytes(rel.sizeBytes, isReady)}</strong></div>
           </div>
           <div class="dl-card-actions">
             ${actionHtml}

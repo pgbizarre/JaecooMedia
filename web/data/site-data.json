@@ -5,7 +5,7 @@
     "announcement": {
       "enabled": true,
       "tone": "info",
-      "text": "อัปเดตล่าสุด: JaecooMedia v3.7.12 และ JaecooStudio v1.0.0 — แนะนำให้ Backup แอปก่อนนำรถเข้าศูนย์บริการทุกครั้ง"
+      "text": "อัปเดตล่าสุด: JaecooMedia v3.7.13 และ JaecooStudio v1.0.0 — แนะนำให้ Backup แอปก่อนนำรถเข้าศูนย์บริการทุกครั้ง"
     },
     "hero": {
       "badge": "ไม่ต้องใช้สาย USB • ติดตั้งผ่าน Wi-Fi",
@@ -68,7 +68,7 @@
       "macos": "rel_mac_1_0_0",
       "windows": "rel_win_1_0_0",
       "android_installer": "rel_inst_1_0_0",
-      "android_media": "rel_media_3_7_12"
+      "android_media": "rel_media_3_7_13"
     },
     "items": [
       {
@@ -114,18 +114,18 @@
         "uploadedAt": "2026-12-07T20:16:00+07:00"
       },
       {
-        "id": "rel_media_3_7_12",
+        "id": "rel_media_3_7_13",
         "platform": "android_media",
         "label": "JaecooMedia (APK หลักสำหรับจอรถ)",
-        "fileName": "JaecooMedia-v3.7.12.apk",
-        "version": "3.7.12",
-        "sizeBytes": 18186175,
+        "fileName": "JaecooMedia-v3.7.13.apk",
+        "version": "3.7.13",
+        "sizeBytes": 18187419,
         "sha256": "local-apk",
         "downloadUrl": "/api/download/android_media",
-        "changelog": "ปรับปรุงตัวเล่น TV / M3U + SmartTube YouTube + Popup ลอย 2 นิ้ว และระบบ OTA",
+        "changelog": "ขยายปุ่มควบคุมและหน้าต่าง Popup ลอยให้กดง่ายขึ้น และปรับปรุงตัวเล่น TV / M3U + YouTube",
         "requirements": "จอรถ Jaecoo J5 (Android 8.0+)",
         "available": true,
-        "uploadedAt": "2026-12-08T11:32:00+07:00"
+        "uploadedAt": "2026-12-09T16:33:00+07:00"
       }
     ]
   },
