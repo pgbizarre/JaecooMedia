@@ -279,7 +279,7 @@ function renderInsights(payload) {
 
   const pagesAndTabs = {};
   for (const [k, v] of Object.entries(payload.summary.pages || {})) {
-    const pretty = k === "/index.html" ? "🏠 หน้าแรก (ดาวน์โหลด)" : k === "/how-to.html" ? "📖 คู่มือ How-To" : k === "/coffee.html" ? "☕ Buy Me a Coffee" : k;
+    const pretty = k === "/index.html" ? "🏠 หน้าแรก (ดาวน์โหลด)" : k === "/how-to.html" ? "📖 คู่มือ How-To" : k === "/faq.html" ? "❓ FAQ" : k === "/coffee.html" ? "☕ Buy Me a Coffee" : k;
     pagesAndTabs[pretty] = (pagesAndTabs[pretty] || 0) + v;
   }
   for (const [k, v] of Object.entries(payload.summary.howtoTabs || {})) {

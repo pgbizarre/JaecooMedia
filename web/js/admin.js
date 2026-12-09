@@ -373,6 +373,12 @@ function populateContentForm() {
 
   document.getElementById("cfgFooterText").value = s.footerText || "";
 
+  const faqMeta = siteData.howto?.faqSection || {};
+  document.getElementById("cfgFaqTitle").value =
+    faqMeta.title || "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)";
+  document.getElementById("cfgFaqSubtitle").value =
+    faqMeta.subtitle || "รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5";
+
   if (!Array.isArray(s.features)) s.features = [];
   renderFeaturesEditor();
   renderBenefitsEditor();
@@ -419,6 +425,11 @@ function collectContentForm() {
     qrImage: document.getElementById("cfgSupportQr").value.trim()
   };
   s.footerText = document.getElementById("cfgFooterText").value.trim();
+  if (!siteData.howto) siteData.howto = { categories: [], steps: [], faqs: [] };
+  siteData.howto.faqSection = {
+    title: document.getElementById("cfgFaqTitle").value.trim() || "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)",
+    subtitle: document.getElementById("cfgFaqSubtitle").value.trim()
+  };
 }
 
 function renderCategoriesEditor() {
@@ -426,34 +437,62 @@ function renderCategoriesEditor() {
   const cats = siteData.howto.categories || [];
 
   wrap.innerHTML = cats
-    .map(
-      (c, idx) => `
-      <div class="glass-card" style="padding:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
-          <strong style="font-size:11.5px;">หมวดหมู่ #${idx + 1} <span style="color:var(--muted);font-weight:500;">(ID: ${escapeHtml(c.id)})</span></strong>
-          <div style="display:flex;gap:5px;">
-            <button type="button" class="btn btn-sm cat-up" data-idx="${idx}">↑</button>
-            <button type="button" class="btn btn-sm cat-down" data-idx="${idx}">↓</button>
-            <button type="button" class="btn btn-sm btn-danger cat-del" data-idx="${idx}">ลบ</button>
+    .map((c, idx) => {
+      const prepends = Array.isArray(c.prependCategories) ? c.prependCategories : [];
+      const otherCats = cats.filter((o) => o.id !== c.id);
+      const prependChecks = otherCats.length
+        ? otherCats
+            .map((o) => {
+              const checked = prepends.includes(o.id) ? "checked" : "";
+              return `<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:rgba(2,6,23,0.3);font-size:10.5px;cursor:pointer;">
+                <input type="checkbox" class="cat-prepend" data-idx="${idx}" value="${escapeHtml(o.id)}" ${checked} />
+                ${escapeHtml(o.icon || "")} ${escapeHtml(o.title)}
+              </label>`;
+            })
+            .join("")
+        : `<span style="font-size:10.5px;color:var(--muted);">ยังไม่มีหมวดหมู่อื่นให้ดึง</span>`;
+
+      const hiddenBadge = c.hidden ? `<span class="badge amber">🙈 ซ่อนแท็บอยู่</span>` : "";
+
+      return `
+        <div class="glass-card" style="padding:11px;${c.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:11.5px;">หมวดหมู่ #${idx + 1} <span style="color:var(--muted);font-weight:500;">(ID: ${escapeHtml(c.id)})</span></strong>
+              ${hiddenBadge}
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input type="checkbox" class="cat-hidden" data-idx="${idx}" ${c.hidden ? "checked" : ""} /> 🙈 ซ่อนแท็บนี้
+              </label>
+              <button type="button" class="btn btn-sm cat-up" data-idx="${idx}">↑</button>
+              <button type="button" class="btn btn-sm cat-down" data-idx="${idx}">↓</button>
+              <button type="button" class="btn btn-sm btn-danger cat-del" data-idx="${idx}">ลบ</button>
+            </div>
+          </div>
+          <div class="form-row-3">
+            <div class="field">
+              <label>ไอคอน</label>
+              <input class="input cat-icon" data-idx="${idx}" value="${escapeHtml(c.icon || "")}" placeholder="🚗" />
+            </div>
+            <div class="field">
+              <label>ชื่อหมวดหมู่</label>
+              <input class="input cat-title" data-idx="${idx}" value="${escapeHtml(c.title || "")}" placeholder="เช่น 1. เตรียมรถและ Wi-Fi" />
+            </div>
+            <div class="field">
+              <label>คำอธิบายสั้น</label>
+              <input class="input cat-desc" data-idx="${idx}" value="${escapeHtml(c.description || "")}" placeholder="อธิบายสั้นๆ..." />
+            </div>
+          </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">
+              📌 ดึงขั้นตอนจากหมวดอื่นมาแสดงนำหน้าก่อน (แสดงก่อนข้อมูลเดิมของหมวดนี้):
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">${prependChecks}</div>
           </div>
         </div>
-        <div class="form-row-3">
-          <div class="field">
-            <label>ไอคอน</label>
-            <input class="input cat-icon" data-idx="${idx}" value="${escapeHtml(c.icon || "")}" placeholder="🚗" />
-          </div>
-          <div class="field">
-            <label>ชื่อหมวดหมู่</label>
-            <input class="input cat-title" data-idx="${idx}" value="${escapeHtml(c.title || "")}" placeholder="เช่น 1. เตรียมรถและ Wi-Fi" />
-          </div>
-          <div class="field">
-            <label>คำอธิบายสั้น</label>
-            <input class="input cat-desc" data-idx="${idx}" value="${escapeHtml(c.description || "")}" placeholder="อธิบายสั้นๆ..." />
-          </div>
-        </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 
   wrap.querySelectorAll(".cat-icon").forEach((el) =>
@@ -471,6 +510,24 @@ function renderCategoriesEditor() {
   wrap.querySelectorAll(".cat-desc").forEach((el) =>
     el.addEventListener("input", (e) => {
       cats[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".cat-hidden").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      cats[Number(e.target.dataset.idx)].hidden = e.target.checked;
+      renderCategoriesEditor();
+    })
+  );
+  wrap.querySelectorAll(".cat-prepend").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      const val = e.target.value;
+      if (!Array.isArray(cats[idx].prependCategories)) cats[idx].prependCategories = [];
+      if (e.target.checked) {
+        if (!cats[idx].prependCategories.includes(val)) cats[idx].prependCategories.push(val);
+      } else {
+        cats[idx].prependCategories = cats[idx].prependCategories.filter((id) => id !== val);
+      }
     })
   );
   wrap.querySelectorAll(".cat-up").forEach((el) =>
@@ -501,6 +558,11 @@ function renderCategoriesEditor() {
       const removedId = cats[idx].id;
       cats.splice(idx, 1);
       const fallbackId = cats[0].id;
+      cats.forEach((other) => {
+        if (Array.isArray(other.prependCategories)) {
+          other.prependCategories = other.prependCategories.filter((id) => id !== removedId);
+        }
+      });
       (siteData.howto.steps || []).forEach((s) => {
         if (s.category === removedId) s.category = fallbackId;
       });
@@ -550,11 +612,18 @@ function renderHowtoEditor() {
       const imgPreview = st.imageUrl
         ? `<img src="${escapeHtml(st.imageUrl)}" alt="step" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
         : "";
+      const stepHiddenBadge = st.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : "";
       return `
-        <div class="glass-card" style="padding:14px;" data-step-idx="${idx}">
+        <div class="glass-card" style="padding:14px;${st.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : ""}" data-step-idx="${idx}">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-            <strong>Step #${idx + 1}</strong>
-            <div style="display:flex;gap:5px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong>Step #${idx + 1}</strong>
+              ${stepHiddenBadge}
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input type="checkbox" class="step-hidden" data-idx="${idx}" ${st.hidden ? "checked" : ""} /> 🙈 ซ่อนขั้นตอนนี้
+              </label>
               <button type="button" class="btn btn-sm step-up" data-idx="${idx}">↑</button>
               <button type="button" class="btn btn-sm step-down" data-idx="${idx}">↓</button>
               <button type="button" class="btn btn-sm btn-danger step-del" data-idx="${idx}">ลบ</button>
@@ -611,6 +680,12 @@ function renderHowtoEditor() {
     })
     .join("");
 
+  list.querySelectorAll(".step-hidden").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      steps[Number(e.target.dataset.idx)].hidden = e.target.checked;
+      renderHowtoEditor();
+    })
+  );
   list.querySelectorAll(".step-cat").forEach((el) =>
     el.addEventListener("change", (e) => {
       steps[Number(e.target.dataset.idx)].category = e.target.value;
@@ -687,19 +762,35 @@ function renderHowtoEditor() {
     })
   );
 
-  // FAQs (with Image Support!)
+  // FAQs (dedicated panel-faq with Hide + Image Support!)
+  renderFaqsEditor();
+}
+
+function renderFaqsEditor() {
   const faqWrap = document.getElementById("faqsEditorList");
   const faqs = siteData.howto.faqs || [];
+  if (faqs.length === 0) {
+    faqWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีคำถาม FAQ กดปุ่ม "➕ เพิ่ม FAQ" ด้านบนได้เลย</div>`;
+    return;
+  }
+
   faqWrap.innerHTML = faqs
     .map((f, idx) => {
       const faqImgPreview = f.imageUrl
         ? `<img src="${escapeHtml(f.imageUrl)}" alt="faq" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
         : "";
+      const faqHiddenBadge = f.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : "";
       return `
-        <div class="glass-card" style="padding:13px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>FAQ #${idx + 1}</strong>
-            <div style="display:flex;gap:5px;">
+        <div class="glass-card" style="padding:13px;${f.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong>FAQ #${idx + 1}</strong>
+              ${faqHiddenBadge}
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input type="checkbox" class="faq-hidden" data-idx="${idx}" ${f.hidden ? "checked" : ""} /> 🙈 ซ่อนข้อนี้
+              </label>
               <button type="button" class="btn btn-sm faq-up" data-idx="${idx}">↑</button>
               <button type="button" class="btn btn-sm faq-down" data-idx="${idx}">↓</button>
               <button type="button" class="btn btn-sm btn-danger faq-del" data-idx="${idx}">ลบ</button>
@@ -725,6 +816,12 @@ function renderHowtoEditor() {
     })
     .join("");
 
+  faqWrap.querySelectorAll(".faq-hidden").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      faqs[Number(e.target.dataset.idx)].hidden = e.target.checked;
+      renderFaqsEditor();
+    })
+  );
   faqWrap.querySelectorAll(".faq-q").forEach((el) =>
     el.addEventListener("input", (e) => {
       faqs[Number(e.target.dataset.idx)].question = e.target.value;
@@ -749,7 +846,7 @@ function renderHowtoEditor() {
         showToast("กำลังอัปโหลดรูป FAQ...");
         const out = await uploadFileWithProgress(f, "images");
         faqs[idx].imageUrl = out.url;
-        renderHowtoEditor();
+        renderFaqsEditor();
         showToast("อัปโหลดรูป FAQ สำเร็จ กดบันทึกเพื่อเผยแพร่");
       } catch (err) {
         showToast(`อัปโหลดไม่สำเร็จ (ถ้าไม่ได้ใช้ R2 ให้วางรูปใน web/assets/ แล้วใส่ ./assets/ชื่อไฟล์): ${err.message}`, 4500);
@@ -761,7 +858,7 @@ function renderHowtoEditor() {
       const i = Number(el.dataset.idx);
       if (i > 0) {
         [faqs[i - 1], faqs[i]] = [faqs[i], faqs[i - 1]];
-        renderHowtoEditor();
+        renderFaqsEditor();
       }
     })
   );
@@ -770,14 +867,14 @@ function renderHowtoEditor() {
       const i = Number(el.dataset.idx);
       if (i < faqs.length - 1) {
         [faqs[i + 1], faqs[i]] = [faqs[i], faqs[i + 1]];
-        renderHowtoEditor();
+        renderFaqsEditor();
       }
     })
   );
   faqWrap.querySelectorAll(".faq-del").forEach((el) =>
     el.addEventListener("click", () => {
       faqs.splice(Number(el.dataset.idx), 1);
-      renderHowtoEditor();
+      renderFaqsEditor();
     })
   );
 }
@@ -925,7 +1022,9 @@ function bindEvents() {
       id: `cat_${Date.now()}`,
       title: `${n}. หมวดหมู่ใหม่`,
       icon: "📌",
-      description: "คำอธิบายหมวดหมู่..."
+      description: "คำอธิบายหมวดหมู่...",
+      hidden: false,
+      prependCategories: []
     });
     renderHowtoEditor();
   });
@@ -945,7 +1044,8 @@ function bindEvents() {
       callout: "",
       calloutType: "info",
       imageUrl: "",
-      videoUrl: ""
+      videoUrl: "",
+      hidden: false
     });
     renderHowtoEditor();
   });
@@ -955,9 +1055,10 @@ function bindEvents() {
       id: `faq_${Date.now()}`,
       question: "คำถามใหม่?",
       answer: "คำตอบ...",
-      imageUrl: ""
+      imageUrl: "",
+      hidden: false
     });
-    renderHowtoEditor();
+    renderFaqsEditor();
   });
 
   document.getElementById("addBenefitBtn").addEventListener("click", () => {

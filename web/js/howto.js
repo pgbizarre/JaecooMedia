@@ -14,16 +14,19 @@ let siteData = null;
 let activeCategory = "";
 let searchQuery = "";
 
+function getVisibleCategories() {
+  return (siteData?.howto?.categories || []).filter((c) => !c.hidden);
+}
+
 function renderTabs() {
   const tabsEl = document.getElementById("categoryTabs");
-  const cats = siteData?.howto?.categories || [];
-  const catBtns = cats
+  const cats = getVisibleCategories();
+  tabsEl.innerHTML = cats
     .map(
       (c) =>
         `<button class="tab-pill ${activeCategory === c.id ? "active" : ""}" data-cat="${escapeHtml(c.id)}">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</button>`
     )
     .join("");
-  tabsEl.innerHTML = catBtns;
 
   tabsEl.querySelectorAll(".tab-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -36,9 +39,41 @@ function renderTabs() {
   });
 }
 
+function resolveStepsForCategory(catId, allCatsMap, allSteps) {
+  const cat = allCatsMap[catId];
+  if (!cat) return [];
+
+  // Build ordered unique chain: [...prependCategories, catId]
+  const orderedIds = [];
+  const seen = new Set();
+  const prepends = Array.isArray(cat.prependCategories) ? cat.prependCategories : [];
+  for (const pid of prepends) {
+    if (pid && pid !== catId && allCatsMap[pid] && !seen.has(pid)) {
+      seen.add(pid);
+      orderedIds.push(pid);
+    }
+  }
+  if (!seen.has(catId)) {
+    seen.add(catId);
+    orderedIds.push(catId);
+  }
+
+  const collected = [];
+  for (const id of orderedIds) {
+    for (const s of allSteps) {
+      if (s.hidden) continue;
+      if (s.category === id) {
+        collected.push({ step: s, sourceCatId: id, isPrepended: id !== catId });
+      }
+    }
+  }
+  return collected;
+}
+
 function renderSteps() {
-  const cats = siteData?.howto?.categories || [];
-  const catMap = Object.fromEntries(cats.map((c) => [c.id, c]));
+  const allCats = siteData?.howto?.categories || [];
+  const catMap = Object.fromEntries(allCats.map((c) => [c.id, c]));
+  const allSteps = siteData?.howto?.steps || [];
   const headerEl = document.getElementById("categoryHeader");
   const listEl = document.getElementById("stepList");
   const q = searchQuery.trim().toLowerCase();
@@ -50,21 +85,40 @@ function renderSteps() {
     headerEl.innerHTML = "";
   }
 
-  const steps = (siteData?.howto?.steps || []).filter((s) => {
-    if (q) {
-      return `${s.title} ${s.body} ${s.callout}`.toLowerCase().includes(q);
-    }
-    return !activeCategory || s.category === activeCategory;
-  });
+  let itemsToRender = [];
+  let hasMultipleSources = false;
 
-  if (steps.length === 0) {
-    listEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">ไม่พบขั้นตอนที่ตรงกับคำค้นหา</div>`;
+  if (q) {
+    // Search across all visible (non-hidden) steps belonging to visible or prepended categories
+    const visibleCats = getVisibleCategories();
+    const reachableCatIds = new Set();
+    for (const vc of visibleCats) {
+      reachableCatIds.add(vc.id);
+      for (const pid of vc.prependCategories || []) reachableCatIds.add(pid);
+    }
+    itemsToRender = allSteps
+      .filter((s) => !s.hidden && reachableCatIds.has(s.category))
+      .filter((s) => `${s.title} ${s.body} ${s.callout}`.toLowerCase().includes(q))
+      .map((s) => ({ step: s, sourceCatId: s.category, isPrepended: false }));
+    hasMultipleSources = true;
+  } else if (activeCategory) {
+    itemsToRender = resolveStepsForCategory(activeCategory, catMap, allSteps);
+    const uniqueSources = new Set(itemsToRender.map((x) => x.sourceCatId));
+    hasMultipleSources = uniqueSources.size > 1;
+  }
+
+  if (itemsToRender.length === 0) {
+    listEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">ไม่พบขั้นตอนที่ตรงกับคำค้นหา หรือยังไม่มีขั้นตอนที่เปิดแสดงผล</div>`;
     return;
   }
 
-  listEl.innerHTML = steps
-    .map((s, idx) => {
-      const cat = catMap[s.category];
+  listEl.innerHTML = itemsToRender
+    .map(({ step: s, sourceCatId, isPrepended }, idx) => {
+      const cat = catMap[sourceCatId];
+      const sourceBadge =
+        cat && hasMultipleSources
+          ? `<span class="badge ${isPrepended ? "amber" : "cyan"}" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>`
+          : "";
       const calloutHtml = s.callout
         ? `<div class="callout ${s.calloutType === "info" ? "info" : ""}">💡 ${escapeHtml(s.callout)}</div>`
         : "";
@@ -79,7 +133,7 @@ function renderSteps() {
         <article class="glass-card step-card">
           <div class="step-num">${idx + 1}</div>
           <div class="step-body">
-            ${cat && q ? `<span class="badge" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>` : ""}
+            ${sourceBadge}
             <h3>${escapeHtml(s.title)}</h3>
             <p>${escapeHtml(s.body).replaceAll("\n", "<br/>")}</p>
             ${calloutHtml}
@@ -87,30 +141,6 @@ function renderSteps() {
             ${videoHtml}
           </div>
         </article>
-      `;
-    })
-    .join("");
-}
-
-function renderFaqs() {
-  const faqEl = document.getElementById("faqList");
-  const q = searchQuery.trim().toLowerCase();
-  const faqs = (siteData?.howto?.faqs || []).filter((f) => {
-    if (!q) return true;
-    return `${f.question} ${f.answer}`.toLowerCase().includes(q);
-  });
-
-  faqEl.innerHTML = faqs
-    .map((f, idx) => {
-      const imgHtml = f.imageUrl
-        ? `<img class="step-media" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.question)}" loading="lazy" />`
-        : "";
-      return `
-        <details class="glass-card faq-item" ${idx === 0 ? "open" : ""}>
-          <summary>${escapeHtml(f.question)} <span>▾</span></summary>
-          <p>${escapeHtml(f.answer).replaceAll("\n", "<br/>")}</p>
-          ${imgHtml}
-        </details>
       `;
     })
     .join("");
@@ -125,17 +155,17 @@ async function main() {
   applySharedChrome(data.site);
   bindCoffeeClickTracking("How-To");
 
-  const cats = data.howto?.categories || [];
-  const validCats = new Set(cats.map((c) => c.id));
+  const visibleCats = getVisibleCategories();
+  const validCats = new Set(visibleCats.map((c) => c.id));
   if (tab && validCats.has(tab)) {
     activeCategory = tab;
   } else {
-    activeCategory = cats[0]?.id || "";
+    activeCategory = visibleCats[0]?.id || "";
   }
 
   if (source === "api") {
     trackEvent("page_view", "/how-to.html", { label: "คู่มือ How-To" });
-    const initCat = cats.find((c) => c.id === activeCategory);
+    const initCat = visibleCats.find((c) => c.id === activeCategory);
     if (activeCategory) {
       trackEvent("howto_tab", activeCategory, { label: initCat ? initCat.title : activeCategory });
     }
@@ -144,12 +174,10 @@ async function main() {
   document.getElementById("howtoSearch").addEventListener("input", (e) => {
     searchQuery = e.target.value;
     renderSteps();
-    renderFaqs();
   });
 
   renderTabs();
   renderSteps();
-  renderFaqs();
 }
 
 main().catch((err) => {

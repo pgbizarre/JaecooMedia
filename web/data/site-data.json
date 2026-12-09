@@ -130,36 +130,50 @@
     ]
   },
   "howto": {
+    "faqSection": {
+      "title": "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)",
+      "subtitle": "รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5"
+    },
     "categories": [
       {
         "id": "prepare",
         "title": "1. เตรียมรถและ Wi-Fi",
         "icon": "🚗",
-        "description": "ขั้นตอนสำคัญที่ต้องทำก่อนเริ่มติดตั้งทุกวิธี"
+        "description": "ขั้นตอนสำคัญที่ต้องทำก่อนเริ่มติดตั้งทุกวิธี",
+        "hidden": false,
+        "prependCategories": []
       },
       {
         "id": "macos",
         "title": "2. ติดตั้งด้วย Mac",
         "icon": "🍎",
-        "description": "สำหรับผู้ใช้ MacBook / iMac ด้วยไฟล์ .dmg"
+        "description": "สำหรับผู้ใช้ MacBook / iMac ด้วยไฟล์ .dmg",
+        "hidden": false,
+        "prependCategories": []
       },
       {
         "id": "windows",
         "title": "3. ติดตั้งด้วย Windows",
         "icon": "🪟",
-        "description": "สำหรับผู้ใช้โน้ตบุ๊ก/พีซี Windows ด้วยไฟล์ .exe"
+        "description": "สำหรับผู้ใช้โน้ตบุ๊ก/พีซี Windows ด้วยไฟล์ .exe",
+        "hidden": false,
+        "prependCategories": []
       },
       {
         "id": "android",
         "title": "4. ติดตั้งด้วยมือถือ Android",
         "icon": "📱",
-        "description": "วิธีติดตั้งไร้สายผ่านแอป JaecooInstaller"
+        "description": "วิธีติดตั้งไร้สายผ่านแอป JaecooInstaller",
+        "hidden": false,
+        "prependCategories": []
       },
       {
         "id": "service",
         "title": "5. สำรองข้อมูลก่อนเข้าศูนย์",
         "icon": "🔧",
-        "description": "วิธีซ่อนและกู้คืนแอปด้วย Backup & Service Center"
+        "description": "วิธีซ่อนและกู้คืนแอปด้วย Backup & Service Center",
+        "hidden": false,
+        "prependCategories": []
       }
     ],
     "steps": [

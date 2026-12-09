@@ -27,6 +27,7 @@
       <nav class="nav-links">
         <a class="nav-link" href="./index.html">หน้าแรก</a>
         <a class="nav-link" href="./how-to.html">How-To</a>
+        <a class="nav-link" href="./faq.html">FAQ❓</a>
         <a class="nav-link nav-link-coffee" href="./coffee.html">☕ Coffee</a>
       </nav>
 
@@ -61,7 +62,8 @@
         <button class="admin-nav-btn active" data-panel="dashboard">📊 Dashboard &amp; สถิติ</button>
         <button class="admin-nav-btn" data-panel="content">📝 ข้อความหน้าเว็บ</button>
         <button class="admin-nav-btn" data-panel="coffee">☕ หน้า Buy Me a Coffee</button>
-        <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To &amp; FAQ</button>
+        <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To</button>
+        <button class="admin-nav-btn" data-panel="faq">❓ จัดการ FAQ</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
         <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
         <hr style="border:none;border-top:1px solid var(--border);margin:5px 0;" />
@@ -448,14 +450,14 @@
           </div>
         </div>
 
-        <!-- Panel 2: How-To & FAQ -->
+        <!-- Panel 2: How-To -->
         <div id="panel-howto" class="admin-tab-panel" style="display:none;">
           <!-- Category Manager -->
           <div class="glass-card" style="padding:14px;margin-bottom:18px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
               <div>
-                <h2 style="font-size:15px;">🗂 จัดการหมวดหมู่ (ตัวกรองตามหมวดหมู่ How-To)</h2>
-                <p style="color:var(--muted);font-size:11px;">เพิ่ม-ลด แก้ไขชื่อ ไอคอน หรือสลับลำดับปุ่มหมวดหมู่บนหน้า How-To</p>
+                <h2 style="font-size:15px;">🗂 จัดการหมวดหมู่ (ตัวกรอง How-To)</h2>
+                <p style="color:var(--muted);font-size:11px;">เพิ่ม-ลด แก้ไข ซ่อน (Hide) แท็บ และตั้งค่าดึงขั้นตอนจากหมวดอื่นมาแสดงนำหน้าก่อนได้</p>
               </div>
               <button type="button" id="addCategoryBtn" class="btn btn-primary btn-sm">➕ เพิ่มหมวดหมู่ใหม่</button>
             </div>
@@ -466,7 +468,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
             <div>
               <h2 style="font-size:15px;">📖 จัดการขั้นตอน How-To</h2>
-              <p style="color:var(--muted);font-size:11px;">เพิ่ม ลบ สลับลำดับขั้นตอน และใส่รูปภาพประกอบได้ทันที</p>
+              <p style="color:var(--muted);font-size:11px;">เพิ่ม ลบ สลับลำดับ ซ่อน (Hide) และใส่รูปภาพประกอบได้ทันที</p>
             </div>
             <button type="button" id="addStepBtn" class="btn btn-primary btn-sm">➕ เพิ่มขั้นตอนใหม่</button>
           </div>
@@ -476,16 +478,36 @@
             <select id="howtoFilterCat" class="select"></select>
           </div>
 
-          <div id="stepsEditorList" class="form-grid" style="margin-bottom:24px;"></div>
+          <div id="stepsEditorList" class="form-grid"></div>
+        </div>
 
-          <!-- FAQ Manager -->
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <!-- Panel 2.5: Dedicated FAQ Manager -->
+        <div id="panel-faq" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
             <div>
-              <h3 style="font-size:15px;">❓ จัดการคำถามที่พบบ่อย (FAQ)</h3>
-              <p style="color:var(--muted);font-size:11px;">รองรับการเพิ่มรูปภาพประกอบในคำตอบแต่ละข้อ</p>
+              <h2 style="font-size:16px;">❓ จัดการหน้า FAQ (คำถามที่พบบ่อย)</h2>
+              <p style="color:var(--muted);font-size:11.5px;">แก้ข้อความหัวหน้า FAQ เพิ่ม-ลบ สลับลำดับ ซ่อน (Hide) และใส่รูปภาพประกอบแต่ละข้อ</p>
             </div>
-            <button type="button" id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
+            <div style="display:flex;gap:6px;">
+              <a href="./faq.html" target="_blank" class="btn btn-sm">👁 เปิดดูหน้า FAQ❓</a>
+              <button type="button" id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
+            </div>
           </div>
+
+          <div class="glass-card" style="padding:13px;margin-bottom:14px;">
+            <strong style="display:block;margin-bottom:8px;">ส่วนหัวหน้า FAQ❓</strong>
+            <div class="form-row-2">
+              <div class="field">
+                <label>หัวข้อใหญ่หน้า FAQ</label>
+                <input id="cfgFaqTitle" class="input" type="text" placeholder="คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)" />
+              </div>
+              <div class="field">
+                <label>คำอธิบายใต้หัวข้อ</label>
+                <input id="cfgFaqSubtitle" class="input" type="text" placeholder="รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB..." />
+              </div>
+            </div>
+          </div>
+
           <div id="faqsEditorList" class="form-grid"></div>
         </div>
 
