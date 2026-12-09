@@ -2,7 +2,13 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-JDK_HOME="${JAVA_HOME:-/Users/pong/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home}"
+if [ -n "${JAVA_HOME:-}" ]; then
+  JDK_HOME="$JAVA_HOME"
+elif [ -d "/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home" ]; then
+  JDK_HOME="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"
+else
+  JDK_HOME="/Users/pong/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"
+fi
 DIST_DIR="$ROOT_DIR/dist"
 
 cd "$ROOT_DIR"

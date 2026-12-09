@@ -304,7 +304,7 @@ class PopupPlayerService : Service() {
             stopSelf()
         }
 
-        val minWidth = dpToPx(240)
+        val minWidth = dpToPx(360).coerceAtMost(screenWidth)
         val maxWidthFromHeight = (screenHeight * 0.94f * 16f / 9f).roundToInt()
         val maxWidth = minOf((screenWidth * 0.96f).roundToInt(), maxWidthFromHeight).coerceAtLeast(minWidth)
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop

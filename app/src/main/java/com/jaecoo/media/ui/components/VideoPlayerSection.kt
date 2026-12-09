@@ -3,7 +3,13 @@ package com.jaecoo.media.ui.components
 import android.app.Activity
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.ImageView
+import androidx.core.content.ContextCompat
+import com.jaecoo.media.R
+import kotlin.math.roundToInt
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -285,6 +291,7 @@ fun VideoPlayerSection(
                                     onSeekRelative(delta)
                                     miniSeekFeedback = delta to System.currentTimeMillis()
                                 },
+                                largeCenterControls = false,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -813,6 +820,7 @@ fun ExoPlayerSurface(
     canSkipNext: Boolean = false,
     onSkipPrevious: () -> Unit = {},
     onSkipNext: () -> Unit = {},
+    largeCenterControls: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val currentCanDoubleTap = androidx.compose.runtime.rememberUpdatedState(canDoubleTapSeek)
@@ -890,12 +898,70 @@ fun ExoPlayerSurface(
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                setShowRewindButton(false)
+                setShowFastForwardButton(false)
                 setShowPreviousButton(true)
                 setShowNextButton(true)
                 isFocusable = false
                 isFocusableInTouchMode = false
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 this.player = wrappedPlayer
+
+                // Ensure rewind/fast-forward second buttons stay hidden
+                findViewById<View>(androidx.media3.ui.R.id.exo_rew_with_amount)?.visibility = View.GONE
+                findViewById<View>(androidx.media3.ui.R.id.exo_ffwd_with_amount)?.visibility = View.GONE
+                findViewById<View>(androidx.media3.ui.R.id.exo_rew)?.visibility = View.GONE
+                findViewById<View>(androidx.media3.ui.R.id.exo_ffwd)?.visibility = View.GONE
+
+                if (largeCenterControls) {
+                    val density = ctx.resources.displayMetrics.density
+                    fun dp(value: Int): Int = (value * density).roundToInt()
+
+                    fun styleCenterButton(
+                        viewId: Int,
+                        sizeDp: Int,
+                        paddingDp: Int,
+                        marginHorizontalDp: Int,
+                        useCircleBg: Boolean
+                    ) {
+                        val btn = findViewById<View>(viewId) as? ImageButton ?: return
+                        val lp = (btn.layoutParams as? ViewGroup.MarginLayoutParams)
+                            ?: ViewGroup.MarginLayoutParams(dp(sizeDp), dp(sizeDp))
+                        lp.width = dp(sizeDp)
+                        lp.height = dp(sizeDp)
+                        lp.marginStart = dp(marginHorizontalDp)
+                        lp.marginEnd = dp(marginHorizontalDp)
+                        btn.layoutParams = lp
+                        val pad = dp(paddingDp)
+                        btn.setPadding(pad, pad, pad, pad)
+                        btn.scaleType = ImageView.ScaleType.FIT_CENTER
+                        if (useCircleBg) {
+                            btn.background = ContextCompat.getDrawable(ctx, R.drawable.popup_btn_circle_bg)
+                        }
+                    }
+
+                    styleCenterButton(
+                        viewId = androidx.media3.ui.R.id.exo_prev,
+                        sizeDp = 86,
+                        paddingDp = 18,
+                        marginHorizontalDp = 10,
+                        useCircleBg = true
+                    )
+                    styleCenterButton(
+                        viewId = androidx.media3.ui.R.id.exo_play_pause,
+                        sizeDp = 104,
+                        paddingDp = 6,
+                        marginHorizontalDp = 22,
+                        useCircleBg = false
+                    )
+                    styleCenterButton(
+                        viewId = androidx.media3.ui.R.id.exo_next,
+                        sizeDp = 86,
+                        paddingDp = 18,
+                        marginHorizontalDp = 10,
+                        useCircleBg = true
+                    )
+                }
 
                 val detector = GestureDetector(
                     ctx,

@@ -63,8 +63,9 @@ async function loadStudioInfo() {
     if (info.studioUrl) {
       document.getElementById('studioUrlCopy').textContent = info.studioUrl;
     }
-    if (info.bundledMediaName) {
-      document.getElementById('bundledMediaLabel').textContent = info.bundledMediaName;
+    const bundledLabel = document.getElementById('bundledMediaLabel');
+    if (info.bundledMediaName && bundledLabel) {
+      bundledLabel.textContent = info.bundledMediaName;
     }
   } catch (_) {}
 }

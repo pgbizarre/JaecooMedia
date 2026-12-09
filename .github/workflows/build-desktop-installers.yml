@@ -10,9 +10,6 @@ on:
   push:
     tags:
       - 'v*'
-    paths:
-      - 'desktop-studio/**'
-      - 'apk/**'
 
 jobs:
   build-windows:
@@ -72,8 +69,11 @@ jobs:
       - name: Collect latest Android APKs
         run: |
           mkdir -p release-assets
-          cp apk/JaecooInstaller-*.apk release-assets/ 2>/dev/null || true
-          LATEST_MEDIA=$(ls -t apk/JaecooMedia-*.apk 2>/dev/null | head -n 1 || true)
+          LATEST_INSTALLER=$(ls apk/JaecooInstaller-*.apk 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$LATEST_INSTALLER" ]; then
+            cp "$LATEST_INSTALLER" release-assets/
+          fi
+          LATEST_MEDIA=$(ls apk/JaecooMedia-*.apk 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$LATEST_MEDIA" ]; then
             cp "$LATEST_MEDIA" release-assets/
           fi

@@ -32,15 +32,30 @@ val prepareBundledAssets = tasks.register("prepareBundledAssets") {
         val outRoot = generatedBundledDir.get().asFile
         val bundled = File(outRoot, "bundled").apply { mkdirs() }
 
-        // 1) Copy latest JaecooMedia & JaecooInstaller APKs if present in root/apk
+        // 1) Copy latest JaecooMedia & JaecooInstaller APKs if present in root/apk (sorted by SemVer, not mtime)
+        fun parseApkSemVer(name: String): List<Int> {
+            val match = Regex("""-v(\d+(?:\.\d+)*)\.apk$""").find(name) ?: return listOf(0)
+            return match.groupValues[1].split(".").map { it.toIntOrNull() ?: 0 }
+        }
+        val semVerComparator = Comparator<File> { a, b ->
+            val va = parseApkSemVer(a.name)
+            val vb = parseApkSemVer(b.name)
+            val maxLen = maxOf(va.size, vb.size)
+            for (i in 0 until maxLen) {
+                val cmp = va.getOrElse(i) { 0 }.compareTo(vb.getOrElse(i) { 0 })
+                if (cmp != 0) return@Comparator cmp
+            }
+            a.lastModified().compareTo(b.lastModified())
+        }
+
         val apkDir = rootProject.file("apk")
         val latestMedia = apkDir.listFiles { _, n -> n.startsWith("JaecooMedia-") && n.endsWith(".apk") }
-            ?.maxByOrNull { it.lastModified() }
+            ?.maxWithOrNull(semVerComparator)
         if (latestMedia != null) {
             latestMedia.copyTo(File(bundled, "jaecoo-media.apk"), overwrite = true)
         }
         val latestInstaller = apkDir.listFiles { _, n -> n.startsWith("JaecooInstaller-") && n.endsWith(".apk") }
-            ?.maxByOrNull { it.lastModified() }
+            ?.maxWithOrNull(semVerComparator)
         if (latestInstaller != null) {
             latestInstaller.copyTo(File(bundled, "jaecoo-installer.apk"), overwrite = true)
         }

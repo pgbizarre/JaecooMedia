@@ -26,12 +26,12 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="92dp"
             android:layout_gravity="top"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingTop="4dp">
+            android:paddingHorizontal="16dp"
+            android:paddingTop="8dp">
 
             <TextView
                 android:id="@+id/popup_title"
@@ -40,40 +40,40 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingEnd="6dp"
+                android:paddingEnd="14dp"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="26sp"
                 android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btn_popup_remote"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
                 android:background="@drawable/popup_btn_circle_bg"
                 android:contentDescription="รีโมต iPhone"
-                android:padding="10dp"
+                android:padding="15dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_remote_qr" />
 
             <ImageButton
                 android:id="@+id/btn_popup_expand"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:layout_marginStart="6dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_marginStart="12dp"
                 android:background="@drawable/popup_btn_circle_bg"
                 android:contentDescription="ขยายกลับเต็มแอป"
-                android:padding="11dp"
+                android:padding="16dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_expand" />
 
             <ImageButton
                 android:id="@+id/btn_popup_close"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:layout_marginStart="6dp"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_marginStart="12dp"
                 android:background="@drawable/popup_btn_close_bg"
                 android:contentDescription="ปิดหน้าต่าง"
-                android:padding="11dp"
+                android:padding="16dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_close" />
         </LinearLayout>
@@ -87,32 +87,32 @@
 
             <ImageButton
                 android:id="@+id/btn_popup_prev"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
                 android:background="@drawable/popup_btn_circle_bg"
                 android:contentDescription="ย้อนดูวิดีโอก่อนหน้า"
-                android:padding="13dp"
+                android:padding="19dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_skip_previous" />
 
             <ImageButton
                 android:id="@+id/btn_popup_play_pause"
-                android:layout_width="70dp"
-                android:layout_height="70dp"
-                android:layout_marginHorizontal="14dp"
+                android:layout_width="116dp"
+                android:layout_height="116dp"
+                android:layout_marginHorizontal="26dp"
                 android:background="@drawable/popup_btn_circle_bg"
                 android:contentDescription="เล่นหรือหยุด"
-                android:padding="15dp"
+                android:padding="21dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_pause" />
 
             <ImageButton
                 android:id="@+id/btn_popup_next"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
                 android:background="@drawable/popup_btn_circle_bg"
                 android:contentDescription="เล่นวิดีโอถัดไป"
-                android:padding="13dp"
+                android:padding="19dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_skip_next" />
         </LinearLayout>
@@ -121,11 +121,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#88000000"
+            android:background="#99000000"
             android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="18dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -136,32 +136,41 @@
                 <SeekBar
                     android:id="@+id/popup_seek_bar"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="52dp"
                     android:layout_weight="1"
                     android:max="1000"
-                    android:progressTint="#22D3EE"
-                    android:secondaryProgressTint="#94A3B8"
-                    android:progressBackgroundTint="#475569"
-                    android:thumbTint="#22D3EE" />
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:progressDrawable="@drawable/popup_seekbar_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/popup_seekbar_thumb" />
 
                 <TextView
                     android:id="@+id/popup_time_text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="14dp"
                     android:text="00:00"
-                    android:textColor="#E2E8F0"
-                    android:textSize="11sp"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
                 android:layout_gravity="center_horizontal"
+                android:layout_marginTop="4dp"
+                android:autoSizeMaxTextSize="18sp"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center"
+                android:maxLines="1"
                 android:text="แตะ 1 ที ปิด/เปิดแถบ • แตะ 2 ครั้งซ้าย/ขวา ±10วิ • ลากเพื่อย้าย"
-                android:textColor="#CBD5E1"
-                android:textSize="9sp" />
+                android:textColor="#E2E8F0"
+                android:textSize="18sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
     </FrameLayout>

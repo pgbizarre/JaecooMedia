@@ -20,7 +20,6 @@ import java.util.prefs.Preferences
 
 enum class StudioPane(val title: String, val iconLabel: String) {
     OVERVIEW("Studio Canvas", "✦"),
-    PROVISION("One-Click Install", "📦"),
     SERVICE("Backup & Service", "🔧"),
     MEDIA("M3U / Media Deck", "📺"),
     ANDROID("มือถือ Android", "📱"),
@@ -88,7 +87,7 @@ data class StudioUiState(
     val deployIsError: Boolean = false,
     // Media Deck state
     val nowTitle: String = "ยังไม่ได้เล่นสื่อ",
-    val nowSubtitle: String = "เชื่อมต่อ HTTP :8088 เพื่อควบคุมการเล่น",
+    val nowSubtitle: String = "เชื่อมต่อ WIFI : 8088 เพื่อควบคุมการเล่น",
     val m3uProfiles: List<M3uProfileItem> = emptyList()
 )
 
@@ -232,7 +231,7 @@ class StudioViewModel {
                     isDirectOwner = ownerRaw.contains("com.jaecoo.media"),
                     logs = bridge.getLogs(),
                     statusToast = if (connected) {
-                        "เชื่อมต่อรถ $ip แล้ว (ADB: ${if (adbOk) "ON" else adbState} • HTTP: ${if (httpOk) "ON" else "OFF"})"
+                        "เชื่อมต่อรถ $ip แล้ว (ADB: ${if (adbOk) "ON" else adbState} • WIFI: ${if (httpOk) "ON" else "OFF"})"
                     } else {
                         "ไม่พบรถที่ $ip — กรุณาเช็ก Wi-Fi หรือเลข IP อีกครั้ง"
                     }
@@ -276,7 +275,7 @@ class StudioViewModel {
                     svcLatestBackupSizeBytes = 0L,
                     svcLatestBackupCount = 0,
                     nowTitle = "ยังไม่ได้เล่นสื่อ",
-                    nowSubtitle = "เชื่อมต่อ HTTP :8088 เพื่อควบคุมการเล่น",
+                    nowSubtitle = "เชื่อมต่อ WIFI : 8088 เพื่อควบคุมการเล่น",
                     m3uProfiles = emptyList(),
                     logs = bridge.getLogs(),
                     statusToast = "เลิกเชื่อมต่อกับรถแล้ว"
@@ -583,6 +582,40 @@ class StudioViewModel {
                     isBusy = false,
                     logs = bridge.getLogs(),
                     statusToast = if (res.ok()) "รันคำสั่งสำเร็จ" else "คำสั่งล้มเหลว (${res.exitCode()})"
+                )
+            }
+        }
+    }
+
+    fun openCarWifiSettings() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return toast("กรุณากรอก IP รถก่อน")
+        scope.launch {
+            _ui.update { it.copy(isBusy = true, statusToast = "กำลังเปิดหน้าเลือก Wi-Fi บนจอรถ...") }
+            var ok = false
+            var errMsg = ""
+
+            if (_ui.value.adbOnline || bridge.probeHost(ip)?.adbOpen() == true) {
+                val res = bridge.runShellCommand(ip, "am start -a android.settings.WIFI_SETTINGS")
+                ok = res.ok() && !res.output().contains("Error", ignoreCase = true)
+                if (!ok) errMsg = res.output()
+            }
+            if (!ok && _ui.value.httpOnline) {
+                val res = bridge.proxyToCarHttp(ip, "POST", "/api/system/wifi-settings", "application/json", "{}".toByteArray())
+                val j = runCatching { JSONObject(String(res.body(), Charsets.UTF_8)) }.getOrNull()
+                ok = res.statusCode() == 200 && j?.optBoolean("ok", false) == true
+                if (!ok) errMsg = j?.optString("error").orEmpty().ifBlank { "HTTP ${res.statusCode()}" }
+            }
+
+            _ui.update {
+                it.copy(
+                    isBusy = false,
+                    logs = bridge.getLogs(),
+                    statusToast = if (ok) {
+                        "เปิดหน้าเลือก Wi-Fi บนจอรถแล้ว"
+                    } else {
+                        "เปิดหน้าเลือก Wi-Fi ไม่สำเร็จ: ${errMsg.ifBlank { "ตรวจสอบการเชื่อมต่อรถ" }}"
+                    }
                 )
             }
         }
@@ -1353,7 +1386,7 @@ class StudioViewModel {
                 val json = JSONObject(String(res.body(), Charsets.UTF_8))
                 val media = json.optJSONObject("activeMedia")
                 val title = media?.optString("title")?.takeIf { it.isNotBlank() } ?: "ยังไม่ได้เล่นสื่อ"
-                val sub = media?.optString("subtitle")?.takeIf { it.isNotBlank() } ?: "เชื่อมต่อ HTTP :8088 แล้ว"
+                val sub = media?.optString("subtitle")?.takeIf { it.isNotBlank() } ?: "เชื่อมต่อ WIFI : 8088 แล้ว"
 
                 val profArr = json.optJSONArray("profiles") ?: JSONArray()
                 val profiles = buildList {
@@ -1423,6 +1456,30 @@ class StudioViewModel {
             val ok = json?.optBoolean("ok", false) == true
             toast(if (ok) "นำเข้าไฟล์ ${file.name} สำเร็จ!" else (json?.optString("error")?.ifBlank { null } ?: "นำเข้าไฟล์ไม่สำเร็จ"))
             if (ok) refreshMediaState()
+        }
+    }
+
+    fun updateM3uProfile(profileId: String, name: String, location: String) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return toast("กรุณากรอก IP รถก่อน")
+        val cleanName = name.trim()
+        val cleanLoc = location.trim()
+        if (cleanName.isBlank()) return toast("กรุณากรอกชื่อโปรไฟล์")
+        scope.launch {
+            toast("กำลังบันทึกการแก้ไขโปรไฟล์ M3U...")
+            val body = JSONObject()
+                .put("profileId", profileId)
+                .put("name", cleanName)
+                .put("location", cleanLoc)
+                .toString()
+            val res = bridge.proxyToCarHttp(ip, "POST", "/api/m3u/profile/update", "application/json", body.toByteArray())
+            val json = runCatching { JSONObject(String(res.body(), Charsets.UTF_8)) }.getOrNull()
+            val ok = res.statusCode() == 200 && json?.optBoolean("ok", false) == true
+            toast(
+                if (ok) "บันทึกการแก้ไขโปรไฟล์ M3U สำเร็จ!"
+                else (json?.optString("error")?.ifBlank { null } ?: "แก้ไขโปรไฟล์ไม่สำเร็จ")
+            )
+            refreshMediaState()
         }
     }
 

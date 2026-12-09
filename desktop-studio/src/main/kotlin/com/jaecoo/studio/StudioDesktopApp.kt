@@ -351,7 +351,7 @@ private fun StudioTopBar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     else -> "ADB :5555"
                 }
                 StatusPill(adbLabel, ui.adbOnline, p)
-                StatusPill("HTTP :8088", ui.httpOnline, p)
+                StatusPill("WIFI : 8088", ui.httpOnline, p)
                 OutlinedButton(onClick = vm::toggleTheme) {
                     Text(if (ui.isDark) "☀" else "🌙", fontSize = 13.sp)
                 }
@@ -658,7 +658,6 @@ private fun StudioCenterCanvas(
 
             when (ui.activePane) {
                 StudioPane.OVERVIEW -> OverviewPane(vm, ui, p)
-                StudioPane.PROVISION -> ProvisionPane(vm, ui, p)
                 StudioPane.SERVICE -> ServicePane(vm, ui, p)
                 StudioPane.MEDIA -> MediaPane(vm, ui, p)
                 StudioPane.ANDROID -> AndroidCompanionPane(vm, ui, p)
@@ -704,73 +703,109 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
         PipelineNode("STEP 05", "Live Control", if (ui.httpOnline) "Online :8088" else "API :8088", ui.httpOnline, p, Modifier.weight(1f))
     }
 
-    // Split Preview + Bento Actions
+    // Split Preview + Utility (Left) & Bento Actions (Right)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-        // Portrait Head-Unit Mockup
         Column(
-            modifier = Modifier
-                .width(290.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF070B15))))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            modifier = Modifier.width(290.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("JAECOO J5 • LIVE", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (ui.isConnected) "● ONLINE • เชื่อมต่อแล้ว" else "● OFFLINE",
-                    color = if (ui.isConnected) MintAccent else Color(0xFF64748B),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(74.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(VioletAccent.copy(alpha = 0.4f), CyanAccent.copy(alpha = 0.4f))))
-                        .border(1.dp, if (ui.isConnected) MintAccent.copy(alpha = 0.7f) else VioletAccent.copy(alpha = 0.6f), RoundedCornerShape(22.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("🚘", fontSize = 30.sp)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (ui.isConnected) ui.carModel.ifBlank { "Jaecoo Head Unit (${ui.ipInput})" } else "ยังไม่ได้เชื่อมต่อรถ",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    when {
-                        !ui.isConnected -> "ใส่ IP ด้านบนหรือกด สแกนหารถ"
-                        ui.carSdk.isNotBlank() -> "Android SDK ${ui.carSdk} • ${ui.ipInput} • เชื่อมต่อแล้ว"
-                        else -> "${ui.ipInput} • เชื่อมต่อผ่าน HTTP :8088 แล้ว"
-                    },
-                    color = if (ui.isConnected) MintAccent else Color(0xFF94A3B8),
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "JaecooMedia: ${ui.jaecooVersion.ifBlank { if (ui.httpOnline) "Online" else "-" }}",
-                    color = Color(0xFFE2E8F0),
-                    fontSize = 11.sp
-                )
-                Text("Owner: ${if (ui.isDirectOwner) "Direct ✓" else "None"} • Apps: ${ui.svcApps.size}", color = Color(0xFF67E8F9), fontSize = 11.sp)
-            }
-            Row(
+            // Portrait Head-Unit Mockup
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x16FFFFFF))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF070B15))))
+                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Text("❄ 24.0°C", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-                Text("STANDALONE", color = Color(0xFF94A3B8), fontSize = 10.sp)
-                Text("24.0°C ❄", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("JAECOO J5 • LIVE", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (ui.isConnected) "● ONLINE • เชื่อมต่อแล้ว" else "● OFFLINE",
+                        color = if (ui.isConnected) MintAccent else Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(74.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Brush.linearGradient(listOf(VioletAccent.copy(alpha = 0.4f), CyanAccent.copy(alpha = 0.4f))))
+                            .border(1.dp, if (ui.isConnected) MintAccent.copy(alpha = 0.7f) else VioletAccent.copy(alpha = 0.6f), RoundedCornerShape(22.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("🚘", fontSize = 30.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (ui.isConnected) ui.carModel.ifBlank { "Jaecoo Head Unit (${ui.ipInput})" } else "ยังไม่ได้เชื่อมต่อรถ",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        when {
+                            !ui.isConnected -> "ใส่ IP ด้านบนหรือกด สแกนหารถ"
+                            ui.carSdk.isNotBlank() -> "Android SDK ${ui.carSdk} • ${ui.ipInput} • เชื่อมต่อแล้ว"
+                            else -> "${ui.ipInput} • เชื่อมต่อผ่าน WIFI : 8088 แล้ว"
+                        },
+                        color = if (ui.isConnected) MintAccent else Color(0xFF94A3B8),
+                        fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "JaecooMedia: ${ui.jaecooVersion.ifBlank { if (ui.httpOnline) "Online" else "-" }}",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 11.sp
+                    )
+                    Text("Owner: ${if (ui.isDirectOwner) "Direct ✓" else "None"} • Apps: ${ui.svcApps.size}", color = Color(0xFF67E8F9), fontSize = 11.sp)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0x16FFFFFF))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("❄ 24.0°C", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                    Text("STANDALONE", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    Text("24.0°C ❄", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                }
+            }
+
+            // Utility Card (moved from One-Click Install + Wi-Fi settings trigger)
+            GlassCard(p, Modifier.fillMaxWidth()) {
+                Text("UTILITY", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text("สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("สั่งเปิดแอป JaecooMedia กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถทันที", color = p.muted, fontSize = 11.5.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { vm.runShell("am start -n com.jaecoo.media/.MainActivity") },
+                        enabled = ui.isConnected && !ui.isBusy,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("▶ เปิดแอป", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    OutlinedButton(
+                        onClick = { vm.runShell("input keyevent 3") },
+                        enabled = ui.isConnected && !ui.isBusy,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("🏠 โฮมรถ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = vm::openCarWifiSettings,
+                    enabled = ui.isConnected && !ui.isBusy,
+                    colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("📶 เปิดหน้าเลือก Wi-Fi บนรถ", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             }
         }
 
@@ -907,70 +942,6 @@ private fun PipelineNode(step: String, title: String, state: String, done: Boole
         Text(step, color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Text(title, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(state, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun ProvisionPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
-    Text("Provision & Permissions", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-    Text("ติดตั้งจากศูนย์และเปิดสิทธิ์ระบบทั้งหมดผ่าน Wi-Fi ADB (:5555)", color = p.muted, fontSize = 13.sp)
-    DeployProgressCard(vm, ui, p)
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassCard(p, Modifier.weight(1f)) {
-            Text("STEP 1", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("เชื่อมต่อ ADB Over Wi-Fi", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("เปิด Wireless/Network Debugging บนจอรถ แล้วเชื่อมต่อพอร์ต 5555", color = p.muted, fontSize = 12.sp)
-            Spacer(Modifier.height(10.dp))
-            Button(onClick = vm::connectAdbOnly, enabled = ui.isConnected && !ui.isBusy, modifier = Modifier.fillMaxWidth()) {
-                Text("🔗 เชื่อมต่อ ADB :5555", maxLines = 1, softWrap = false)
-            }
-        }
-        GlassCard(p, Modifier.weight(1f)) {
-            Text("STEP 2", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("ติดตั้ง JaecooMedia APK", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("ติดตั้งหรืออัปเดตตัวล่าสุดที่ฝังอยู่ในตัวโปรแกรม", color = p.muted, fontSize = 12.sp)
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = { vm.installBundled("media") },
-                enabled = ui.isConnected && !ui.isBusy,
-                colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("📦 ติดตั้ง JaecooMedia", maxLines = 1, softWrap = false) }
-        }
-    }
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        GlassCard(p, Modifier.weight(1f)) {
-            Text("STEP 3", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("ตั้ง Device Owner + สิทธิ์ระบบ", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("ตั้งสิทธิ์ Device Owner + Overlay + Usage Stats + Battery Whitelist", color = p.muted, fontSize = 12.sp)
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = vm::provisionDeviceOwner,
-                enabled = ui.isConnected && !ui.isBusy,
-                colors = ButtonDefaults.buttonColors(containerColor = MintAccent),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("🛡 ตั้งสิทธิ์ครบชุด", maxLines = 1, softWrap = false) }
-        }
-        GlassCard(p, Modifier.weight(1f)) {
-            Text("UTILITY", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("สั่งเปิดแอป / หน้าโฮมรถ", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("สั่งเปิดแอป JaecooMedia หรือกลับหน้าโฮมรถทันที", color = p.muted, fontSize = 12.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { vm.runShell("am start -n com.jaecoo.media/.MainActivity") },
-                    enabled = ui.isConnected && !ui.isBusy,
-                    modifier = Modifier.weight(1f)
-                ) { Text("▶ เปิดแอป", maxLines = 1, softWrap = false) }
-                OutlinedButton(
-                    onClick = { vm.runShell("input keyevent 3") },
-                    enabled = ui.isConnected && !ui.isBusy,
-                    modifier = Modifier.weight(1f)
-                ) { Text("🏠 โฮมรถ", maxLines = 1, softWrap = false) }
-            }
-        }
     }
 }
 
@@ -1236,7 +1207,7 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
         }
         Spacer(Modifier.height(10.dp))
         if (ui.svcApps.isEmpty()) {
-            Text("เชื่อมต่อรถผ่าน HTTP :8088 ก่อนเพื่อดึงรายชื่อแอป", color = p.muted, fontSize = 12.sp)
+            Text("เชื่อมต่อรถผ่าน WIFI : 8088 ก่อนเพื่อดึงรายชื่อแอป", color = p.muted, fontSize = 12.sp)
         } else {
             ui.svcApps.forEach { app ->
                 val checked = app.packageName in ui.svcSelectedPkgs
@@ -1371,6 +1342,66 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
 private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
     var m3uName by remember { mutableStateOf("") }
     var m3uUrl by remember { mutableStateOf("") }
+    var editingProfile by remember { mutableStateOf<M3uProfileItem?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editLocation by remember { mutableStateOf("") }
+
+    editingProfile?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editingProfile = null },
+            containerColor = p.surface,
+            title = {
+                Text("แก้ไขโปรไฟล์ M3U", color = p.text, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("ชื่อโปรไฟล์") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!target.isLocalFile) {
+                        OutlinedTextField(
+                            value = editLocation,
+                            onValueChange = { editLocation = it },
+                            label = { Text("ลิงก์ .m3u / .m3u8") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "หากเปลี่ยนลิงก์ URL ระบบจะดาวน์โหลดรายการช่องใหม่ให้อัตโนมัติ",
+                            color = p.muted,
+                            fontSize = 11.5.sp
+                        )
+                    } else if (target.location.isNotBlank()) {
+                        Text(
+                            "โปรไฟล์ไฟล์ในเครื่อง: ${target.location}",
+                            color = p.muted,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nextLoc = if (target.isLocalFile) target.location else editLocation
+                        editingProfile = null
+                        vm.updateM3uProfile(target.id, editName, nextLoc)
+                    },
+                    enabled = editName.isNotBlank() && (target.isLocalFile || editLocation.isNotBlank()),
+                    colors = ButtonDefaults.buttonColors(containerColor = CyanAccent)
+                ) { Text("บันทึกการแก้ไข", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { editingProfile = null }) { Text("ยกเลิก") }
+            }
+        )
+    }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
@@ -1523,6 +1554,14 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                                     Text(prof.location, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    editName = prof.name
+                                    editLocation = prof.location
+                                    editingProfile = prof
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("✏ แก้ไข", color = CyanAccent, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                             if (!prof.isLocalFile) {
                                 OutlinedButton(
                                     onClick = { vm.refreshM3uProfile(prof.id) },

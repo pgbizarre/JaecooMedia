@@ -1,6 +1,7 @@
 package com.jaecoo.media.remote
 
 import android.content.Context
+import android.content.Intent
 import android.provider.Settings
 import com.jaecoo.media.BuildConfig
 import com.jaecoo.media.data.ActiveMedia
@@ -674,6 +675,20 @@ class WebRemoteServer(
                             playerManager.stopAndClear()
                         }
                         writeJson(sock, 200, JSONObject().put("ok", true))
+                    }
+                    req.method == "POST" && req.path == "/api/system/wifi-settings" -> {
+                        val opened = runCatching {
+                            val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                            true
+                        }.getOrDefault(false)
+                        if (opened) {
+                            writeJson(sock, 200, JSONObject().put("ok", true))
+                        } else {
+                            writeJson(sock, 200, JSONObject().put("ok", false).put("error", "ไม่สามารถเปิดหน้าตั้งค่า Wi-Fi บนรถได้"))
+                        }
                     }
                     req.method == "GET" && req.path == "/api/service/status" -> {
                         if (!serviceCenterManager.uiState.value.isBusy) {

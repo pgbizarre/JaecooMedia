@@ -35,7 +35,7 @@
 
     <div class="status-cluster">
       <div id="adbStatusPill" class="status-pill"><span class="dot"></span>ADB :5555</div>
-      <div id="httpStatusPill" class="status-pill"><span class="dot"></span>HTTP :8088</div>
+      <div id="httpStatusPill" class="status-pill"><span class="dot"></span>WIFI : 8088</div>
       <button class="btn-sm" onclick="toggleTheme()" title="สลับธีม Dark / Light">🌓</button>
     </div>
   </header>
@@ -46,7 +46,6 @@
     <aside class="sidebar">
       <div class="rail-section-label">Workspace</div>
       <button class="nav-item active" data-pane="overview" onclick="switchPane('overview', this)">✦ Studio Canvas</button>
-      <button class="nav-item" data-pane="provision" onclick="switchPane('provision', this)">📦 One-Click Install</button>
       <button class="nav-item" data-pane="service" onclick="switchPane('service', this)">🔧 Backup & Service Center</button>
       <button class="nav-item" data-pane="media" onclick="switchPane('media', this)">📺 M3U / Media Deck</button>
 
@@ -105,29 +104,42 @@
           </div>
         </div>
 
-        <!-- Asymmetrical Split: Live Head-Unit Mockup + Bento Modules -->
+        <!-- Asymmetrical Split: Live Head-Unit Mockup + Utility & Bento Modules -->
         <div class="studio-grid">
-          <div class="headunit-shell">
-            <div class="headunit-screen">
-              <div class="hu-top">
-                <span>JAECOO J5 • LIVE PREVIEW</span>
-                <span id="huConnTag">OFFLINE</span>
-              </div>
-              <div class="hu-center">
-                <div class="hu-ring">🚘</div>
-                <div class="hu-model" id="huModelText">ยังไม่ได้เชื่อมต่อรถ</div>
-                <div class="hu-meta" id="huSdkText">ใส่ IP ด้านบนหรือกด สแกนหารถ</div>
-                <div class="hu-badges">
-                  <span class="hu-tag" id="huAppVerTag">JaecooMedia: -</span>
-                  <span class="hu-tag" id="huOwnerTag">Owner: -</span>
-                  <span class="hu-tag" id="huAppsCountTag">User Apps: -</span>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="headunit-shell">
+              <div class="headunit-screen">
+                <div class="hu-top">
+                  <span>JAECOO J5 • LIVE PREVIEW</span>
+                  <span id="huConnTag">OFFLINE</span>
+                </div>
+                <div class="hu-center">
+                  <div class="hu-ring">🚘</div>
+                  <div class="hu-model" id="huModelText">ยังไม่ได้เชื่อมต่อรถ</div>
+                  <div class="hu-meta" id="huSdkText">ใส่ IP ด้านบนหรือกด สแกนหารถ</div>
+                  <div class="hu-badges">
+                    <span class="hu-tag" id="huAppVerTag">JaecooMedia: -</span>
+                    <span class="hu-tag" id="huOwnerTag">Owner: -</span>
+                    <span class="hu-tag" id="huAppsCountTag">User Apps: -</span>
+                  </div>
+                </div>
+                <div class="hu-bottom-hvac">
+                  <span>❄ 24.0°C</span>
+                  <span>WIRELESS CANVAS</span>
+                  <span>24.0°C ❄</span>
                 </div>
               </div>
-              <div class="hu-bottom-hvac">
-                <span>❄ 24.0°C</span>
-                <span>WIRELESS CANVAS</span>
-                <span>24.0°C ❄</span>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-kicker">Utility</div>
+              <div class="card-title">สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ</div>
+              <div class="card-desc">เปิด JaecooMedia กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถทันที</div>
+              <div class="field-row" style="margin-bottom:8px;">
+                <button style="flex:1;" onclick="launchJaecooMedia()">▶ เปิดแอป</button>
+                <button style="flex:1;" onclick="sendShellPreset('input keyevent 3')">🏠 โฮมรถ</button>
               </div>
+              <button class="btn-cyan" style="width:100%;" onclick="sendShellPreset('am start -a android.settings.WIFI_SETTINGS')">📶 เปิดหน้าเลือก Wi-Fi บนรถ</button>
             </div>
           </div>
 
@@ -156,46 +168,6 @@
                 <div style="font-size:13px;font-weight:700;">คลิกหรือลากไฟล์ .apk มาวางที่นี่</div>
                 <div style="font-size:11px;color:var(--muted);margin-top:2px;">ติดตั้งเงียบผ่าน adb install -r -g ทาง Wi-Fi</div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- PANE 2: ONE-CLICK PROVISION -->
-      <section id="pane-provision" class="pane">
-        <div class="hero-header">
-          <div>
-            <h1 class="hero-title">Provision & Permissions</h1>
-            <p class="hero-sub">ชุดคำสั่งติดตั้งตั้งแต่ศูนย์ผ่าน Wi-Fi ADB (:5555)</p>
-          </div>
-        </div>
-
-        <div class="bento-grid">
-          <div class="glass-card">
-            <div class="card-kicker">Step 1</div>
-            <div class="card-title">เชื่อมต่อ Network ADB</div>
-            <div class="card-desc">เชื่อมต่อ adb connect &lt;IPรถ&gt;:5555 (เปิด Wireless/Network Debugging บนรถก่อน)</div>
-            <button class="btn-glow" style="width:100%;" onclick="connectAdbOnly()">🔗 เชื่อมต่อ ADB :5555</button>
-          </div>
-          <div class="glass-card">
-            <div class="card-kicker">Step 2</div>
-            <div class="card-title">ติดตั้ง JaecooMedia APK</div>
-            <div class="card-desc">ติดตั้งหรืออัปเดตตัวล่าสุดที่ฝังมากับ Studio (<span id="bundledMediaLabel">v3.6.5</span>)</div>
-            <button class="btn-cyan" style="width:100%;" onclick="installBundled('media')">📦 ติดตั้ง JaecooMedia</button>
-          </div>
-          <div class="glass-card">
-            <div class="card-kicker">Step 3</div>
-            <div class="card-title">Device Owner + สิทธิ์ระบบ</div>
-            <div class="card-desc">รัน dpm set-device-owner + appops Overlay + Usage Stats + Battery Whitelist</div>
-            <button class="btn-mint" style="width:100%;" onclick="runProvision()">🛡 ตั้งสิทธิ์ครบชุด</button>
-          </div>
-          <div class="glass-card">
-            <div class="card-kicker">Utility</div>
-            <div class="card-title">เปิดแอป & รีสตาร์ทหน้าจอ</div>
-            <div class="card-desc">เปิด JaecooMedia บนจอรถหรือรีเฟรช Launcher หลังติดตั้งเสร็จ</div>
-            <div class="field-row">
-              <button style="flex:1;" onclick="launchJaecooMedia()">▶ เปิด JaecooMedia</button>
-              <button style="flex:1;" onclick="sendShellPreset('input keyevent 3')">🏠 หน้าโฮมรถ</button>
             </div>
           </div>
         </div>
