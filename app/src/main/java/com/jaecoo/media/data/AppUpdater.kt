@@ -83,24 +83,38 @@ class AppUpdater(private val context: Context) {
                 val tag = json.optString("tag_name").removePrefix("v").trim()
                 val body = json.optString("body", "").trim()
                 val assets = json.getJSONArray("assets")
-                var apkUrl: String? = null
+
+                data class ApkCandidate(val name: String, val url: String, val version: String)
+                val mediaCandidates = mutableListOf<ApkCandidate>()
+                val fallbackCandidates = mutableListOf<ApkCandidate>()
+
                 for (i in 0 until assets.length()) {
                     val asset = assets.getJSONObject(i)
                     val assetName = asset.optString("name", "")
-                    if (assetName.endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = asset.optString("browser_download_url")
-                        break
+                    val dlUrl = asset.optString("browser_download_url", "").trim()
+                    if (!assetName.endsWith(".apk", ignoreCase = true) || dlUrl.isBlank()) continue
+                    if (assetName.contains("JaecooInstaller", ignoreCase = true)) continue
+
+                    val parsedVer = extractVersionFromFileName(assetName)
+                    val item = ApkCandidate(assetName, dlUrl, parsedVer)
+                    if (assetName.startsWith("JaecooMedia", ignoreCase = true)) {
+                        mediaCandidates.add(item)
+                    } else {
+                        fallbackCandidates.add(item)
                     }
                 }
-                if (apkUrl.isNullOrBlank()) {
-                    error("ไม่พบไฟล์ .apk ใน Release ล่าสุด ($tag)")
-                }
-                val isNewer = tag.isNotBlank() && tag != BuildConfig.VERSION_NAME
+
+                val pool = mediaCandidates.ifEmpty { fallbackCandidates }
+                val best = pool.maxWithOrNull { a, b -> compareSemVer(a.version, b.version) }
+                    ?: error("ไม่พบไฟล์ JaecooMedia .apk ใน Release ล่าสุด ($tag)")
+
+                val resolvedVersion = best.version.ifBlank { tag }.ifBlank { "Latest" }
+                val isNewer = isRemoteVersionNewer(resolvedVersion, BuildConfig.VERSION_NAME)
                 return@runCatching UpdateInfo(
-                    versionName = tag.ifBlank { "Latest" },
+                    versionName = resolvedVersion,
                     versionCode = null,
-                    apkUrl = apkUrl,
-                    changelog = body.ifBlank { "เวอร์ชันใหม่จาก GitHub Release" },
+                    apkUrl = best.url,
+                    changelog = body.ifBlank { "เวอร์ชันใหม่จาก GitHub Release (${best.name})" },
                     isNewer = isNewer
                 )
             }
@@ -280,6 +294,34 @@ class AppUpdater(private val context: Context) {
                 "บันทึกไฟล์ไปที่ ${dest.absolutePath} แล้ว"
             }
         }
+    }
+
+    private fun extractVersionFromFileName(name: String): String {
+        val m = Regex("""-v?(\d+(?:\.\d+)+)(?:-[A-Za-z0-9]+)?\.apk$""", RegexOption.IGNORE_CASE)
+            .find(name.trim())
+        return m?.groupValues?.getOrNull(1).orEmpty()
+    }
+
+    private fun parseSemVerParts(ver: String): List<Int> {
+        val clean = ver.trim().removePrefix("v").removePrefix("V").substringBefore('-')
+        val parts = clean.split(".").mapNotNull { it.toIntOrNull() }
+        return parts.ifEmpty { listOf(0) }
+    }
+
+    private fun compareSemVer(a: String, b: String): Int {
+        val va = parseSemVerParts(a)
+        val vb = parseSemVerParts(b)
+        val maxLen = maxOf(va.size, vb.size)
+        for (i in 0 until maxLen) {
+            val cmp = va.getOrElse(i) { 0 }.compareTo(vb.getOrElse(i) { 0 })
+            if (cmp != 0) return cmp
+        }
+        return 0
+    }
+
+    private fun isRemoteVersionNewer(remoteVersion: String, currentVersion: String): Boolean {
+        if (remoteVersion.isBlank()) return false
+        return compareSemVer(remoteVersion, currentVersion) > 0
     }
 
     private fun normalizeGitHubUrl(url: String): String {
