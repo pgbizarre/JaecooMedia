@@ -418,3 +418,36 @@ export async function queryAnalytics(env, searchParams) {
     logs
   };
 }
+
+export async function clearAllAnalytics(env) {
+  const cleared = [];
+  if (env.JAECOO_DB) {
+    try {
+      await ensureD1Schema(env.JAECOO_DB);
+      await env.JAECOO_DB.batch([
+        env.JAECOO_DB.prepare("DELETE FROM daily_stats"),
+        env.JAECOO_DB.prepare("DELETE FROM event_logs")
+      ]);
+      cleared.push("d1");
+    } catch (err) {
+      console.error("D1 clearAllAnalytics failed:", err);
+    }
+  }
+  if (env.JAECOO_KV) {
+    const rawIdx = await env.JAECOO_KV.get(KV_INDEX_KEY);
+    const months = rawIdx ? JSON.parse(rawIdx) : [];
+    for (const m of months) {
+      await env.JAECOO_KV.delete(`analytics_m_${m}`);
+    }
+    try {
+      const listed = await env.JAECOO_KV.list({ prefix: "analytics_m_" });
+      for (const k of listed.keys || []) {
+        await env.JAECOO_KV.delete(k.name);
+      }
+    } catch (_) {}
+    await env.JAECOO_KV.delete(KV_INDEX_KEY);
+    await env.JAECOO_KV.delete(KV_LOGS_KEY);
+    cleared.push("kv");
+  }
+  return { ok: true, cleared };
+}

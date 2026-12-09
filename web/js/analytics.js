@@ -448,6 +448,26 @@ export function initAnalyticsDashboard(tokenGetter) {
   });
 
   document.getElementById("dashRefreshBtn")?.addEventListener("click", refreshAnalytics);
+  document.getElementById("dashResetBtn")?.addEventListener("click", async () => {
+    const token = getTokenFn();
+    if (!token) return;
+    const ok = window.confirm(
+      "ยืนยันล้างข้อมูลสถิติและประวัติการใช้งาน (Dashboard & Activity Log) ทั้งหมดให้เริ่มนับจาก 0 หรือไม่?\n\n* ไม่กระทบข้อความหน้าเว็บ How-To รูปภาพ หรือไฟล์ดาวน์โหลด"
+    );
+    if (!ok) return;
+    try {
+      showToast("กำลังล้างข้อมูลสถิติทั้งหมด...");
+      const res = await fetch("/api/admin/analytics", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showToast("✅ ล้างข้อมูลสถิติทั้งหมดเรียบร้อยแล้ว เริ่มนับใหม่จาก 0!");
+      await refreshAnalytics();
+    } catch (err) {
+      showToast(`ล้างสถิติไม่สำเร็จ: ${err.message}`, 4000);
+    }
+  });
   document.getElementById("dashExportCsvBtn")?.addEventListener("click", exportCsv);
 
   document.getElementById("dashLogTypeFilter")?.addEventListener("change", (e) => {
