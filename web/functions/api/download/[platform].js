@@ -17,7 +17,7 @@ export async function onRequestGet(context) {
 
   if (item.downloadUrl === `/api/download/${platform}`) {
     return new Response(
-      "Installer binary has not been uploaded or linked to an external URL yet. Please configure via /admin.",
+      "Installer binary has not been uploaded or linked to an external URL yet.",
       { status: 404 }
     );
   }

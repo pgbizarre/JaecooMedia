@@ -67,7 +67,7 @@ class LocalServer {
         System.out.println("Jaecoo Web Portal Local Server running at:");
         System.out.println("  Download Portal : http://127.0.0.1:" + PORT + "/");
         System.out.println("  How-To Guide    : http://127.0.0.1:" + PORT + "/how-to.html");
-        System.out.println("  Admin CMS       : http://127.0.0.1:" + PORT + "/admin.html");
+        System.out.println("  Admin CMS       : http://127.0.0.1:" + PORT + "/j5-admin-control.html");
         System.out.println("  Admin Password  : " + ADMIN_TOKEN);
         System.out.println("====================================================");
     }
