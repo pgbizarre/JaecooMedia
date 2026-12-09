@@ -118,103 +118,36 @@ function renderDownloadGrid(data, source) {
     .join("");
 }
 
+const DEFAULT_INSTALLER_FEATURES = [
+  {
+    title: "🚀 ติดตั้งครบชุดผ่าน Wi-Fi ไร้สาย",
+    description: "สแกนหาจอรถอัตโนมัติในวง Wi-Fi / Hotspot เดียวกัน ติดตั้ง JaecooMedia และตั้งสิทธิ์ Device Owner ครบชุดในคลิกเดียว ไม่ต้องใช้สาย USB",
+    imageUrl: ""
+  },
+  {
+    title: "🔧 สำรอง & คืนรถเดิม 100% ก่อนเข้าศูนย์",
+    description: "สำรองแอปและตั้งค่าทั้งหมดเป็นไฟล์ .zip เก็บลงคอมพิวเตอร์ ซ่อนหรือลบแอปก่อนเข้าศูนย์ และกดกู้คืนกลับมาได้ครบทุกแอปในคลิกเดียว",
+    imageUrl: ""
+  },
+  {
+    title: "📺 จัดการ M3U & เปิดหน้า Wi-Fi รถจากคอมพ์",
+    description: "เพิ่ม แก้ไข อัปเดต หรือลบโปรไฟล์ M3U บนจอรถ สั่งเปิดแอป กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถผ่านโปรแกรมได้ทันที",
+    imageUrl: ""
+  },
+  {
+    title: "📱 รองรับติดตั้งจากมือถือ Android (JaecooInstaller)",
+    description: "มีแอป JaecooInstaller สำหรับมือถือ Android แชร์ Hotspot ให้จอรถแล้วสั่งติดตั้งครบชุดได้ทุกที่โดยไม่ต้องพึ่งคอมพิวเตอร์",
+    imageUrl: ""
+  }
+];
+
 function extractLeadingEmoji(title) {
   const str = String(title || "").trim();
   const m = str.match(/^([\p{Emoji_Presentation}\p{Extended_Pictographic}]+)\s*/u);
   return m ? m[1] : "✨";
 }
 
-function renderFeatures(site) {
-  const grid = document.getElementById("featureGrid");
-  const list = site?.features || [];
-  if (list.length === 0) {
-    grid.innerHTML = "";
-    return;
-  }
-
-  grid.classList.add("feature-showcase-host");
-  const total = list.length;
-  const isMulti = total > 1;
-
-  const slidesHtml = list
-    .map((f, idx) => {
-      const icon = extractLeadingEmoji(f.title);
-      const numLabel = String(idx + 1).padStart(2, "0");
-      const totalLabel = String(total).padStart(2, "0");
-      const mediaHtml = f.imageUrl
-        ? `
-          <div class="feature-stage has-image">
-            <img class="feature-stage-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="${idx === 0 ? "eager" : "lazy"}" data-feat-img="${idx}" />
-            <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
-          </div>
-        `
-        : `
-          <div class="feature-stage is-placeholder">
-            <div class="feature-orb">${escapeHtml(icon)}</div>
-            <div class="feature-stage-placeholder-tag">JAECOO J5 • FEATURE ${numLabel}</div>
-          </div>
-        `;
-
-      return `
-        <div class="feature-slide" data-slide-idx="${idx}">
-          ${mediaHtml}
-          <div class="feature-slide-caption">
-            <div class="feature-slide-kicker">
-              <span class="badge cyan">FEATURE ${numLabel} / ${totalLabel}</span>
-            </div>
-            <h3>${escapeHtml(f.title)}</h3>
-            <p>${escapeHtml(f.description)}</p>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
-
-  const controlsHtml = isMulti
-    ? `
-      <button type="button" class="carousel-nav prev feature-nav-prev" aria-label="ความสามารถก่อนหน้า">‹</button>
-      <button type="button" class="carousel-nav next feature-nav-next" aria-label="ความสามารถถัดไป">›</button>
-    `
-    : "";
-
-  const footerHtml = isMulti
-    ? `
-      <div class="feature-showcase-footer">
-        <div class="feature-progress-track">
-          <div class="feature-progress-bar" id="featureAutoBar"></div>
-        </div>
-        <div class="feature-showcase-controls">
-          <div class="carousel-dots feature-dots" role="tablist" aria-label="เลือกดูความสามารถ">
-            ${list
-              .map(
-                (f, i) =>
-                  `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-feat-dot="${i}" title="${escapeHtml(f.title)}" aria-label="${escapeHtml(f.title)}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
-              )
-              .join("")}
-          </div>
-          <div class="feature-controls-right">
-            <span class="feature-counter-text" id="featureCounterText">1 / ${total}</span>
-            <button type="button" class="btn btn-sm feature-autoplay-btn" id="featureAutoToggle" title="หยุด/เล่นสไลด์อัตโนมัติ">⏸ เลื่อนอัตโนมัติ</button>
-          </div>
-        </div>
-      </div>
-    `
-    : "";
-
-  grid.innerHTML = `
-    <div class="glass-card feature-showcase" id="featureShowcase">
-      <div class="feature-viewport" id="featureViewport">
-        <div class="feature-track" id="featureTrack">${slidesHtml}</div>
-        ${controlsHtml}
-      </div>
-      ${footerHtml}
-    </div>
-  `;
-
-  initFeatureShowcase(list);
-}
-
-let featureAutoTimer = null;
+const featureAutoTimers = {};
 let featureLightboxState = null;
 
 function ensureFeatureLightbox() {
@@ -251,21 +184,115 @@ function ensureFeatureLightbox() {
   return lb;
 }
 
-function initFeatureShowcase(list) {
-  if (featureAutoTimer) {
-    clearInterval(featureAutoTimer);
-    featureAutoTimer = null;
+function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgePrefix) {
+  const section = document.getElementById(sectionId);
+  const grid = document.getElementById(containerId);
+  if (!grid) return;
+
+  if (!Array.isArray(list) || list.length === 0) {
+    if (section) section.style.display = "none";
+    grid.innerHTML = "";
+    return;
   }
-  const showcase = document.getElementById("featureShowcase");
-  const track = document.getElementById("featureTrack");
-  const viewport = document.getElementById("featureViewport");
-  if (!showcase || !track) return;
+  if (section) section.style.display = "";
+
+  grid.classList.add("feature-showcase-host");
+  const total = list.length;
+  const isMulti = total > 1;
+
+  const slidesHtml = list
+    .map((f, idx) => {
+      const icon = extractLeadingEmoji(f.title);
+      const numLabel = String(idx + 1).padStart(2, "0");
+      const totalLabel = String(total).padStart(2, "0");
+      const mediaHtml = f.imageUrl
+        ? `
+          <div class="feature-stage has-image">
+            <img class="feature-stage-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="${idx === 0 ? "eager" : "lazy"}" data-feat-img="${idx}" />
+            <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+          </div>
+        `
+        : `
+          <div class="feature-stage is-placeholder">
+            <div class="feature-orb">${escapeHtml(icon)}</div>
+            <div class="feature-stage-placeholder-tag">${escapeHtml(badgePrefix)} • ${numLabel}</div>
+          </div>
+        `;
+
+      return `
+        <div class="feature-slide" data-slide-idx="${idx}">
+          ${mediaHtml}
+          <div class="feature-slide-caption">
+            <div class="feature-slide-kicker">
+              <span class="badge cyan">${escapeHtml(badgePrefix)} ${numLabel} / ${totalLabel}</span>
+            </div>
+            <h3>${escapeHtml(f.title)}</h3>
+            <p>${escapeHtml(f.description)}</p>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const controlsHtml = isMulti
+    ? `
+      <button type="button" class="carousel-nav prev feature-nav-prev" aria-label="ความสามารถก่อนหน้า">‹</button>
+      <button type="button" class="carousel-nav next feature-nav-next" aria-label="ความสามารถถัดไป">›</button>
+    `
+    : "";
+
+  const footerHtml = isMulti
+    ? `
+      <div class="feature-showcase-footer">
+        <div class="feature-progress-track">
+          <div class="feature-progress-bar"></div>
+        </div>
+        <div class="feature-showcase-controls">
+          <div class="carousel-dots feature-dots" role="tablist" aria-label="เลือกดูความสามารถ">
+            ${list
+              .map(
+                (f, i) =>
+                  `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-feat-dot="${i}" title="${escapeHtml(f.title)}" aria-label="${escapeHtml(f.title)}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
+              )
+              .join("")}
+          </div>
+          <div class="feature-controls-right">
+            <span class="feature-counter-text">1 / ${total}</span>
+            <button type="button" class="btn btn-sm feature-autoplay-btn" title="หยุด/เล่นสไลด์อัตโนมัติ">⏸ เลื่อนอัตโนมัติ</button>
+          </div>
+        </div>
+      </div>
+    `
+    : "";
+
+  grid.innerHTML = `
+    <div class="glass-card feature-showcase" data-showcase="${escapeHtml(showcaseKey)}">
+      <div class="feature-viewport">
+        <div class="feature-track">${slidesHtml}</div>
+        ${controlsHtml}
+      </div>
+      ${footerHtml}
+    </div>
+  `;
+
+  initFeatureShowcase(grid.querySelector(".feature-showcase"), list, showcaseKey);
+}
+
+function initFeatureShowcase(showcase, list, showcaseKey) {
+  if (featureAutoTimers[showcaseKey]) {
+    clearInterval(featureAutoTimers[showcaseKey]);
+    featureAutoTimers[showcaseKey] = null;
+  }
+  if (!showcase) return;
+  const track = showcase.querySelector(".feature-track");
+  const viewport = showcase.querySelector(".feature-viewport");
+  if (!track) return;
 
   const total = list.length;
   const dots = Array.from(showcase.querySelectorAll("[data-feat-dot]"));
-  const counterText = document.getElementById("featureCounterText");
-  const autoBar = document.getElementById("featureAutoBar");
-  const autoToggle = document.getElementById("featureAutoToggle");
+  const counterText = showcase.querySelector(".feature-counter-text");
+  const autoBar = showcase.querySelector(".feature-progress-bar");
+  const autoToggle = showcase.querySelector(".feature-autoplay-btn");
   const prevBtn = showcase.querySelector(".feature-nav-prev");
   const nextBtn = showcase.querySelector(".feature-nav-next");
 
@@ -286,16 +313,16 @@ function initFeatureShowcase(list) {
   }
 
   function scheduleTimer() {
-    if (featureAutoTimer) {
-      clearInterval(featureAutoTimer);
-      featureAutoTimer = null;
+    if (featureAutoTimers[showcaseKey]) {
+      clearInterval(featureAutoTimers[showcaseKey]);
+      featureAutoTimers[showcaseKey] = null;
     }
     if (total <= 1 || userPaused || hoverPaused || modalPaused) {
       restartProgressAnim();
       return;
     }
     restartProgressAnim();
-    featureAutoTimer = setInterval(() => {
+    featureAutoTimers[showcaseKey] = setInterval(() => {
       goTo((current + 1) % total);
     }, INTERVAL_MS);
   }
@@ -334,7 +361,6 @@ function initFeatureShowcase(list) {
     scheduleTimer();
   });
 
-  // Touch swipe support on mobile
   if (viewport && total > 1) {
     let startX = 0;
     let startY = 0;
@@ -368,7 +394,6 @@ function initFeatureShowcase(list) {
     );
   }
 
-  // Click image to zoom in lightbox
   showcase.querySelectorAll("[data-feat-img]").forEach((imgEl) => {
     imgEl.addEventListener("click", () => {
       const idx = Number(imgEl.dataset.featImg || current);
@@ -396,6 +421,20 @@ function initFeatureShowcase(list) {
   }
 }
 
+function renderFeatures(site) {
+  const appList = Array.isArray(site?.appFeatures)
+    ? site.appFeatures
+    : Array.isArray(site?.features)
+      ? site.features
+      : [];
+  const installerList = Array.isArray(site?.installerFeatures)
+    ? site.installerFeatures
+    : DEFAULT_INSTALLER_FEATURES;
+
+  renderFeatureShowcase("appFeaturesSection", "appFeatureGrid", appList, "app", "JAECOO MEDIA APP");
+  renderFeatureShowcase("installerFeaturesSection", "installerFeatureGrid", installerList, "installer", "JAECOO STUDIO INSTALLER");
+}
+
 function renderHeroAndSections(site) {
   document.getElementById("heroBadge").textContent = site?.hero?.badge || "";
   document.getElementById("heroTitle").textContent = site?.hero?.title || "";
@@ -406,10 +445,18 @@ function renderHeroAndSections(site) {
   document.getElementById("downloadsSectionSubtitle").textContent =
     site?.downloadsSection?.subtitle || "ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุดที่ตั้งค่าไว้ในระบบหลังบ้าน";
 
-  document.getElementById("featuresSectionTitle").textContent =
-    site?.featuresSection?.title || "ความสามารถหลักของ JaecooMedia & Studio";
-  document.getElementById("featuresSectionSubtitle").textContent =
-    site?.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
+  document.getElementById("appFeaturesSectionTitle").textContent =
+    site?.appFeaturesSection?.title || "ความสามารถหลักของ Jaecoo Media (Application บนจอ)";
+  document.getElementById("appFeaturesSectionSubtitle").textContent =
+    site?.appFeaturesSection?.subtitle ||
+    site?.featuresSection?.subtitle ||
+    "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่าย ลื่นไหล และดูได้ทั้ง TV / M3U / YouTube / Radio";
+
+  document.getElementById("installerFeaturesSectionTitle").textContent =
+    site?.installerFeaturesSection?.title || "ความสามารถหลักของ Jaecoo Studio (ตัว Installer)";
+  document.getElementById("installerFeaturesSectionSubtitle").textContent =
+    site?.installerFeaturesSection?.subtitle ||
+    "ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลเข้าศูนย์ผ่าน Wi-Fi ได้ง่ายๆ โดยไม่ต้องใช้สาย USB";
 
   const cleanSupportTitle = (site?.support?.title || "สนับสนุนผู้พัฒนา").replace(/\s*&\s*ติดต่อสอบถาม/g, "").trim();
   document.getElementById("supportTitle").textContent = cleanSupportTitle || "สนับสนุนผู้พัฒนา";

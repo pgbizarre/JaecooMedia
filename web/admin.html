@@ -61,6 +61,8 @@
       <aside class="glass-card admin-sidebar">
         <button class="admin-nav-btn active" data-panel="dashboard">📊 Dashboard &amp; สถิติ</button>
         <button class="admin-nav-btn" data-panel="content">📝 ข้อความหน้าเว็บ</button>
+        <button class="admin-nav-btn" data-panel="app-features">📱 ความสามารถหลักของ App</button>
+        <button class="admin-nav-btn" data-panel="installer-features">💻 ความสามารถหลักของ Installer</button>
         <button class="admin-nav-btn" data-panel="coffee">☕ หน้า Buy Me a Coffee</button>
         <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To</button>
         <button class="admin-nav-btn" data-panel="faq">❓ จัดการ FAQ</button>
@@ -329,29 +331,65 @@
               </p>
             </div>
 
-            <div class="glass-card" style="padding:13px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-                <strong>จุดเด่น / ฟีเจอร์หน้าแรก (เพิ่ม-ลด และใส่รูปได้)</strong>
-                <button type="button" id="addFeatureBtn" class="btn btn-primary btn-sm">➕ เพิ่มการ์ดฟีเจอร์</button>
-              </div>
-              <div class="form-row-2" style="margin-bottom:10px;">
-                <div class="field">
-                  <label>หัวข้อส่วนฟีเจอร์</label>
-                  <input id="cfgFeaturesTitle" class="input" type="text" />
-                </div>
-                <div class="field">
-                  <label>คำอธิบายส่วนฟีเจอร์</label>
-                  <input id="cfgFeaturesSubtitle" class="input" type="text" />
-                </div>
-              </div>
-              <div id="featuresEditor" class="form-grid"></div>
-            </div>
-
             <div class="field">
               <label>ข้อความ Footer ด้านล่าง</label>
               <input id="cfgFooterText" class="input" type="text" />
             </div>
           </div>
+        </div>
+
+        <!-- Panel 1.2: App Features (Jaecoo Media) -->
+        <div id="panel-app-features" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:16px;">📱 ความสามารถหลักของ App (Jaecoo Media บนจอรถ)</h2>
+              <p style="color:var(--muted);font-size:11.5px;">แสดงเป็นสไลด์ภาพใหญ่เลื่อนอัตโนมัติบนหน้าแรก เพิ่ม-ลด สลับลำดับ และอัปโหลดรูปภาพได้ (เสร็จแล้วกด "💾 บันทึกการเปลี่ยนแปลง")</p>
+            </div>
+            <button type="button" id="addAppFeatureBtn" class="btn btn-primary btn-sm">➕ เพิ่มฟีเจอร์ App</button>
+          </div>
+
+          <div class="glass-card" style="padding:13px;margin-bottom:14px;">
+            <strong style="display:block;margin-bottom:8px;">หัวข้อส่วนความสามารถหลักของ App</strong>
+            <div class="form-row-2">
+              <div class="field">
+                <label>หัวข้อหลัก</label>
+                <input id="cfgAppFeaturesTitle" class="input" type="text" placeholder="ความสามารถหลักของ Jaecoo Media (Application บนจอ)" />
+              </div>
+              <div class="field">
+                <label>คำอธิบายใต้หัวข้อ</label>
+                <input id="cfgAppFeaturesSubtitle" class="input" type="text" placeholder="ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ..." />
+              </div>
+            </div>
+          </div>
+
+          <div id="appFeaturesEditor" class="form-grid"></div>
+        </div>
+
+        <!-- Panel 1.3: Installer Features (Jaecoo Studio / Android Installer) -->
+        <div id="panel-installer-features" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:16px;">💻 ความสามารถหลักของ Installer (Jaecoo Studio &amp; Android)</h2>
+              <p style="color:var(--muted);font-size:11.5px;">แสดงเป็นสไลด์ภาพใหญ่เลื่อนอัตโนมัติแยกอีกชุดบนหน้าแรก เพิ่ม-ลด สลับลำดับ และอัปโหลดรูปภาพได้ (เสร็จแล้วกด "💾 บันทึกการเปลี่ยนแปลง")</p>
+            </div>
+            <button type="button" id="addInstallerFeatureBtn" class="btn btn-cyan btn-sm">➕ เพิ่มฟีเจอร์ Installer</button>
+          </div>
+
+          <div class="glass-card" style="padding:13px;margin-bottom:14px;">
+            <strong style="display:block;margin-bottom:8px;">หัวข้อส่วนความสามารถหลักของ Installer</strong>
+            <div class="form-row-2">
+              <div class="field">
+                <label>หัวข้อหลัก</label>
+                <input id="cfgInstallerFeaturesTitle" class="input" type="text" placeholder="ความสามารถหลักของ Jaecoo Studio (ตัว Installer)" />
+              </div>
+              <div class="field">
+                <label>คำอธิบายใต้หัวข้อ</label>
+                <input id="cfgInstallerFeaturesSubtitle" class="input" type="text" placeholder="ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลผ่าน Wi-Fi..." />
+              </div>
+            </div>
+          </div>
+
+          <div id="installerFeaturesEditor" class="form-grid"></div>
         </div>
 
         <!-- Panel 1.5: Buy Me a Coffee Editor -->

@@ -202,24 +202,47 @@ function bindTabs() {
   });
 }
 
-function renderFeaturesEditor() {
-  const fWrap = document.getElementById("featuresEditor");
-  const list = siteData.site.features || [];
+const DEFAULT_INSTALLER_FEATURES = [
+  {
+    title: "🚀 ติดตั้งครบชุดผ่าน Wi-Fi ไร้สาย",
+    description: "สแกนหาจอรถอัตโนมัติในวง Wi-Fi / Hotspot เดียวกัน ติดตั้ง JaecooMedia และตั้งสิทธิ์ Device Owner ครบชุดในคลิกเดียว ไม่ต้องใช้สาย USB",
+    imageUrl: ""
+  },
+  {
+    title: "🔧 สำรอง & คืนรถเดิม 100% ก่อนเข้าศูนย์",
+    description: "สำรองแอปและตั้งค่าทั้งหมดเป็นไฟล์ .zip เก็บลงคอมพิวเตอร์ ซ่อนหรือลบแอปก่อนเข้าศูนย์ และกดกู้คืนกลับมาได้ครบทุกแอปในคลิกเดียว",
+    imageUrl: ""
+  },
+  {
+    title: "📺 จัดการ M3U & เปิดหน้า Wi-Fi รถจากคอมพ์",
+    description: "เพิ่ม แก้ไข อัปเดต หรือลบโปรไฟล์ M3U บนจอรถ สั่งเปิดแอป กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถผ่านโปรแกรมได้ทันที",
+    imageUrl: ""
+  },
+  {
+    title: "📱 รองรับติดตั้งจากมือถือ Android (JaecooInstaller)",
+    description: "มีแอป JaecooInstaller สำหรับมือถือ Android แชร์ Hotspot ให้จอรถแล้วสั่งติดตั้งครบชุดได้ทุกที่โดยไม่ต้องพึ่งคอมพิวเตอร์",
+    imageUrl: ""
+  }
+];
+
+function renderFeatureListEditor(containerId, list, labelPrefix, addBtnHint) {
+  const fWrap = document.getElementById(containerId);
+  if (!fWrap) return;
 
   if (list.length === 0) {
-    fWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีการ์ดฟีเจอร์ กดปุ่ม "➕ เพิ่มการ์ดฟีเจอร์" ด้านบนได้เลย</div>`;
+    fWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีรายการ กดปุ่ม "${escapeHtml(addBtnHint)}" ด้านบนได้เลย</div>`;
     return;
   }
 
   fWrap.innerHTML = list
     .map((f, idx) => {
       const previewHtml = f.imageUrl
-        ? `<img src="${escapeHtml(f.imageUrl)}" alt="preview" style="height:46px;width:82px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        ? `<img src="${escapeHtml(f.imageUrl)}" alt="preview" style="height:52px;width:92px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
         : "";
       return `
         <div class="glass-card" style="padding:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-            <strong>การ์ดฟีเจอร์ #${idx + 1}</strong>
+            <strong>${escapeHtml(labelPrefix)} #${idx + 1}</strong>
             <div style="display:flex;gap:5px;">
               <button type="button" class="btn btn-sm feat-up" data-idx="${idx}">↑</button>
               <button type="button" class="btn btn-sm feat-down" data-idx="${idx}">↓</button>
@@ -229,7 +252,7 @@ function renderFeaturesEditor() {
           <div class="form-grid">
             <div class="form-row-2">
               <div class="field">
-                <label>หัวข้อการ์ด</label>
+                <label>หัวข้อฟีเจอร์</label>
                 <input class="input feat-title" data-idx="${idx}" value="${escapeHtml(f.title || "")}" />
               </div>
               <div class="field">
@@ -238,12 +261,12 @@ function renderFeaturesEditor() {
               </div>
             </div>
             <div class="field">
-              <label>รูปภาพประกอบการ์ด (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
+              <label>รูปภาพประกอบสไลด์ใหญ่ (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 ${previewHtml}
                 <input class="input feat-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/feature1.png หรือ https://..." />
-                <label class="btn btn-sm" style="white-space:nowrap;">
-                  อัปโหลด
+                <label class="btn btn-sm btn-cyan" style="white-space:nowrap;cursor:pointer;">
+                  📤 อัปโหลด
                   <input type="file" accept="image/*" class="feat-img-upload" data-idx="${idx}" hidden />
                 </label>
               </div>
@@ -275,13 +298,13 @@ function renderFeaturesEditor() {
       const idx = Number(e.target.dataset.idx);
       if (!f) return;
       try {
-        showToast("กำลังอัปโหลดรูปการ์ดฟีเจอร์...");
+        showToast("กำลังอัปโหลดรูปภาพ...");
         const out = await uploadFileWithProgress(f, "images");
         list[idx].imageUrl = out.url;
         renderFeaturesEditor();
         showToast("อัปโหลดรูปสำเร็จ กดบันทึกเพื่อเผยแพร่");
       } catch (err) {
-        showToast(`อัปโหลดไม่สำเร็จ (ถ้าไม่ได้เปิดใช้ R2 ให้วางรูปใน web/assets/ แล้วใส่ ./assets/ชื่อไฟล์): ${err.message}`, 4500);
+        showToast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 4500);
       }
     })
   );
@@ -309,6 +332,18 @@ function renderFeaturesEditor() {
       renderFeaturesEditor();
     })
   );
+}
+
+function renderFeaturesEditor() {
+  const s = siteData.site;
+  if (!Array.isArray(s.appFeatures)) {
+    s.appFeatures = Array.isArray(s.features) ? s.features.map((x) => ({ ...x })) : [];
+  }
+  if (!Array.isArray(s.installerFeatures)) {
+    s.installerFeatures = DEFAULT_INSTALLER_FEATURES.map((x) => ({ ...x }));
+  }
+  renderFeatureListEditor("appFeaturesEditor", s.appFeatures, "ฟีเจอร์ App", "➕ เพิ่มฟีเจอร์ App");
+  renderFeatureListEditor("installerFeaturesEditor", s.installerFeatures, "ฟีเจอร์ Installer", "➕ เพิ่มฟีเจอร์ Installer");
 }
 
 const DEFAULT_COFFEE_BENEFITS = [
@@ -385,10 +420,18 @@ function populateContentForm() {
   document.getElementById("cfgDownloadsSubtitle").value =
     s.downloadsSection?.subtitle || "ลิงก์ทุกตัวอัปเดตตรงกับเวอร์ชันล่าสุดที่ตั้งค่าไว้ในระบบหลังบ้าน";
 
-  document.getElementById("cfgFeaturesTitle").value =
-    s.featuresSection?.title || "ความสามารถหลักของ JaecooMedia & Studio";
-  document.getElementById("cfgFeaturesSubtitle").value =
-    s.featuresSection?.subtitle || "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่ายและปลอดภัยก่อนเข้าศูนย์";
+  document.getElementById("cfgAppFeaturesTitle").value =
+    s.appFeaturesSection?.title || "ความสามารถหลักของ Jaecoo Media (Application บนจอ)";
+  document.getElementById("cfgAppFeaturesSubtitle").value =
+    s.appFeaturesSection?.subtitle ||
+    s.featuresSection?.subtitle ||
+    "ออกแบบมาเพื่อหน้าจอรถ Jaecoo J5 โดยเฉพาะ ใช้งานง่าย ลื่นไหล และดูได้ทั้ง TV / M3U / YouTube / Radio";
+
+  document.getElementById("cfgInstallerFeaturesTitle").value =
+    s.installerFeaturesSection?.title || "ความสามารถหลักของ Jaecoo Studio (ตัว Installer)";
+  document.getElementById("cfgInstallerFeaturesSubtitle").value =
+    s.installerFeaturesSection?.subtitle ||
+    "ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลเข้าศูนย์ผ่าน Wi-Fi ได้ง่ายๆ โดยไม่ต้องใช้สาย USB";
 
   const sup = s.support || {};
   document.getElementById("cfgCoffeeNavLabel").value = sup.navLabel || "☕ Buy Me a Coffee";
@@ -443,10 +486,18 @@ function collectContentForm() {
     title: document.getElementById("cfgDownloadsTitle").value.trim(),
     subtitle: document.getElementById("cfgDownloadsSubtitle").value.trim()
   };
-  s.featuresSection = {
-    title: document.getElementById("cfgFeaturesTitle").value.trim(),
-    subtitle: document.getElementById("cfgFeaturesSubtitle").value.trim()
+  s.appFeaturesSection = {
+    title: document.getElementById("cfgAppFeaturesTitle").value.trim(),
+    subtitle: document.getElementById("cfgAppFeaturesSubtitle").value.trim()
   };
+  s.installerFeaturesSection = {
+    title: document.getElementById("cfgInstallerFeaturesTitle").value.trim(),
+    subtitle: document.getElementById("cfgInstallerFeaturesSubtitle").value.trim()
+  };
+  s.featuresSection = { ...s.appFeaturesSection };
+  if (Array.isArray(s.appFeatures)) {
+    s.features = s.appFeatures;
+  }
   const existingBenefits = Array.isArray(s.support?.benefits)
     ? s.support.benefits.map((b) => String(b || "").trim()).filter(Boolean)
     : [...DEFAULT_COFFEE_BENEFITS];
@@ -1304,11 +1355,25 @@ function bindEvents() {
     }
   });
 
-  document.getElementById("addFeatureBtn").addEventListener("click", () => {
-    if (!Array.isArray(siteData.site.features)) siteData.site.features = [];
-    siteData.site.features.push({
-      title: "✨ ฟีเจอร์ใหม่",
-      description: "คำอธิบายจุดเด่น...",
+  document.getElementById("addAppFeatureBtn").addEventListener("click", () => {
+    if (!Array.isArray(siteData.site.appFeatures)) {
+      siteData.site.appFeatures = Array.isArray(siteData.site.features) ? [...siteData.site.features] : [];
+    }
+    siteData.site.appFeatures.push({
+      title: "📱 ฟีเจอร์ App ใหม่",
+      description: "คำอธิบายความสามารถของแอป Jaecoo Media บนจอรถ...",
+      imageUrl: ""
+    });
+    renderFeaturesEditor();
+  });
+
+  document.getElementById("addInstallerFeatureBtn").addEventListener("click", () => {
+    if (!Array.isArray(siteData.site.installerFeatures)) {
+      siteData.site.installerFeatures = DEFAULT_INSTALLER_FEATURES.map((x) => ({ ...x }));
+    }
+    siteData.site.installerFeatures.push({
+      title: "💻 ฟีเจอร์ Installer ใหม่",
+      description: "คำอธิบายความสามารถของตัวติดตั้ง Jaecoo Studio / Android Installer...",
       imageUrl: ""
     });
     renderFeaturesEditor();
