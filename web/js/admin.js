@@ -1426,13 +1426,149 @@ function bindEvents() {
     }
   });
 
-  // Fetch from GitHub Releases
+  // Fetch from GitHub Releases (Paginated: 10 files per page)
+  const GH_PAGE_SIZE = 10;
+  let ghAllRows = [];
+  let ghPage = 1;
+  let ghQuery = "";
+
+  function renderGithubAssetsBox() {
+    const box = document.getElementById("githubAssetsBox");
+    const q = ghQuery.trim().toLowerCase();
+    const filtered = q
+      ? ghAllRows.filter((a) => `${a.name} ${a.tag}`.toLowerCase().includes(q))
+      : ghAllRows;
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / GH_PAGE_SIZE));
+    if (ghPage > totalPages) ghPage = totalPages;
+    if (ghPage < 1) ghPage = 1;
+
+    const startIdx = (ghPage - 1) * GH_PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + GH_PAGE_SIZE);
+    const rangeLabel = total > 0 ? `${startIdx + 1}–${startIdx + pageItems.length} จาก ${total} ไฟล์` : "0 ไฟล์";
+
+    const rowsHtml =
+      pageItems.length === 0
+        ? `<div style="padding:12px 0;text-align:center;color:var(--muted);font-size:11.5px;">ไม่พบไฟล์ที่ตรงกับคำค้นหา</div>`
+        : pageItems
+            .map(
+              (a) =>
+                `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);gap:8px;">
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong>${escapeHtml(a.name)}</strong>
+                      <span class="badge cyan">${escapeHtml(a.tag)}</span>
+                    </div>
+                    <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">
+                      ${formatBytes(a.size)} • 🕒 อัปโหลด: ${formatDateTh(a.publishedAt)}
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm pick-gh-asset" style="flex-shrink:0;" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-name="${escapeHtml(a.name)}" data-size="${a.size || 0}" data-published="${escapeHtml(a.publishedAt)}">ใช้ไฟล์นี้</button>
+                </div>`
+            )
+            .join("");
+
+    let pagerHtml = "";
+    if (totalPages > 1) {
+      const pageBtns = [];
+      for (let p = 1; p <= totalPages; p++) {
+        pageBtns.push(
+          `<button type="button" class="btn btn-sm gh-page-num ${p === ghPage ? "btn-primary" : ""}" data-page="${p}">${p}</button>`
+        );
+      }
+      pagerHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:6px;">
+          <span style="font-size:11px;color:var(--muted);">หน้า ${ghPage} / ${totalPages} (${rangeLabel})</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-sm" id="ghPrevPageBtn" ${ghPage <= 1 ? "disabled" : ""}>← ก่อนหน้า</button>
+            ${pageBtns.join("")}
+            <button type="button" class="btn btn-sm" id="ghNextPageBtn" ${ghPage >= totalPages ? "disabled" : ""}>ถัดไป →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+        <span style="font-size:11px;color:var(--muted);font-weight:700;">🐙 รายการไฟล์จาก GitHub Releases (${rangeLabel})</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <input id="ghSearchInput" class="input" type="search" value="${escapeHtml(ghQuery)}" placeholder="🔍 กรองชื่อไฟล์ / tag..." style="width:185px;padding:4px 8px;font-size:11px;" />
+          <button type="button" class="btn btn-sm" id="ghCloseBoxBtn">✕ ซ่อน</button>
+        </div>
+      </div>
+      <div>${rowsHtml}</div>
+      ${pagerHtml}
+    `;
+
+    const searchEl = document.getElementById("ghSearchInput");
+    if (searchEl) {
+      searchEl.addEventListener("input", (e) => {
+        const pos = e.target.selectionStart;
+        ghQuery = e.target.value;
+        ghPage = 1;
+        renderGithubAssetsBox();
+        const nextInput = document.getElementById("ghSearchInput");
+        if (nextInput) {
+          nextInput.focus();
+          if (typeof pos === "number") nextInput.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    const closeBtn = document.getElementById("ghCloseBoxBtn");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        box.style.display = "none";
+      });
+    }
+
+    const prevBtn = document.getElementById("ghPrevPageBtn");
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        if (ghPage > 1) {
+          ghPage--;
+          renderGithubAssetsBox();
+        }
+      });
+    }
+    const nextBtn = document.getElementById("ghNextPageBtn");
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (ghPage < totalPages) {
+          ghPage++;
+          renderGithubAssetsBox();
+        }
+      });
+    }
+    box.querySelectorAll(".gh-page-num").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        ghPage = Number(btn.dataset.page);
+        renderGithubAssetsBox();
+      })
+    );
+
+    box.querySelectorAll(".pick-gh-asset").forEach((b) =>
+      b.addEventListener("click", () => {
+        document.getElementById("relExternalUrl").value = b.dataset.url;
+        selectedExternalSize = Number(b.dataset.size || 0);
+        const tagVer = (b.dataset.tag || "").replace(/^v/i, "").trim();
+        const fileVer = extractVersionFromFileName(b.dataset.name);
+        const resolvedVer = fileVer || tagVer;
+        if (resolvedVer) {
+          document.getElementById("relVersion").value = resolvedVer;
+        }
+        showToast(`นำเข้าลิงก์ ${b.dataset.name} (v${resolvedVer || "-"}) แล้ว`);
+      })
+    );
+  }
+
   document.getElementById("fetchGithubBtn").addEventListener("click", async () => {
     const box = document.getElementById("githubAssetsBox");
     box.style.display = "block";
     box.textContent = "กำลังดึงรายการไฟล์จาก github.com/pgbizarre/JaecooMedia ...";
     try {
-      const res = await fetch("https://api.github.com/repos/pgbizarre/JaecooMedia/releases?per_page=10");
+      const res = await fetch("https://api.github.com/repos/pgbizarre/JaecooMedia/releases?per_page=20");
       if (!res.ok) throw new Error(`GitHub API ${res.status}`);
       const releases = await res.json();
       const rows = [];
@@ -1452,37 +1588,10 @@ function bindEvents() {
         return;
       }
       rows.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
-      box.innerHTML = rows
-        .map(
-          (a) =>
-            `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);gap:8px;">
-              <div style="min-width:0;">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong>${escapeHtml(a.name)}</strong>
-                  <span class="badge cyan">${escapeHtml(a.tag)}</span>
-                </div>
-                <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">
-                  ${formatBytes(a.size)} • 🕒 อัปโหลด: ${formatDateTh(a.publishedAt)}
-                </div>
-              </div>
-              <button type="button" class="btn btn-sm pick-gh-asset" style="flex-shrink:0;" data-url="${escapeHtml(a.url)}" data-tag="${escapeHtml(a.tag)}" data-name="${escapeHtml(a.name)}" data-size="${a.size || 0}" data-published="${escapeHtml(a.publishedAt)}">ใช้ไฟล์นี้</button>
-            </div>`
-        )
-        .join("");
-
-      box.querySelectorAll(".pick-gh-asset").forEach((b) =>
-        b.addEventListener("click", () => {
-          document.getElementById("relExternalUrl").value = b.dataset.url;
-          selectedExternalSize = Number(b.dataset.size || 0);
-          const tagVer = (b.dataset.tag || "").replace(/^v/i, "").trim();
-          const fileVer = extractVersionFromFileName(b.dataset.name);
-          const resolvedVer = fileVer || tagVer;
-          if (resolvedVer) {
-            document.getElementById("relVersion").value = resolvedVer;
-          }
-          showToast(`นำเข้าลิงก์ ${b.dataset.name} (v${resolvedVer || "-"}) แล้ว`);
-        })
-      );
+      ghAllRows = rows;
+      ghPage = 1;
+      ghQuery = "";
+      renderGithubAssetsBox();
     } catch (err) {
       box.textContent = `ดึงรายการไม่สำเร็จ: ${err.message}`;
     }
