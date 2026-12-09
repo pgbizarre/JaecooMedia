@@ -503,6 +503,7 @@ function renderCategoriesEditor() {
   wrap.innerHTML = cats
     .map((c, idx) => {
       const prepends = Array.isArray(c.prependCategories) ? c.prependCategories : [];
+      const appends = Array.isArray(c.appendCategories) ? c.appendCategories : [];
       const otherCats = cats.filter((o) => o.id !== c.id);
       const prependChecks = otherCats.length
         ? otherCats
@@ -510,6 +511,17 @@ function renderCategoriesEditor() {
               const checked = prepends.includes(o.id) ? "checked" : "";
               return `<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:rgba(2,6,23,0.3);font-size:10.5px;cursor:pointer;">
                 <input type="checkbox" class="cat-prepend" data-idx="${idx}" value="${escapeHtml(o.id)}" ${checked} />
+                ${escapeHtml(o.icon || "")} ${escapeHtml(o.title)}
+              </label>`;
+            })
+            .join("")
+        : `<span style="font-size:10.5px;color:var(--muted);">ยังไม่มีหมวดหมู่อื่นให้ดึง</span>`;
+      const appendChecks = otherCats.length
+        ? otherCats
+            .map((o) => {
+              const checked = appends.includes(o.id) ? "checked" : "";
+              return `<label style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;border:1px solid var(--border);background:rgba(2,6,23,0.3);font-size:10.5px;cursor:pointer;">
+                <input type="checkbox" class="cat-append" data-idx="${idx}" value="${escapeHtml(o.id)}" ${checked} />
                 ${escapeHtml(o.icon || "")} ${escapeHtml(o.title)}
               </label>`;
             })
@@ -554,6 +566,12 @@ function renderCategoriesEditor() {
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">${prependChecks}</div>
           </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">
+              📎 ดึงขั้นตอนจากหมวดอื่นมาแสดงต่อท้าย (แสดงหลังข้อมูลเดิมของหมวดนี้):
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">${appendChecks}</div>
+          </div>
         </div>
       `;
     })
@@ -589,8 +607,28 @@ function renderCategoriesEditor() {
       if (!Array.isArray(cats[idx].prependCategories)) cats[idx].prependCategories = [];
       if (e.target.checked) {
         if (!cats[idx].prependCategories.includes(val)) cats[idx].prependCategories.push(val);
+        if (Array.isArray(cats[idx].appendCategories) && cats[idx].appendCategories.includes(val)) {
+          cats[idx].appendCategories = cats[idx].appendCategories.filter((id) => id !== val);
+          renderCategoriesEditor();
+        }
       } else {
         cats[idx].prependCategories = cats[idx].prependCategories.filter((id) => id !== val);
+      }
+    })
+  );
+  wrap.querySelectorAll(".cat-append").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      const val = e.target.value;
+      if (!Array.isArray(cats[idx].appendCategories)) cats[idx].appendCategories = [];
+      if (e.target.checked) {
+        if (!cats[idx].appendCategories.includes(val)) cats[idx].appendCategories.push(val);
+        if (Array.isArray(cats[idx].prependCategories) && cats[idx].prependCategories.includes(val)) {
+          cats[idx].prependCategories = cats[idx].prependCategories.filter((id) => id !== val);
+          renderCategoriesEditor();
+        }
+      } else {
+        cats[idx].appendCategories = cats[idx].appendCategories.filter((id) => id !== val);
       }
     })
   );
@@ -625,6 +663,9 @@ function renderCategoriesEditor() {
       cats.forEach((other) => {
         if (Array.isArray(other.prependCategories)) {
           other.prependCategories = other.prependCategories.filter((id) => id !== removedId);
+        }
+        if (Array.isArray(other.appendCategories)) {
+          other.appendCategories = other.appendCategories.filter((id) => id !== removedId);
         }
       });
       (siteData.howto.steps || []).forEach((s) => {
@@ -1282,7 +1323,8 @@ function bindEvents() {
       icon: "📌",
       description: "คำอธิบายหมวดหมู่...",
       hidden: false,
-      prependCategories: []
+      prependCategories: [],
+      appendCategories: []
     });
     renderHowtoEditor();
   });

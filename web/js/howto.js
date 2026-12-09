@@ -43,27 +43,39 @@ function resolveStepsForCategory(catId, allCatsMap, allSteps) {
   const cat = allCatsMap[catId];
   if (!cat) return [];
 
-  // Build ordered unique chain: [...prependCategories, catId]
-  const orderedIds = [];
+  // Build ordered unique chain: [...prependCategories, catId, ...appendCategories]
+  const orderedEntries = [];
   const seen = new Set();
   const prepends = Array.isArray(cat.prependCategories) ? cat.prependCategories : [];
   for (const pid of prepends) {
     if (pid && pid !== catId && allCatsMap[pid] && !seen.has(pid)) {
       seen.add(pid);
-      orderedIds.push(pid);
+      orderedEntries.push({ id: pid, position: "prepend" });
     }
   }
   if (!seen.has(catId)) {
     seen.add(catId);
-    orderedIds.push(catId);
+    orderedEntries.push({ id: catId, position: "self" });
+  }
+  const appends = Array.isArray(cat.appendCategories) ? cat.appendCategories : [];
+  for (const aid of appends) {
+    if (aid && aid !== catId && allCatsMap[aid] && !seen.has(aid)) {
+      seen.add(aid);
+      orderedEntries.push({ id: aid, position: "append" });
+    }
   }
 
   const collected = [];
-  for (const id of orderedIds) {
+  for (const { id, position } of orderedEntries) {
     for (const s of allSteps) {
       if (s.hidden) continue;
       if (s.category === id) {
-        collected.push({ step: s, sourceCatId: id, isPrepended: id !== catId });
+        collected.push({
+          step: s,
+          sourceCatId: id,
+          isPrepended: position === "prepend",
+          isAppended: position === "append"
+        });
       }
     }
   }
@@ -369,11 +381,12 @@ function renderSteps() {
     for (const vc of visibleCats) {
       reachableCatIds.add(vc.id);
       for (const pid of vc.prependCategories || []) reachableCatIds.add(pid);
+      for (const aid of vc.appendCategories || []) reachableCatIds.add(aid);
     }
     itemsToRender = allSteps
       .filter((s) => !s.hidden && reachableCatIds.has(s.category))
       .filter((s) => `${s.title} ${s.body} ${s.callout}`.toLowerCase().includes(q))
-      .map((s) => ({ step: s, sourceCatId: s.category, isPrepended: false }));
+      .map((s) => ({ step: s, sourceCatId: s.category, isPrepended: false, isAppended: false }));
     hasMultipleSources = true;
   } else if (activeCategory) {
     itemsToRender = resolveStepsForCategory(activeCategory, catMap, allSteps);
@@ -387,11 +400,12 @@ function renderSteps() {
   }
 
   listEl.innerHTML = itemsToRender
-    .map(({ step: s, sourceCatId, isPrepended }, idx) => {
+    .map(({ step: s, sourceCatId, isPrepended, isAppended }, idx) => {
       const cat = catMap[sourceCatId];
+      const badgeTone = isPrepended ? "amber" : isAppended ? "mint" : "cyan";
       const sourceBadge =
         cat && hasMultipleSources
-          ? `<span class="badge ${isPrepended ? "amber" : "cyan"}" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>`
+          ? `<span class="badge ${badgeTone}" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>`
           : "";
       const calloutHtml = s.callout
         ? `<div class="callout ${s.calloutType === "info" ? "info" : ""}">💡 ${escapeHtml(s.callout)}</div>`
