@@ -1,32 +1,35 @@
 import {
   applySharedChrome,
+  bindCoffeeClickTracking,
   escapeHtml,
   initThemeToggle,
   loadSiteData,
-  showToast
+  showToast,
+  trackEvent
 } from "./store.js";
 
 initThemeToggle();
 
 let siteData = null;
-let activeCategory = "all";
+let activeCategory = "";
 let searchQuery = "";
 
 function renderTabs() {
   const tabsEl = document.getElementById("categoryTabs");
   const cats = siteData?.howto?.categories || [];
-  const allBtn = `<button class="tab-pill ${activeCategory === "all" ? "active" : ""}" data-cat="all">📚 ดูทั้งหมด</button>`;
   const catBtns = cats
     .map(
       (c) =>
         `<button class="tab-pill ${activeCategory === c.id ? "active" : ""}" data-cat="${escapeHtml(c.id)}">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</button>`
     )
     .join("");
-  tabsEl.innerHTML = allBtn + catBtns;
+  tabsEl.innerHTML = catBtns;
 
   tabsEl.querySelectorAll(".tab-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
-      activeCategory = btn.getAttribute("data-cat") || "all";
+      activeCategory = btn.getAttribute("data-cat") || cats[0]?.id || "";
+      const chosen = cats.find((c) => c.id === activeCategory);
+      trackEvent("howto_tab", activeCategory, { label: chosen ? chosen.title : activeCategory });
       renderTabs();
       renderSteps();
     });
@@ -38,19 +41,20 @@ function renderSteps() {
   const catMap = Object.fromEntries(cats.map((c) => [c.id, c]));
   const headerEl = document.getElementById("categoryHeader");
   const listEl = document.getElementById("stepList");
+  const q = searchQuery.trim().toLowerCase();
 
-  if (activeCategory !== "all" && catMap[activeCategory]) {
+  if (!q && activeCategory && catMap[activeCategory]) {
     const c = catMap[activeCategory];
     headerEl.innerHTML = `<h2 style="font-size:15.5px;">${escapeHtml(c.icon || "")} ${escapeHtml(c.title)}</h2><p style="color:var(--muted);font-size:11.5px;">${escapeHtml(c.description || "")}</p>`;
   } else {
     headerEl.innerHTML = "";
   }
 
-  const q = searchQuery.trim().toLowerCase();
   const steps = (siteData?.howto?.steps || []).filter((s) => {
-    if (activeCategory !== "all" && s.category !== activeCategory) return false;
-    if (!q) return true;
-    return `${s.title} ${s.body} ${s.callout}`.toLowerCase().includes(q);
+    if (q) {
+      return `${s.title} ${s.body} ${s.callout}`.toLowerCase().includes(q);
+    }
+    return !activeCategory || s.category === activeCategory;
   });
 
   if (steps.length === 0) {
@@ -75,7 +79,7 @@ function renderSteps() {
         <article class="glass-card step-card">
           <div class="step-num">${idx + 1}</div>
           <div class="step-body">
-            ${cat && activeCategory === "all" ? `<span class="badge" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>` : ""}
+            ${cat && q ? `<span class="badge" style="margin-bottom:6px;">${escapeHtml(cat.icon || "")} ${escapeHtml(cat.title)}</span>` : ""}
             <h3>${escapeHtml(s.title)}</h3>
             <p>${escapeHtml(s.body).replaceAll("\n", "<br/>")}</p>
             ${calloutHtml}
@@ -116,13 +120,25 @@ async function main() {
   const params = new URLSearchParams(window.location.search);
   const tab = params.get("tab");
 
-  const { data } = await loadSiteData();
+  const { data, source } = await loadSiteData();
   siteData = data;
   applySharedChrome(data.site);
+  bindCoffeeClickTracking("How-To");
 
-  const validCats = new Set((data.howto?.categories || []).map((c) => c.id));
+  const cats = data.howto?.categories || [];
+  const validCats = new Set(cats.map((c) => c.id));
   if (tab && validCats.has(tab)) {
     activeCategory = tab;
+  } else {
+    activeCategory = cats[0]?.id || "";
+  }
+
+  if (source === "api") {
+    trackEvent("page_view", "/how-to.html", { label: "คู่มือ How-To" });
+    const initCat = cats.find((c) => c.id === activeCategory);
+    if (activeCategory) {
+      trackEvent("howto_tab", activeCategory, { label: initCat ? initCat.title : activeCategory });
+    }
   }
 
   document.getElementById("howtoSearch").addEventListener("input", (e) => {

@@ -1,6 +1,7 @@
 import {
   PLATFORM_LABELS,
   applySharedChrome,
+  bindCoffeeClickTracking,
   detectUserPlatform,
   escapeHtml,
   formatBytes,
@@ -8,7 +9,8 @@ import {
   getActiveRelease,
   initThemeToggle,
   loadSiteData,
-  showToast
+  showToast,
+  trackEvent
 } from "./store.js";
 
 initThemeToggle();
@@ -20,7 +22,14 @@ const HOWTO_TAB_MAP = {
   android_media: "prepare"
 };
 
-function renderDetectedCard(data) {
+function resolveDownloadHref(platform, rel, source) {
+  if (source === "api") {
+    return `/api/download/${encodeURIComponent(platform)}`;
+  }
+  return rel.downloadUrl;
+}
+
+function renderDetectedCard(data, source) {
   const platform = detectUserPlatform();
   const meta = PLATFORM_LABELS[platform];
   const rel = getActiveRelease(data, platform);
@@ -50,12 +59,11 @@ function renderDetectedCard(data) {
   verEl.textContent = `เวอร์ชัน: v${rel.version}`;
   sizeEl.textContent = `ขนาด: ${formatBytes(rel.sizeBytes, true)}`;
 
-  dlBtn.href = rel.downloadUrl;
-  dlBtn.setAttribute("download", rel.fileName || "");
+  dlBtn.href = resolveDownloadHref(platform, rel, source);
   dlBtn.textContent = `⬇️ ดาวน์โหลด ${rel.fileName}`;
 }
 
-function renderDownloadGrid(data) {
+function renderDownloadGrid(data, source) {
   const grid = document.getElementById("downloadGrid");
   const order = ["macos", "windows", "android_installer", "android_media"];
 
@@ -81,8 +89,9 @@ function renderDownloadGrid(data) {
         ? `<span class="badge mint">v${escapeHtml(rel.version)} • พร้อมโหลด</span>`
         : `<span class="badge amber">v${escapeHtml(rel.version)} • รออัปโหลด</span>`;
 
+      const dlHref = resolveDownloadHref(platform, rel, source);
       const actionHtml = isReady
-        ? `<a class="btn btn-primary" href="${escapeHtml(rel.downloadUrl)}" download="${escapeHtml(rel.fileName)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
+        ? `<a class="btn btn-primary" href="${escapeHtml(dlHref)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
         : `<button class="btn" disabled>⏳ กำลังเตรียมไฟล์</button>`;
 
       return `
@@ -102,28 +111,12 @@ function renderDownloadGrid(data) {
           </div>
           <div class="dl-card-actions">
             ${actionHtml}
-            <div style="display:flex;gap:6px;">
-              <a class="btn btn-sm" style="flex:1;" href="./how-to.html?tab=${howtoTab}">📖 วิธีติดตั้ง</a>
-              <button class="btn btn-sm copy-link-btn" data-url="${escapeHtml(rel.downloadUrl)}" ${isReady ? "" : "disabled"}>🔗 คัดลอกลิงก์</button>
-            </div>
+            <a class="btn btn-sm" href="./how-to.html?tab=${howtoTab}">📖 วิธีติดตั้ง</a>
           </div>
         </article>
       `;
     })
     .join("");
-
-  grid.querySelectorAll(".copy-link-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const raw = btn.getAttribute("data-url") || "";
-      const fullUrl = raw.startsWith("http") ? raw : new URL(raw, window.location.origin).href;
-      try {
-        await navigator.clipboard.writeText(fullUrl);
-        showToast("คัดลอกลิงก์ดาวน์โหลดแล้ว");
-      } catch {
-        showToast(fullUrl);
-      }
-    });
-  });
 }
 
 function renderFeatures(site) {
@@ -174,12 +167,16 @@ function renderHeroAndSections(site) {
 }
 
 async function main() {
-  const { data } = await loadSiteData();
+  const { data, source } = await loadSiteData();
   applySharedChrome(data.site);
   renderHeroAndSections(data.site);
-  renderDetectedCard(data);
-  renderDownloadGrid(data);
+  renderDetectedCard(data, source);
+  renderDownloadGrid(data, source);
   renderFeatures(data.site);
+  bindCoffeeClickTracking("หน้าแรก");
+  if (source === "api") {
+    trackEvent("page_view", "/index.html", { label: "หน้าแรก (ดาวน์โหลด)" });
+  }
 }
 
 main().catch((err) => {

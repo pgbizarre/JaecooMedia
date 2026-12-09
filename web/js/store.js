@@ -126,3 +126,36 @@ export function escapeHtml(str) {
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 }
+
+export function trackEvent(eventType, target, extra = {}) {
+  try {
+    const payload = JSON.stringify({
+      eventType,
+      target,
+      label: extra.label || target,
+      version: extra.version || "",
+      meta: extra.meta || null
+    });
+    if (navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: "application/json" });
+      navigator.sendBeacon("/api/track", blob);
+    } else {
+      fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true
+      }).catch(() => {});
+    }
+  } catch (_) {}
+}
+
+export function bindCoffeeClickTracking(fromPage = "site") {
+  document.querySelectorAll('a[href*="coffee.html"]').forEach((a) => {
+    a.addEventListener("click", () => {
+      trackEvent("coffee_click", `from:${fromPage}`, {
+        label: `กดปุ่ม Buy Me a Coffee (จาก ${fromPage})`
+      });
+    });
+  });
+}

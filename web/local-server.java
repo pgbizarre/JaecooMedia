@@ -7,7 +7,10 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,6 +29,7 @@ class LocalServer {
     private static Path storageRoot;
     private static Path defaultDataFile;
     private static Path localDataFile;
+    private static final List<Map<String, String>> LOCAL_EVENTS = new CopyOnWriteArrayList<>();
 
     public static void main(String[] args) throws Exception {
         Path cwd = Paths.get("").toAbsolutePath().normalize();
@@ -49,6 +53,8 @@ class LocalServer {
         server.setExecutor(Executors.newFixedThreadPool(8));
 
         server.createContext("/api/admin/auth", LocalServer::handleAuth);
+        server.createContext("/api/admin/analytics", LocalServer::handleAnalytics);
+        server.createContext("/api/track", LocalServer::handleTrack);
         server.createContext("/api/site", LocalServer::handleSite);
         server.createContext("/api/upload-multipart", LocalServer::handleMultipart);
         server.createContext("/api/upload", LocalServer::handleUpload);
@@ -99,6 +105,7 @@ class LocalServer {
             }
             byte[] body = ex.getRequestBody().readAllBytes();
             Files.write(localDataFile, body);
+            recordLocalEvent(ex, "admin_edit", "site_config", "Admin บันทึกการตั้งค่า", "");
             sendJson(ex, 200, "{\"ok\":true}");
             return;
         }
@@ -221,8 +228,120 @@ class LocalServer {
         serveFileDownload(ex, file, !key.startsWith("images/"));
     }
 
+    private static void handleTrack(HttpExchange ex) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+            sendJson(ex, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+        String raw = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String type = extractJsonStr(raw, "eventType", "page_view");
+        String target = extractJsonStr(raw, "target", "/");
+        String label = extractJsonStr(raw, "label", target);
+        String version = extractJsonStr(raw, "version", "");
+        recordLocalEvent(ex, type, target, label, version);
+        sendJson(ex, 200, "{\"ok\":true,\"engine\":\"local\"}");
+    }
+
+    private static void recordLocalEvent(HttpExchange ex, String type, String target, String label, String version) {
+        ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Bangkok"));
+        String ua = Optional.ofNullable(ex.getRequestHeaders().getFirst("User-Agent")).orElse("").toLowerCase(Locale.ROOT);
+        String os = ua.contains("iphone") || ua.contains("ipad") ? "iOS"
+            : ua.contains("android") ? "Android"
+            : ua.contains("windows") ? "Windows"
+            : ua.contains("mac") ? "macOS" : "Other";
+        Map<String, String> ev = new LinkedHashMap<>();
+        ev.put("id", String.valueOf(System.currentTimeMillis()));
+        ev.put("created_at", Instant.now().toString());
+        ev.put("day", now.format(DateTimeFormatter.ISO_LOCAL_DATE));
+        ev.put("event_type", type);
+        ev.put("target", target);
+        ev.put("label", label);
+        ev.put("version", version);
+        ev.put("device_os", os);
+        ev.put("country", "TH");
+        LOCAL_EVENTS.add(0, ev);
+        if (LOCAL_EVENTS.size() > 500) LOCAL_EVENTS.remove(LOCAL_EVENTS.size() - 1);
+    }
+
+    private static void handleAnalytics(HttpExchange ex) throws IOException {
+        if (!isAuthorized(ex)) {
+            sendJson(ex, 401, "{\"error\":\"Unauthorized\"}");
+            return;
+        }
+        Map<String, String> q = parseQuery(ex.getRequestURI().getRawQuery());
+        String mode = q.getOrDefault("mode", "30d");
+        String today = ZonedDateTime.now(ZoneId.of("Asia/Bangkok")).format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String year = today.substring(0, 4);
+
+        int downloads = 0, views = 0, coffeeViews = 0, coffeeClicks = 0;
+        Map<String, Integer> platforms = new LinkedHashMap<>();
+        platforms.put("macos", 0); platforms.put("windows", 0);
+        platforms.put("android_installer", 0); platforms.put("android_media", 0);
+        Map<String, int[]> byDay = new TreeMap<>();
+
+        StringBuilder logsSb = new StringBuilder("[");
+        boolean firstLog = true;
+        for (Map<String, String> e : LOCAL_EVENTS) {
+            String et = e.get("event_type");
+            String day = e.get("day");
+            int[] arr = byDay.computeIfAbsent(day, k -> new int[3]);
+            if ("download".equals(et)) {
+                downloads++; arr[0]++;
+                platforms.merge(e.get("target"), 1, Integer::sum);
+            } else if ("page_view".equals(et)) {
+                views++; arr[1]++;
+            } else if ("coffee_view".equals(et)) {
+                coffeeViews++; arr[2]++;
+            } else if ("coffee_click".equals(et)) {
+                coffeeClicks++;
+            }
+            if (!firstLog) logsSb.append(",");
+            firstLog = false;
+            logsSb.append(String.format(
+                "{\"id\":%s,\"created_at\":\"%s\",\"day\":\"%s\",\"event_type\":\"%s\",\"target\":\"%s\",\"label\":\"%s\",\"version\":\"%s\",\"device_os\":\"%s\",\"country\":\"%s\"}",
+                e.get("id"), escapeJson(e.get("created_at")), escapeJson(day), escapeJson(et),
+                escapeJson(e.get("target")), escapeJson(e.get("label")), escapeJson(e.get("version")),
+                escapeJson(e.get("device_os")), escapeJson(e.get("country"))
+            ));
+        }
+        logsSb.append("]");
+
+        StringBuilder tlSb = new StringBuilder("[");
+        boolean firstTl = true;
+        for (var entry : byDay.entrySet()) {
+            if (!firstTl) tlSb.append(",");
+            firstTl = false;
+            int[] v = entry.getValue();
+            tlSb.append(String.format("{\"period\":\"%s\",\"downloads\":%d,\"pageViews\":%d,\"coffee\":%d}",
+                entry.getKey(), v[0], v[1], v[2]));
+        }
+        tlSb.append("]");
+
+        double conv = views > 0 ? Math.round((downloads * 1000.0) / views) / 10.0 : 0.0;
+        double cfRate = views > 0 ? Math.round((coffeeViews * 1000.0) / views) / 10.0 : 0.0;
+
+        String json = String.format(Locale.ROOT,
+            "{\"engine\":\"local\",\"range\":{\"mode\":\"%s\",\"startDay\":\"%s\",\"endDay\":\"%s\",\"activeGranularity\":\"day\"}," +
+            "\"availableYears\":[\"%s\"],\"growth\":{\"downloads\":null,\"pageViews\":null,\"coffeeViews\":null}," +
+            "\"summary\":{\"kpi\":{\"downloads\":%d,\"pageViews\":%d,\"coffeeViews\":%d,\"coffeeClicks\":%d,\"adminEdits\":0,\"conversionRate\":%.1f,\"coffeeRate\":%.1f}," +
+            "\"platforms\":{\"macos\":%d,\"windows\":%d,\"android_installer\":%d,\"android_media\":%d}," +
+            "\"devices\":{},\"coffeeDevices\":{},\"countries\":{\"TH\":%d},\"pages\":{},\"howtoTabs\":{},\"versions\":{},\"timeline\":%s}," +
+            "\"logs\":%s}",
+            escapeJson(mode), today, today, year, downloads, views, coffeeViews, coffeeClicks, conv, cfRate,
+            platforms.get("macos"), platforms.get("windows"), platforms.get("android_installer"), platforms.get("android_media"),
+            LOCAL_EVENTS.size(), tlSb, logsSb
+        );
+        sendJson(ex, 200, json);
+    }
+
+    private static String extractJsonStr(String raw, String key, String defVal) {
+        Matcher m = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"").matcher(raw);
+        return m.find() ? m.group(1) : defVal;
+    }
+
     private static void handleDownload(HttpExchange ex) throws IOException {
         String platform = ex.getRequestURI().getPath().replaceFirst("^/api/download/", "");
+        recordLocalEvent(ex, "download", platform, "Download " + platform, "1.0.0");
         Path dataFile = Files.exists(localDataFile) ? localDataFile : defaultDataFile;
         String json = Files.readString(dataFile);
 

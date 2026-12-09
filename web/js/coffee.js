@@ -3,7 +3,8 @@ import {
   escapeHtml,
   initThemeToggle,
   loadSiteData,
-  showToast
+  showToast,
+  trackEvent
 } from "./store.js";
 
 initThemeToggle();
@@ -15,8 +16,12 @@ const DEFAULT_BENEFITS = [
 ];
 
 async function main() {
-  const { data } = await loadSiteData();
+  const { data, source } = await loadSiteData();
   applySharedChrome(data.site);
+  if (source === "api") {
+    trackEvent("coffee_view", "/coffee.html", { label: "เข้าชมหน้า Buy Me a Coffee" });
+    trackEvent("page_view", "/coffee.html", { label: "Buy Me a Coffee" });
+  }
 
   const sup = data.site?.support || {};
 

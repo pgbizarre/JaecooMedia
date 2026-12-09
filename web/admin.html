@@ -58,7 +58,8 @@
     <!-- Admin Workspace -->
     <section id="adminWorkspace" class="admin-shell" style="display:none;">
       <aside class="glass-card admin-sidebar">
-        <button class="admin-nav-btn active" data-panel="content">📝 ข้อความหน้าเว็บ</button>
+        <button class="admin-nav-btn active" data-panel="dashboard">📊 Dashboard &amp; สถิติ</button>
+        <button class="admin-nav-btn" data-panel="content">📝 ข้อความหน้าเว็บ</button>
         <button class="admin-nav-btn" data-panel="coffee">☕ หน้า Buy Me a Coffee</button>
         <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To &amp; FAQ</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
@@ -68,8 +69,189 @@
       </aside>
 
       <div class="glass-card admin-panel">
+        <!-- Panel 0 (Default): Executive Analytics & Log Dashboard -->
+        <div id="panel-dashboard" class="admin-tab-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:17px;">📊 Executive Dashboard &amp; สถิติการใช้งาน</h2>
+              <p id="dashRangeLabel" style="color:var(--muted);font-size:11px;">กำลังโหลดข้อมูลสถิติ...</p>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span id="analyticsEngineBadge" class="badge cyan">กำลังตรวจสอบ DB...</span>
+              <button type="button" id="dashRefreshBtn" class="btn btn-sm">🔄 รีเฟรช</button>
+              <button type="button" id="dashExportCsvBtn" class="btn btn-cyan btn-sm">📥 Export CSV</button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="glass-card dash-toolbar">
+            <div class="dash-preset-group">
+              <button type="button" class="dash-preset-btn" data-mode="all">รวมทั้งหมด</button>
+              <button type="button" class="dash-preset-btn" data-mode="today">วันนี้</button>
+              <button type="button" class="dash-preset-btn" data-mode="7d">7 วันล่าสุด</button>
+              <button type="button" class="dash-preset-btn active" data-mode="30d">30 วันล่าสุด</button>
+              <button type="button" class="dash-preset-btn" data-mode="month">รายเดือน</button>
+              <button type="button" class="dash-preset-btn" data-mode="year">รายปี</button>
+              <button type="button" class="dash-preset-btn" data-mode="custom">กำหนดช่วงเอง</button>
+            </div>
+
+            <div class="dash-preset-group">
+              <span style="font-size:10px;color:var(--muted);">แกนกราฟ:</span>
+              <button type="button" class="dash-preset-btn dash-gran-btn active" data-gran="">อัตโนมัติ</button>
+              <button type="button" class="dash-preset-btn dash-gran-btn" data-gran="day">รายวัน</button>
+              <button type="button" class="dash-preset-btn dash-gran-btn" data-gran="month">รายเดือน</button>
+              <button type="button" class="dash-preset-btn dash-gran-btn" data-gran="year">รายปี</button>
+            </div>
+          </div>
+
+          <div class="dash-subcontrols">
+            <div id="dashMonthWrap" style="display:none;gap:6px;align-items:center;">
+              <span style="font-size:11px;color:var(--muted);">เดือน:</span>
+              <select id="dashMonthSelect" class="select" style="width:auto;"></select>
+            </div>
+            <div id="dashYearWrap" style="display:none;gap:6px;align-items:center;">
+              <span style="font-size:11px;color:var(--muted);">ปี:</span>
+              <select id="dashYearSelect" class="select" style="width:auto;"></select>
+            </div>
+            <div id="dashCustomWrap" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span style="font-size:11px;color:var(--muted);">ตั้งแต่:</span>
+              <input id="dashStartDate" class="input" type="date" style="width:auto;" />
+              <span style="font-size:11px;color:var(--muted);">ถึง:</span>
+              <input id="dashEndDate" class="input" type="date" style="width:auto;" />
+              <button type="button" id="dashApplyCustomBtn" class="btn btn-primary btn-sm">ดูช่วงนี้</button>
+            </div>
+          </div>
+
+          <!-- 5 Executive KPI Cards -->
+          <div class="kpi-grid">
+            <div class="glass-card kpi-card">
+              <div class="kpi-label"><span>📥 ยอดดาวน์โหลดรวม</span></div>
+              <div class="kpi-value" id="kpiDownloads">0</div>
+              <div class="kpi-meta" id="kpiDownloadsGrowth"></div>
+            </div>
+            <div class="glass-card kpi-card">
+              <div class="kpi-label"><span>👀 ยอดเข้าชมเว็บ</span></div>
+              <div class="kpi-value" id="kpiViews">0</div>
+              <div class="kpi-meta" id="kpiViewsGrowth"></div>
+            </div>
+            <div class="glass-card kpi-card kpi-coffee">
+              <div class="kpi-label"><span>☕ เข้าหน้า Buy Me a Coffee</span></div>
+              <div class="kpi-value" id="kpiCoffee" style="color:#fbbf24;">0</div>
+              <div class="kpi-meta" id="kpiCoffeeMeta"></div>
+            </div>
+            <div class="glass-card kpi-card">
+              <div class="kpi-label"><span>🎯 อัตราการดาวน์โหลด</span></div>
+              <div class="kpi-value" id="kpiConversion">0%</div>
+              <div class="kpi-meta" id="kpiConversionMeta">-</div>
+            </div>
+            <div class="glass-card kpi-card">
+              <div class="kpi-label"><span>🏆 แพลตฟอร์มยอดนิยม</span></div>
+              <div class="kpi-value" id="kpiTopPlatform" style="font-size:15px;margin-top:4px;">-</div>
+              <div class="kpi-meta" id="kpiTopPlatformMeta">-</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="dash-charts-row">
+            <div class="glass-card dash-card">
+              <div class="dash-card-head">
+                <h3>📈 แนวโน้มผู้เข้าชม ดาวน์โหลด &amp; Buy Me a Coffee</h3>
+              </div>
+              <div class="chart-legend">
+                <span><span class="legend-dot" style="background:#06b6d4;"></span>ยอดเข้าชม (เส้น)</span>
+                <span><span class="legend-dot" style="background:#7c3aed;"></span>ยอดดาวน์โหลด (แท่งม่วง)</span>
+                <span><span class="legend-dot" style="background:#f59e0b;"></span>เข้าหน้า Buy Me a Coffee (แท่งทอง)</span>
+              </div>
+              <div class="svg-chart-wrap" id="trendChartWrap"></div>
+            </div>
+
+            <div class="glass-card dash-card">
+              <div class="dash-card-head">
+                <h3>🍩 สัดส่วนดาวน์โหลดตามระบบ</h3>
+              </div>
+              <div id="platformDonutWrap"></div>
+            </div>
+          </div>
+
+          <!-- Insights Row (Including Dedicated Buy Me a Coffee Card) -->
+          <div class="dash-insights-row">
+            <div class="glass-card dash-card coffee-stats-card">
+              <div class="dash-card-head">
+                <h3>☕ สถิติ Buy Me a Coffee โดยเฉพาะ</h3>
+                <span class="badge amber">Support</span>
+              </div>
+              <div class="coffee-mini-grid">
+                <div class="coffee-mini-box">
+                  <div class="coffee-mini-val" id="coffeeStatViews">0</div>
+                  <div style="font-size:9.5px;color:var(--muted);">เปิดหน้า Coffee</div>
+                </div>
+                <div class="coffee-mini-box">
+                  <div class="coffee-mini-val" id="coffeeStatClicks">0</div>
+                  <div style="font-size:9.5px;color:var(--muted);">กดปุ่มเมนู</div>
+                </div>
+                <div class="coffee-mini-box">
+                  <div class="coffee-mini-val" id="coffeeStatRate">0%</div>
+                  <div style="font-size:9.5px;color:var(--muted);">สัดส่วนผู้ชม</div>
+                </div>
+              </div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">อุปกรณ์ที่เข้าหน้า Coffee</div>
+              <div id="coffeeDevicesBars"></div>
+            </div>
+
+            <div class="glass-card dash-card">
+              <div class="dash-card-head">
+                <h3>📖 หน้า &amp; เวอร์ชันยอดนิยม</h3>
+              </div>
+              <div id="topPagesBars" style="margin-bottom:12px;"></div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">ยอดโหลดตามเวอร์ชัน</div>
+              <div id="topVersionsBars"></div>
+            </div>
+
+            <div class="glass-card dash-card">
+              <div class="dash-card-head">
+                <h3>📱 อุปกรณ์ &amp; พื้นที่ผู้ใช้งาน</h3>
+              </div>
+              <div id="topDevicesBars" style="margin-bottom:12px;"></div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">ประเทศ / พื้นที่</div>
+              <div id="topCountriesBars"></div>
+            </div>
+          </div>
+
+          <!-- Activity & Audit Log Table -->
+          <div class="glass-card dash-card">
+            <div class="dash-card-head">
+              <h3>🧾 บันทึกประวัติการใช้งานล่าสุด (Activity &amp; Download Log)</h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <select id="dashLogTypeFilter" class="select" style="width:auto;">
+                  <option value="all">ทุกเหตุการณ์</option>
+                  <option value="download">📥 เฉพาะการดาวน์โหลด</option>
+                  <option value="coffee">☕ เฉพาะ Buy Me a Coffee</option>
+                  <option value="page_view">👀 เฉพาะการเข้าชมหน้าเว็บ</option>
+                  <option value="howto_tab">📖 เฉพาะแท็บ How-To</option>
+                  <option value="admin_edit">⚙️ เฉพาะ Admin แก้ไข</option>
+                </select>
+                <input id="dashLogSearch" class="input" style="width:170px;" type="search" placeholder="🔍 ค้นหาไฟล์ / OS..." />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วัน-เวลา</th>
+                    <th>เหตุการณ์</th>
+                    <th>รายละเอียด / เวอร์ชัน</th>
+                    <th>อุปกรณ์</th>
+                    <th>ประเทศ</th>
+                  </tr>
+                </thead>
+                <tbody id="analyticsLogsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Panel 1: Site Content -->
-        <div id="panel-content" class="admin-tab-panel">
+        <div id="panel-content" class="admin-tab-panel" style="display:none;">
           <h2 style="font-size:16px;margin-bottom:4px;">แก้ไขข้อความบนหน้าเว็บ</h2>
           <p style="color:var(--muted);font-size:11.5px;margin-bottom:14px;">
             แก้ไขเสร็จแล้วกดปุ่ม "💾 บันทึกการเปลี่ยนแปลง" มุมขวาบนเพื่ออัปเดตหน้าเว็บทันที

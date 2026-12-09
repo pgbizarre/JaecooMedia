@@ -1,7 +1,8 @@
 import { readSiteData } from "../_shared.js";
+import { recordEvent } from "../_analytics.js";
 
 export async function onRequestGet(context) {
-  const { params, request } = context;
+  const { params, request, env } = context;
   const platform = params.platform;
   const data = await readSiteData(context);
 
@@ -14,12 +15,23 @@ export async function onRequestGet(context) {
     return new Response("No active installer available for this platform yet.", { status: 404 });
   }
 
-  // Avoid self-redirect loop if downloadUrl still points to /api/download/<platform>
   if (item.downloadUrl === `/api/download/${platform}`) {
     return new Response(
-      "Installer binary has not been uploaded to R2 or linked to an external URL yet. Please upload via /admin.",
+      "Installer binary has not been uploaded or linked to an external URL yet. Please configure via /admin.",
       { status: 404 }
     );
+  }
+
+  // Record download analytics on the server before redirecting (100% accurate even with AdBlockers)
+  try {
+    await recordEvent(env, request, {
+      eventType: "download",
+      target: platform,
+      label: item.fileName || item.label || platform,
+      version: item.version || ""
+    });
+  } catch (err) {
+    console.error("Failed to record download event:", err);
   }
 
   const target = item.downloadUrl.startsWith("http")

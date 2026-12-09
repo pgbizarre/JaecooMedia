@@ -1,0 +1,420 @@
+// Shared Analytics Engine: Supports Cloudflare D1 (JAECOO_DB) with automatic JAECOO_KV fallback.
+
+const KV_INDEX_KEY = "analytics_months_v1";
+const KV_LOGS_KEY = "analytics_recent_logs_v1";
+
+let d1Initialized = false;
+
+export function getBangkokDateParts(date = new Date()) {
+  // Shift to Asia/Bangkok (UTC+7)
+  const bkk = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const iso = bkk.toISOString();
+  const day = iso.slice(0, 10); // YYYY-MM-DD
+  const month = iso.slice(0, 7); // YYYY-MM
+  const year = iso.slice(0, 4); // YYYY
+  return { day, month, year, createdAt: date.toISOString() };
+}
+
+export function detectDeviceOs(ua = "") {
+  const s = String(ua).toLowerCase();
+  if (s.includes("iphone") || s.includes("ipad") || s.includes("ipod")) return "iOS";
+  if (s.includes("android")) return "Android";
+  if (s.includes("windows")) return "Windows";
+  if (s.includes("macintosh") || s.includes("mac os")) return "macOS";
+  if (s.includes("linux")) return "Linux";
+  return "Other";
+}
+
+export function getCountryFromRequest(request) {
+  return (
+    request?.cf?.country ||
+    request?.headers?.get("CF-IPCountry") ||
+    "TH"
+  );
+}
+
+async function ensureD1Schema(db) {
+  if (d1Initialized) return;
+  await db.batch([
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS daily_stats (
+        day TEXT NOT NULL,
+        month TEXT NOT NULL,
+        year TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        target TEXT NOT NULL,
+        version TEXT NOT NULL DEFAULT '',
+        device_os TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, event_type, target, version, device_os, country)
+      )
+    `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS event_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        day TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        target TEXT NOT NULL,
+        label TEXT NOT NULL DEFAULT '',
+        version TEXT NOT NULL DEFAULT '',
+        device_os TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        meta TEXT NOT NULL DEFAULT ''
+      )
+    `),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_logs_day ON event_logs(day DESC, id DESC)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_ym ON daily_stats(year, month, day)`)
+  ]);
+  d1Initialized = true;
+}
+
+export async function recordEvent(env, request, event) {
+  const { day, month, year, createdAt } = getBangkokDateParts();
+  const eventType = String(event.eventType || "page_view").slice(0, 40);
+  const target = String(event.target || "/").slice(0, 120);
+  const label = String(event.label || target).slice(0, 160);
+  const version = String(event.version || "").slice(0, 40);
+  const deviceOs = String(
+    event.deviceOs || detectDeviceOs(request?.headers?.get("User-Agent") || "")
+  ).slice(0, 32);
+  const country = String(event.country || getCountryFromRequest(request)).slice(0, 8);
+  const meta = event.meta ? JSON.stringify(event.meta).slice(0, 300) : "";
+
+  if (env.JAECOO_DB) {
+    try {
+      await ensureD1Schema(env.JAECOO_DB);
+      await env.JAECOO_DB.batch([
+        env.JAECOO_DB.prepare(`
+          INSERT INTO daily_stats (day, month, year, event_type, target, version, device_os, country, count)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+          ON CONFLICT(day, event_type, target, version, device_os, country)
+          DO UPDATE SET count = count + 1
+        `).bind(day, month, year, eventType, target, version, deviceOs, country),
+        env.JAECOO_DB.prepare(`
+          INSERT INTO event_logs (created_at, day, event_type, target, label, version, device_os, country, meta)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(createdAt, day, eventType, target, label, version, deviceOs, country, meta)
+      ]);
+      return { engine: "d1" };
+    } catch (err) {
+      console.error("D1 recordEvent failed, falling back to KV:", err);
+    }
+  }
+
+  if (env.JAECOO_KV) {
+    const monthKey = `analytics_m_${month}`;
+    const rawMonth = await env.JAECOO_KV.get(monthKey);
+    const bucket = rawMonth ? JSON.parse(rawMonth) : { month, rows: {} };
+    const rowKey = `${day}|${eventType}|${target}|${version}|${deviceOs}|${country}`;
+    if (!bucket.rows[rowKey]) {
+      bucket.rows[rowKey] = {
+        day,
+        month,
+        year,
+        event_type: eventType,
+        target,
+        version,
+        device_os: deviceOs,
+        country,
+        count: 0
+      };
+    }
+    bucket.rows[rowKey].count += 1;
+    await env.JAECOO_KV.put(monthKey, JSON.stringify(bucket));
+
+    const rawIdx = await env.JAECOO_KV.get(KV_INDEX_KEY);
+    const months = rawIdx ? JSON.parse(rawIdx) : [];
+    if (!months.includes(month)) {
+      months.push(month);
+      months.sort();
+      await env.JAECOO_KV.put(KV_INDEX_KEY, JSON.stringify(months));
+    }
+
+    const rawLogs = await env.JAECOO_KV.get(KV_LOGS_KEY);
+    const logs = rawLogs ? JSON.parse(rawLogs) : [];
+    logs.unshift({
+      id: Date.now(),
+      created_at: createdAt,
+      day,
+      event_type: eventType,
+      target,
+      label,
+      version,
+      device_os: deviceOs,
+      country,
+      meta
+    });
+    if (logs.length > 250) logs.length = 250;
+    await env.JAECOO_KV.put(KV_LOGS_KEY, JSON.stringify(logs));
+    return { engine: "kv" };
+  }
+
+  return { engine: "none" };
+}
+
+function addDays(dayStr, delta) {
+  const d = new Date(`${dayStr}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+export function resolveDateRange(params) {
+  const { day: today, month: curMonth, year: curYear } = getBangkokDateParts();
+  const mode = params.get("mode") || "30d";
+
+  if (mode === "all") {
+    return { mode, startDay: "2020-01-01", endDay: "2099-12-31", prevStart: null, prevEnd: null, granularity: "month" };
+  }
+  if (mode === "today") {
+    const prev = addDays(today, -1);
+    return { mode, startDay: today, endDay: today, prevStart: prev, prevEnd: prev, granularity: "day" };
+  }
+  if (mode === "7d") {
+    const startDay = addDays(today, -6);
+    return { mode, startDay, endDay: today, prevStart: addDays(startDay, -7), prevEnd: addDays(startDay, -1), granularity: "day" };
+  }
+  if (mode === "30d") {
+    const startDay = addDays(today, -29);
+    return { mode, startDay, endDay: today, prevStart: addDays(startDay, -30), prevEnd: addDays(startDay, -1), granularity: "day" };
+  }
+  if (mode === "month") {
+    const y = Number(params.get("year") || curYear);
+    const m = Number(params.get("month") || curMonth.slice(5, 7));
+    const mm = String(m).padStart(2, "0");
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const startDay = `${y}-${mm}-01`;
+    const endDay = `${y}-${mm}-${String(lastDay).padStart(2, "0")}`;
+
+    const prevDate = new Date(Date.UTC(y, m - 2, 1));
+    const py = prevDate.getUTCFullYear();
+    const pm = prevDate.getUTCMonth() + 1;
+    const pLast = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+    const prevStart = `${py}-${String(pm).padStart(2, "0")}-01`;
+    const prevEnd = `${py}-${String(pm).padStart(2, "0")}-${String(pLast).padStart(2, "0")}`;
+    return { mode, startDay, endDay, prevStart, prevEnd, granularity: "day" };
+  }
+  if (mode === "year") {
+    const y = Number(params.get("year") || curYear);
+    return {
+      mode,
+      startDay: `${y}-01-01`,
+      endDay: `${y}-12-31`,
+      prevStart: `${y - 1}-01-01`,
+      prevEnd: `${y - 1}-12-31`,
+      granularity: "month"
+    };
+  }
+  // Custom range
+  const startDay = params.get("start") || addDays(today, -29);
+  const endDay = params.get("end") || today;
+  const diffDays = Math.max(1, Math.round((new Date(endDay) - new Date(startDay)) / 86400000) + 1);
+  const granularity = diffDays <= 45 ? "day" : diffDays <= 400 ? "month" : "year";
+  return {
+    mode: "custom",
+    startDay,
+    endDay,
+    prevStart: addDays(startDay, -diffDays),
+    prevEnd: addDays(startDay, -1),
+    granularity
+  };
+}
+
+function summarizeRows(rows, granularityOverride, defaultGranularity) {
+  const gran = granularityOverride || defaultGranularity || "day";
+  let downloads = 0;
+  let pageViews = 0;
+  let coffeeViews = 0;
+  let coffeeClicks = 0;
+  let adminEdits = 0;
+
+  const platforms = { macos: 0, windows: 0, android_installer: 0, android_media: 0 };
+  const devices = {};
+  const coffeeDevices = {};
+  const countries = {};
+  const pages = {};
+  const howtoTabs = {};
+  const versions = {};
+  const timelineMap = {};
+
+  for (const r of rows) {
+    const c = Number(r.count || 0);
+    const et = r.event_type;
+    const period = gran === "year" ? r.year : gran === "month" ? r.month : r.day;
+
+    if (!timelineMap[period]) {
+      timelineMap[period] = { period, downloads: 0, pageViews: 0, coffee: 0 };
+    }
+
+    if (et === "download") {
+      downloads += c;
+      timelineMap[period].downloads += c;
+      if (platforms[r.target] !== undefined) {
+        platforms[r.target] += c;
+      } else {
+        platforms[r.target] = (platforms[r.target] || 0) + c;
+      }
+      if (r.version) {
+        const vk = `${r.target} • v${r.version}`;
+        versions[vk] = (versions[vk] || 0) + c;
+      }
+    } else if (et === "page_view") {
+      pageViews += c;
+      timelineMap[period].pageViews += c;
+      pages[r.target] = (pages[r.target] || 0) + c;
+    } else if (et === "coffee_view") {
+      coffeeViews += c;
+      timelineMap[period].coffee += c;
+      if (r.device_os) coffeeDevices[r.device_os] = (coffeeDevices[r.device_os] || 0) + c;
+    } else if (et === "coffee_click") {
+      coffeeClicks += c;
+    } else if (et === "howto_tab") {
+      howtoTabs[r.target] = (howtoTabs[r.target] || 0) + c;
+    } else if (et === "admin_edit") {
+      adminEdits += c;
+    }
+
+    if (et === "page_view" || et === "download" || et === "coffee_view") {
+      if (r.device_os) devices[r.device_os] = (devices[r.device_os] || 0) + c;
+      if (r.country) countries[r.country] = (countries[r.country] || 0) + c;
+    }
+  }
+
+  const timeline = Object.values(timelineMap).sort((a, b) => a.period.localeCompare(b.period));
+
+  return {
+    kpi: {
+      downloads,
+      pageViews,
+      coffeeViews,
+      coffeeClicks,
+      adminEdits,
+      conversionRate: pageViews > 0 ? Number(((downloads / pageViews) * 100).toFixed(1)) : 0,
+      coffeeRate: pageViews > 0 ? Number(((coffeeViews / pageViews) * 100).toFixed(1)) : 0
+    },
+    platforms,
+    devices,
+    coffeeDevices,
+    countries,
+    pages,
+    howtoTabs,
+    versions,
+    timeline
+  };
+}
+
+function calcGrowth(curr, prev) {
+  if (prev === null || prev === undefined) return null;
+  if (prev === 0) return curr > 0 ? 100 : 0;
+  return Number((((curr - prev) / prev) * 100).toFixed(1));
+}
+
+export async function queryAnalytics(env, searchParams) {
+  const range = resolveDateRange(searchParams);
+  const granOverride = searchParams.get("granularity") || "";
+  const logTypeFilter = searchParams.get("logType") || "all";
+  const logSearch = (searchParams.get("q") || "").trim().toLowerCase();
+  const limit = Math.min(200, Math.max(10, Number(searchParams.get("limit") || 60)));
+
+  let engine = "none";
+  let currentRows = [];
+  let prevRows = [];
+  let logs = [];
+  const yearsSet = new Set([getBangkokDateParts().year]);
+
+  if (env.JAECOO_DB) {
+    engine = "d1";
+    await ensureD1Schema(env.JAECOO_DB);
+
+    const curRes = await env.JAECOO_DB.prepare(
+      `SELECT day, month, year, event_type, target, version, device_os, country, count
+       FROM daily_stats WHERE day >= ? AND day <= ?`
+    ).bind(range.startDay, range.endDay).all();
+    currentRows = curRes.results || [];
+
+    if (range.prevStart && range.prevEnd) {
+      const prevRes = await env.JAECOO_DB.prepare(
+        `SELECT day, month, year, event_type, target, version, device_os, country, count
+         FROM daily_stats WHERE day >= ? AND day <= ?`
+      ).bind(range.prevStart, range.prevEnd).all();
+      prevRows = prevRes.results || [];
+    }
+
+    const yearsRes = await env.JAECOO_DB.prepare(`SELECT DISTINCT year FROM daily_stats ORDER BY year DESC`).all();
+    for (const y of yearsRes.results || []) {
+      if (y.year) yearsSet.add(y.year);
+    }
+
+    let logSql = `SELECT id, created_at, day, event_type, target, label, version, device_os, country, meta
+                  FROM event_logs WHERE day >= ? AND day <= ?`;
+    const binds = [range.startDay, range.endDay];
+    if (logTypeFilter && logTypeFilter !== "all") {
+      if (logTypeFilter === "coffee") {
+        logSql += ` AND event_type IN ('coffee_view', 'coffee_click')`;
+      } else {
+        logSql += ` AND event_type = ?`;
+        binds.push(logTypeFilter);
+      }
+    }
+    logSql += ` ORDER BY id DESC LIMIT ?`;
+    binds.push(limit);
+
+    const logsRes = await env.JAECOO_DB.prepare(logSql).bind(...binds).all();
+    logs = logsRes.results || [];
+  } else if (env.JAECOO_KV) {
+    engine = "kv";
+    const rawIdx = await env.JAECOO_KV.get(KV_INDEX_KEY);
+    const months = rawIdx ? JSON.parse(rawIdx) : [];
+    const allRows = [];
+
+    for (const m of months) {
+      yearsSet.add(m.slice(0, 4));
+      const raw = await env.JAECOO_KV.get(`analytics_m_${m}`);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      for (const row of Object.values(parsed.rows || {})) {
+        allRows.push(row);
+      }
+    }
+
+    currentRows = allRows.filter((r) => r.day >= range.startDay && r.day <= range.endDay);
+    if (range.prevStart && range.prevEnd) {
+      prevRows = allRows.filter((r) => r.day >= range.prevStart && r.day <= range.prevEnd);
+    }
+
+    const rawLogs = await env.JAECOO_KV.get(KV_LOGS_KEY);
+    const allLogs = rawLogs ? JSON.parse(rawLogs) : [];
+    logs = allLogs.filter((l) => {
+      if (l.day < range.startDay || l.day > range.endDay) return false;
+      if (logTypeFilter === "coffee") return l.event_type === "coffee_view" || l.event_type === "coffee_click";
+      if (logTypeFilter !== "all" && l.event_type !== logTypeFilter) return false;
+      return true;
+    }).slice(0, limit);
+  }
+
+  if (logSearch) {
+    logs = logs.filter((l) =>
+      `${l.event_type} ${l.target} ${l.label} ${l.version} ${l.device_os} ${l.country}`.toLowerCase().includes(logSearch)
+    );
+  }
+
+  const current = summarizeRows(currentRows, granOverride, range.granularity);
+  const previous = range.prevStart ? summarizeRows(prevRows, granOverride, range.granularity) : null;
+
+  return {
+    engine,
+    range: {
+      ...range,
+      activeGranularity: granOverride || range.granularity
+    },
+    availableYears: Array.from(yearsSet).sort().reverse(),
+    summary: current,
+    growth: {
+      downloads: previous ? calcGrowth(current.kpi.downloads, previous.kpi.downloads) : null,
+      pageViews: previous ? calcGrowth(current.kpi.pageViews, previous.kpi.pageViews) : null,
+      coffeeViews: previous ? calcGrowth(current.kpi.coffeeViews, previous.kpi.coffeeViews) : null
+    },
+    logs
+  };
+}

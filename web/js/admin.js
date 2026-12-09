@@ -7,6 +7,7 @@ import {
   loadSiteData,
   showToast
 } from "./store.js";
+import { initAnalyticsDashboard, refreshAnalytics } from "./analytics.js";
 
 initThemeToggle();
 
@@ -152,6 +153,9 @@ function bindTabs() {
       if (target === "backup") {
         collectContentForm();
         document.getElementById("rawJsonPreview").value = JSON.stringify(siteData, null, 2);
+      }
+      if (target === "dashboard") {
+        refreshAnalytics();
       }
     });
   });
@@ -1169,6 +1173,8 @@ function bindEvents() {
   });
 }
 
+let analyticsStarted = false;
+
 async function tryLogin(token) {
   const res = await fetch("/api/admin/auth", {
     method: "POST",
@@ -1182,6 +1188,10 @@ async function tryLogin(token) {
   document.getElementById("adminLoginCard").style.display = "none";
   document.getElementById("adminWorkspace").style.display = "grid";
   document.getElementById("saveAllBtn").style.display = "inline-flex";
+  if (!analyticsStarted) {
+    analyticsStarted = true;
+    initAnalyticsDashboard(() => adminToken);
+  }
 }
 
 async function main() {
