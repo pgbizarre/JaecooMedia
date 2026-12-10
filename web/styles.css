@@ -1416,13 +1416,183 @@ body.light .step-gallery-thumb-wrap {
   list-style: none;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.faq-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-summary-arrow {
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.faq-item[open] .faq-summary-arrow {
+  transform: rotate(180deg);
 }
 
 .faq-item p {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
   font-size: 11.5px;
   color: var(--muted);
+}
+
+/* Tips Topic Tag System (Public & Admin) */
+.tip-tag-tabs {
+  margin-bottom: 14px;
+}
+
+.tip-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(148, 163, 184, 0.18);
+  color: inherit;
+}
+
+.tab-pill.active .tip-pill-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.tip-filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(6, 182, 212, 0.1);
+  border: 1px solid rgba(6, 182, 212, 0.26);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.tip-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(124, 58, 237, 0.16);
+  border: 1px solid rgba(124, 58, 237, 0.34);
+  color: #c4b5fd;
+  font-family: inherit;
+}
+
+body.light .tip-chip {
+  background: rgba(124, 58, 237, 0.1);
+  border-color: rgba(124, 58, 237, 0.28);
+  color: #5b21b6;
+}
+
+.tip-chip-sm {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+.tip-chip-btn {
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.tip-chip-btn:hover,
+.tip-chip-btn.active {
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.tip-tags-editor-list {
+  display: grid;
+  gap: 7px;
+}
+
+.tip-tag-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.tip-tag-editor-row .tip-tag-icon {
+  width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.tip-tag-editor-row .tip-tag-name {
+  flex: 1;
+  min-width: 170px;
+}
+
+.tip-tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tip-tag-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  transition: all 0.16s ease;
+  user-select: none;
+}
+
+.tip-tag-choice input {
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.tip-tag-choice:hover {
+  border-color: rgba(103, 232, 249, 0.5);
+  color: var(--text);
+}
+
+.tip-tag-choice.is-checked {
+  background: rgba(6, 182, 212, 0.16);
+  border-color: rgba(6, 182, 212, 0.55);
+  color: var(--text);
 }
 
 /* Admin CMS Layout */

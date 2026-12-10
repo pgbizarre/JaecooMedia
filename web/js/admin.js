@@ -225,6 +225,21 @@ const DEFAULT_INSTALLER_FEATURES = [
   }
 ];
 
+const DEFAULT_TIP_TAGS = [
+  { id: "tag_wifi", icon: "📶", name: "เชื่อมต่อ Wi-Fi / ADB" },
+  { id: "tag_app", icon: "📱", name: "การใช้งานแอป & Popup" },
+  { id: "tag_media", icon: "📺", name: "TV / M3U & YouTube" },
+  { id: "tag_service", icon: "🔧", name: "สำรองข้อมูล / เข้าศูนย์" }
+];
+
+function ensureTipTags() {
+  if (!siteData.howto) siteData.howto = { categories: [], steps: [], faqs: [], faqTags: [] };
+  if (!Array.isArray(siteData.howto.faqTags)) {
+    siteData.howto.faqTags = DEFAULT_TIP_TAGS.map((t) => ({ ...t }));
+  }
+  return siteData.howto.faqTags;
+}
+
 function renderFeatureListEditor(containerId, list, labelPrefix, addBtnHint) {
   const fWrap = document.getElementById(containerId);
   if (!fWrap) return;
@@ -459,9 +474,9 @@ function populateContentForm() {
 
   const faqMeta = siteData.howto?.faqSection || {};
   document.getElementById("cfgFaqTitle").value =
-    faqMeta.title || "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)";
+    faqMeta.title || "Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน";
   document.getElementById("cfgFaqSubtitle").value =
-    faqMeta.subtitle || "รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5";
+    faqMeta.subtitle || "รวมเคล็ดลับการใช้งานและวิธีแก้อาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5";
 
   if (!Array.isArray(s.features)) s.features = [];
   renderFeaturesEditor();
@@ -517,7 +532,7 @@ function collectContentForm() {
     qrImage: document.getElementById("cfgSupportQr").value.trim()
   };
   s.footerText = document.getElementById("cfgFooterText").value.trim();
-  if (!siteData.howto) siteData.howto = { categories: [], steps: [], faqs: [] };
+  if (!siteData.howto) siteData.howto = { categories: [], steps: [], faqs: [], faqTags: [] };
   (siteData.howto.steps || []).forEach((st) => {
     const cleaned = getStepImagesRaw(st)
       .map((u) => String(u || "").trim())
@@ -525,8 +540,17 @@ function collectContentForm() {
     st.images = cleaned;
     st.imageUrl = cleaned[0] || "";
   });
+  const tags = ensureTipTags();
+  const validTagIds = new Set(tags.map((t) => t.id));
+  (siteData.howto.faqs || []).forEach((f) => {
+    if (!Array.isArray(f.tags)) {
+      f.tags = [];
+    } else {
+      f.tags = [...new Set(f.tags.filter((id) => validTagIds.has(id)))];
+    }
+  });
   siteData.howto.faqSection = {
-    title: document.getElementById("cfgFaqTitle").value.trim() || "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)",
+    title: document.getElementById("cfgFaqTitle").value.trim() || "Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน",
     subtitle: document.getElementById("cfgFaqSubtitle").value.trim()
   };
 }
@@ -1112,49 +1136,217 @@ function renderHowtoEditor() {
     })
   );
 
-  // FAQs (dedicated panel-faq with Hide + Image Support!)
+  // Tips (dedicated panel-faq with Topic Tags + Hide + Image Support!)
+  renderTipTagsEditor();
   renderFaqsEditor();
+}
+
+function syncFaqTagFilterOptions() {
+  const select = document.getElementById("faqFilterTag");
+  if (!select) return;
+  const tags = ensureTipTags();
+  const faqs = siteData.howto.faqs || [];
+  const prevVal = select.value || "all";
+
+  const untaggedCount = faqs.filter((f) => !Array.isArray(f.tags) || f.tags.length === 0).length;
+  const options = [
+    `<option value="all">🎯 ทุกหัวข้อ / Tag (${faqs.length})</option>`,
+    ...tags.map((t) => {
+      const cnt = faqs.filter((f) => Array.isArray(f.tags) && f.tags.includes(t.id)).length;
+      return `<option value="${escapeHtml(t.id)}">${escapeHtml(t.icon || "🏷")} ${escapeHtml(t.name || t.id)} (${cnt})</option>`;
+    }),
+    `<option value="__untagged__">📌 ยังไม่ได้ติด Tag (${untaggedCount})</option>`
+  ];
+
+  select.innerHTML = options.join("");
+  if ([...select.options].some((o) => o.value === prevVal)) {
+    select.value = prevVal;
+  } else {
+    select.value = "all";
+  }
+}
+
+function renderTipTagsEditor() {
+  const wrap = document.getElementById("tipTagsEditorList");
+  if (!wrap) return;
+  const tags = ensureTipTags();
+  const faqs = siteData.howto.faqs || [];
+
+  syncFaqTagFilterOptions();
+
+  if (tags.length === 0) {
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีหัวข้อ / Tag กดปุ่ม "➕ เพิ่มหัวข้อ / Tag" เพื่อเริ่มจัดกลุ่ม Tips ได้เลย</div>`;
+    return;
+  }
+
+  wrap.innerHTML = tags
+    .map((t, idx) => {
+      const usedCount = faqs.filter((f) => Array.isArray(f.tags) && f.tags.includes(t.id)).length;
+      return `
+        <div class="tip-tag-editor-row">
+          <input class="input tip-tag-icon" data-idx="${idx}" value="${escapeHtml(t.icon || "🏷")}" placeholder="🏷" title="ไอคอน Emoji" />
+          <input class="input tip-tag-name" data-idx="${idx}" value="${escapeHtml(t.name || "")}" placeholder="ชื่อหัวข้อ / Tag เช่น เชื่อมต่อ Wi-Fi" />
+          <span class="badge cyan" style="white-space:nowrap;">${usedCount} ข้อ</span>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button type="button" class="btn btn-sm tip-tag-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="btn btn-sm tip-tag-down" data-idx="${idx}" ${idx === tags.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="btn btn-sm btn-danger tip-tag-del" data-idx="${idx}">ลบ</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  wrap.querySelectorAll(".tip-tag-icon").forEach((el) => {
+    el.addEventListener("input", (e) => {
+      tags[Number(e.target.dataset.idx)].icon = e.target.value;
+    });
+    el.addEventListener("change", () => {
+      syncFaqTagFilterOptions();
+      renderFaqsEditor();
+    });
+  });
+
+  wrap.querySelectorAll(".tip-tag-name").forEach((el) => {
+    el.addEventListener("input", (e) => {
+      tags[Number(e.target.dataset.idx)].name = e.target.value;
+    });
+    el.addEventListener("change", () => {
+      syncFaqTagFilterOptions();
+      renderFaqsEditor();
+    });
+  });
+
+  wrap.querySelectorAll(".tip-tag-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [tags[i - 1], tags[i]] = [tags[i], tags[i - 1]];
+        renderTipTagsEditor();
+        renderFaqsEditor();
+      }
+    })
+  );
+
+  wrap.querySelectorAll(".tip-tag-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < tags.length - 1) {
+        [tags[i + 1], tags[i]] = [tags[i], tags[i + 1]];
+        renderTipTagsEditor();
+        renderFaqsEditor();
+      }
+    })
+  );
+
+  wrap.querySelectorAll(".tip-tag-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      const removed = tags[i];
+      if (!removed) return;
+      tags.splice(i, 1);
+      (siteData.howto.faqs || []).forEach((f) => {
+        if (Array.isArray(f.tags)) {
+          f.tags = f.tags.filter((id) => id !== removed.id);
+        }
+      });
+      renderTipTagsEditor();
+      renderFaqsEditor();
+    })
+  );
 }
 
 function renderFaqsEditor() {
   const faqWrap = document.getElementById("faqsEditorList");
+  const filterSelect = document.getElementById("faqFilterTag");
+  const countEl = document.getElementById("faqFilterCount");
   const faqs = siteData.howto.faqs || [];
+  const tags = ensureTipTags();
+  const tagMap = new Map(tags.map((t) => [t.id, t]));
+
+  syncFaqTagFilterOptions();
+  const filterVal = filterSelect ? filterSelect.value : "all";
+
+  const filteredEntries = faqs
+    .map((f, idx) => ({ item: f, idx }))
+    .filter(({ item }) => {
+      const itemTags = Array.isArray(item.tags) ? item.tags : [];
+      if (filterVal === "all") return true;
+      if (filterVal === "__untagged__") return itemTags.length === 0;
+      return itemTags.includes(filterVal);
+    });
+
+  if (countEl) {
+    countEl.textContent = `แสดง ${filteredEntries.length} จากทั้งหมด ${faqs.length} รายการ`;
+  }
+
   if (faqs.length === 0) {
-    faqWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีคำถาม FAQ กดปุ่ม "➕ เพิ่ม FAQ" ด้านบนได้เลย</div>`;
+    faqWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีรายการ Tips กดปุ่ม "➕ เพิ่ม Tips" ด้านบนได้เลย</div>`;
     return;
   }
 
-  faqWrap.innerHTML = faqs
-    .map((f, idx) => {
+  if (filteredEntries.length === 0) {
+    faqWrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มี Tips ในหัวข้อ / Tag ที่เลือก กดปุ่ม "➕ เพิ่ม Tips" เพื่อสร้างรายการใหม่ในหัวข้อนี้ได้เลย</div>`;
+    return;
+  }
+
+  faqWrap.innerHTML = filteredEntries
+    .map(({ item: f, idx }, visPos) => {
+      const itemTags = Array.isArray(f.tags) ? f.tags : [];
       const faqImgPreview = f.imageUrl
-        ? `<img src="${escapeHtml(f.imageUrl)}" alt="faq" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
+        ? `<img src="${escapeHtml(f.imageUrl)}" alt="tips" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
         : "";
       const faqHiddenBadge = f.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : "";
+      const assignedTagBadges = itemTags
+        .map((tid) => tagMap.get(tid))
+        .filter(Boolean)
+        .map((t) => `<span class="tip-chip tip-chip-sm">${escapeHtml(t.icon || "🏷")} ${escapeHtml(t.name)}</span>`)
+        .join("");
+
+      const tagPickerHtml = tags.length
+        ? tags
+            .map((t) => {
+              const checked = itemTags.includes(t.id);
+              return `
+                <label class="tip-tag-choice ${checked ? "is-checked" : ""}">
+                  <input type="checkbox" class="faq-tag-cb" data-idx="${idx}" value="${escapeHtml(t.id)}" ${checked ? "checked" : ""} />
+                  <span>${escapeHtml(t.icon || "🏷")} ${escapeHtml(t.name || t.id)}</span>
+                </label>
+              `;
+            })
+            .join("")
+        : `<span style="font-size:11px;color:var(--muted);">ยังไม่มีหัวข้อ/Tag — กด "➕ เพิ่มหัวข้อ / Tag" ด้านบนก่อน</span>`;
+
       return `
         <div class="glass-card" style="padding:13px;${f.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : ""}">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <strong>FAQ #${idx + 1}</strong>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong>Tips #${idx + 1}</strong>
+              ${assignedTagBadges}
               ${faqHiddenBadge}
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
                 <input type="checkbox" class="faq-hidden" data-idx="${idx}" ${f.hidden ? "checked" : ""} /> 🙈 ซ่อนข้อนี้
               </label>
-              <button type="button" class="btn btn-sm faq-up" data-idx="${idx}">↑</button>
-              <button type="button" class="btn btn-sm faq-down" data-idx="${idx}">↓</button>
+              <button type="button" class="btn btn-sm faq-up" data-idx="${idx}" data-vis="${visPos}" ${visPos === 0 ? "disabled" : ""}>↑</button>
+              <button type="button" class="btn btn-sm faq-down" data-idx="${idx}" data-vis="${visPos}" ${visPos === filteredEntries.length - 1 ? "disabled" : ""}>↓</button>
               <button type="button" class="btn btn-sm btn-danger faq-del" data-idx="${idx}">ลบ</button>
             </div>
           </div>
           <div class="form-grid">
-            <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question || "")}" placeholder="คำถาม" />
-            <textarea class="textarea faq-a" data-idx="${idx}" placeholder="คำตอบ">${escapeHtml(f.answer || "")}</textarea>
             <div class="field">
-              <label>รูปภาพประกอบ FAQ (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
+              <label>🏷 หัวข้อ / Tag ของ Tips นี้ (เลือกได้มากกว่า 1 ข้อ)</label>
+              <div class="tip-tag-picker">${tagPickerHtml}</div>
+            </div>
+            <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question || "")}" placeholder="หัวข้อ Tips / คำถาม..." />
+            <textarea class="textarea faq-a" data-idx="${idx}" placeholder="รายละเอียดเคล็ดลับ หรือวิธีแก้ปัญหา...">${escapeHtml(f.answer || "")}</textarea>
+            <div class="field">
+              <label>รูปภาพประกอบ Tips (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
               <div style="display:flex;gap:6px;align-items:center;">
                 ${faqImgPreview}
-                <input class="input faq-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/faq1.png หรือ https://..." />
-                <label class="btn btn-sm" style="white-space:nowrap;">
+                <input class="input faq-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/tips1.png หรือ https://..." />
+                <label class="btn btn-sm" style="white-space:nowrap;cursor:pointer;">
                   อัปโหลด
                   <input type="file" accept="image/*" class="faq-img-upload" data-idx="${idx}" hidden />
                 </label>
@@ -1166,6 +1358,21 @@ function renderFaqsEditor() {
     })
     .join("");
 
+  faqWrap.querySelectorAll(".faq-tag-cb").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      const tagId = e.target.value;
+      const item = faqs[idx];
+      if (!Array.isArray(item.tags)) item.tags = [];
+      if (e.target.checked) {
+        if (!item.tags.includes(tagId)) item.tags.push(tagId);
+      } else {
+        item.tags = item.tags.filter((id) => id !== tagId);
+      }
+      renderTipTagsEditor();
+      renderFaqsEditor();
+    })
+  );
   faqWrap.querySelectorAll(".faq-hidden").forEach((el) =>
     el.addEventListener("change", (e) => {
       faqs[Number(e.target.dataset.idx)].hidden = e.target.checked;
@@ -1193,30 +1400,34 @@ function renderFaqsEditor() {
       const idx = Number(e.target.dataset.idx);
       if (!f) return;
       try {
-        showToast("กำลังอัปโหลดรูป FAQ...");
+        showToast("กำลังอัปโหลดรูป Tips...");
         const out = await uploadFileWithProgress(f, "images");
         faqs[idx].imageUrl = out.url;
         renderFaqsEditor();
-        showToast("อัปโหลดรูป FAQ สำเร็จ กดบันทึกเพื่อเผยแพร่");
+        showToast("อัปโหลดรูป Tips สำเร็จ กดบันทึกเพื่อเผยแพร่");
       } catch (err) {
-        showToast(`อัปโหลดไม่สำเร็จ (ถ้าไม่ได้ใช้ R2 ให้วางรูปใน web/assets/ แล้วใส่ ./assets/ชื่อไฟล์): ${err.message}`, 4500);
+        showToast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 4500);
       }
     })
   );
   faqWrap.querySelectorAll(".faq-up").forEach((el) =>
     el.addEventListener("click", () => {
-      const i = Number(el.dataset.idx);
-      if (i > 0) {
-        [faqs[i - 1], faqs[i]] = [faqs[i], faqs[i - 1]];
+      const vis = Number(el.dataset.vis);
+      if (vis > 0) {
+        const i = filteredEntries[vis].idx;
+        const prevIdx = filteredEntries[vis - 1].idx;
+        [faqs[prevIdx], faqs[i]] = [faqs[i], faqs[prevIdx]];
         renderFaqsEditor();
       }
     })
   );
   faqWrap.querySelectorAll(".faq-down").forEach((el) =>
     el.addEventListener("click", () => {
-      const i = Number(el.dataset.idx);
-      if (i < faqs.length - 1) {
-        [faqs[i + 1], faqs[i]] = [faqs[i], faqs[i + 1]];
+      const vis = Number(el.dataset.vis);
+      if (vis < filteredEntries.length - 1) {
+        const i = filteredEntries[vis].idx;
+        const nextIdx = filteredEntries[vis + 1].idx;
+        [faqs[nextIdx], faqs[i]] = [faqs[i], faqs[nextIdx]];
         renderFaqsEditor();
       }
     })
@@ -1224,6 +1435,7 @@ function renderFaqsEditor() {
   faqWrap.querySelectorAll(".faq-del").forEach((el) =>
     el.addEventListener("click", () => {
       faqs.splice(Number(el.dataset.idx), 1);
+      renderTipTagsEditor();
       renderFaqsEditor();
     })
   );
@@ -1416,14 +1628,32 @@ function bindEvents() {
     renderHowtoEditor();
   });
 
+  document.getElementById("addTipTagBtn").addEventListener("click", () => {
+    const tags = ensureTipTags();
+    tags.push({
+      id: `tag_${Date.now()}`,
+      icon: "🎯",
+      name: `หัวข้อใหม่ ${tags.length + 1}`
+    });
+    renderTipTagsEditor();
+    renderFaqsEditor();
+  });
+
+  document.getElementById("faqFilterTag").addEventListener("change", renderFaqsEditor);
+
   document.getElementById("addFaqBtn").addEventListener("click", () => {
+    const selectedTag = document.getElementById("faqFilterTag")?.value || "all";
+    const initialTags =
+      selectedTag && selectedTag !== "all" && selectedTag !== "__untagged__" ? [selectedTag] : [];
     siteData.howto.faqs.push({
       id: `faq_${Date.now()}`,
-      question: "คำถามใหม่?",
-      answer: "คำตอบ...",
+      question: "หัวข้อ Tips ใหม่",
+      answer: "รายละเอียดเคล็ดลับ หรือวิธีแก้ปัญหา...",
       imageUrl: "",
+      tags: initialTags,
       hidden: false
     });
+    renderTipTagsEditor();
     renderFaqsEditor();
   });
 

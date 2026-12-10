@@ -28,7 +28,7 @@
       <nav class="nav-links">
         <a class="nav-link" href="./index.html">หน้าแรก</a>
         <a class="nav-link" href="./how-to.html">How-To</a>
-        <a class="nav-link" href="./faq.html">FAQ❓</a>
+        <a class="nav-link" href="./faq.html">Tips🎯</a>
         <a class="nav-link nav-link-coffee" href="./coffee.html">☕ Coffee</a>
       </nav>
 
@@ -66,7 +66,7 @@
         <button class="admin-nav-btn" data-panel="installer-features">💻 ความสามารถหลักของ Installer</button>
         <button class="admin-nav-btn" data-panel="coffee">☕ หน้า Buy Me a Coffee</button>
         <button class="admin-nav-btn" data-panel="howto">📖 จัดการ How-To</button>
-        <button class="admin-nav-btn" data-panel="faq">❓ จัดการ FAQ</button>
+        <button class="admin-nav-btn" data-panel="faq">🎯 จัดการ Tips</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
         <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
         <hr style="border:none;border-top:1px solid var(--border);margin:5px 0;" />
@@ -521,31 +521,52 @@
           <div id="stepsEditorList" class="form-grid"></div>
         </div>
 
-        <!-- Panel 2.5: Dedicated FAQ Manager -->
+        <!-- Panel 2.5: Dedicated Tips Manager (with Topic Tags) -->
         <div id="panel-faq" class="admin-tab-panel" style="display:none;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
             <div>
-              <h2 style="font-size:16px;">❓ จัดการหน้า FAQ (คำถามที่พบบ่อย)</h2>
-              <p style="color:var(--muted);font-size:11.5px;">แก้ข้อความหัวหน้า FAQ เพิ่ม-ลบ สลับลำดับ ซ่อน (Hide) และใส่รูปภาพประกอบแต่ละข้อ</p>
+              <h2 style="font-size:16px;">🎯 จัดการหน้า Tips (เคล็ดลับ &amp; วิธีแก้ปัญหา)</h2>
+              <p style="color:var(--muted);font-size:11.5px;">จัดการหัวข้อ/Tag เพื่อแยกหมวด Tips เพิ่ม-ลบ สลับลำดับ ซ่อน (Hide) และใส่รูปภาพประกอบแต่ละข้อ</p>
             </div>
             <div style="display:flex;gap:6px;">
-              <a href="./faq.html" target="_blank" class="btn btn-sm">👁 เปิดดูหน้า FAQ❓</a>
-              <button type="button" id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม FAQ</button>
+              <a href="./faq.html" target="_blank" class="btn btn-sm">👁 เปิดดูหน้า Tips🎯</a>
+              <button type="button" id="addFaqBtn" class="btn btn-cyan btn-sm">➕ เพิ่ม Tips</button>
             </div>
           </div>
 
           <div class="glass-card" style="padding:13px;margin-bottom:14px;">
-            <strong style="display:block;margin-bottom:8px;">ส่วนหัวหน้า FAQ❓</strong>
+            <strong style="display:block;margin-bottom:8px;">ส่วนหัวหน้า Tips🎯</strong>
             <div class="form-row-2">
               <div class="field">
-                <label>หัวข้อใหญ่หน้า FAQ</label>
-                <input id="cfgFaqTitle" class="input" type="text" placeholder="คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)" />
+                <label>หัวข้อใหญ่หน้า Tips</label>
+                <input id="cfgFaqTitle" class="input" type="text" placeholder="Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน" />
               </div>
               <div class="field">
                 <label>คำอธิบายใต้หัวข้อ</label>
-                <input id="cfgFaqSubtitle" class="input" type="text" placeholder="รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB..." />
+                <input id="cfgFaqSubtitle" class="input" type="text" placeholder="รวมเคล็ดลับการใช้งานและวิธีแก้อาการยอดฮิตบนจอรถ Jaecoo J5" />
               </div>
             </div>
+          </div>
+
+          <!-- Topic Tags Manager -->
+          <div class="glass-card" style="padding:13px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong style="display:block;">🏷 จัดการหัวข้อ / Tag สำหรับแยกหมวด Tips</strong>
+                <span style="color:var(--muted);font-size:11px;">ผู้ใช้หน้าเว็บสามารถกดกรองดู Tips ตาม Tag หัวข้อที่สร้างไว้ได้ (1 Tips ติดได้หลาย Tag)</span>
+              </div>
+              <button type="button" id="addTipTagBtn" class="btn btn-primary btn-sm">➕ เพิ่มหัวข้อ / Tag</button>
+            </div>
+            <div id="tipTagsEditorList" class="tip-tags-editor-list"></div>
+          </div>
+
+          <!-- Filter Tips by Tag -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <div class="field" style="min-width:240px;max-width:320px;flex:1;">
+              <label>กรองรายการ Tips ตามหัวข้อ / Tag</label>
+              <select id="faqFilterTag" class="select"></select>
+            </div>
+            <div id="faqFilterCount" style="font-size:11.5px;color:var(--muted);padding-bottom:6px;"></div>
           </div>
 
           <div id="faqsEditorList" class="form-grid"></div>

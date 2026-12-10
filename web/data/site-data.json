@@ -183,9 +183,31 @@
   },
   "howto": {
     "faqSection": {
-      "title": "คำถามที่พบบ่อย & วิธีแก้ปัญหา (FAQ)",
-      "subtitle": "รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5"
+      "title": "Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน",
+      "subtitle": "รวมเคล็ดลับการใช้งานและวิธีแก้อาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5"
     },
+    "faqTags": [
+      {
+        "id": "tag_wifi",
+        "icon": "📶",
+        "name": "เชื่อมต่อ Wi-Fi / ADB"
+      },
+      {
+        "id": "tag_app",
+        "icon": "📱",
+        "name": "การใช้งานแอป & Popup"
+      },
+      {
+        "id": "tag_media",
+        "icon": "📺",
+        "name": "TV / M3U & YouTube"
+      },
+      {
+        "id": "tag_service",
+        "icon": "🔧",
+        "name": "สำรองข้อมูล / เข้าศูนย์"
+      }
+    ],
     "categories": [
       {
         "id": "prepare",
@@ -325,19 +347,22 @@
         "id": "faq_1",
         "question": "กด 'สแกนหารถ' แล้วไม่เจอ IP ของรถ ต้องทำอย่างไร?",
         "answer": "ตรวจสอบว่าคอมพิวเตอร์/มือถือและจอรถต่อ Wi-Fi หรือ Hotspot วงเดียวกัน และไม่ได้เปิด VPN ค้างไว้ หากยังไม่เจอให้ดูเลข IP จากหน้าตั้งค่า Wi-Fi บนจอรถแล้วพิมพ์กรอกลงในช่อง IP ด้านบนของ JaecooStudio ด้วยตนเอง",
-        "imageUrl": ""
+        "imageUrl": "",
+        "tags": ["tag_wifi"]
       },
       {
         "id": "faq_2",
         "question": "สถานะขึ้น 'ADB รออนุญาต' (Unauthorized) แก้อย่างไร?",
         "answer": "ให้หันไปดูที่หน้าจอรถ Jaecoo J5 จะมีป๊อปอัปถามขอสิทธิ์ Debugging ให้กดเลือก Always allow แล้วกด OK จากนั้นกดเชื่อมต่ออีกครั้ง",
-        "imageUrl": ""
+        "imageUrl": "",
+        "tags": ["tag_wifi"]
       },
       {
         "id": "faq_3",
         "question": "ล็อกอิน YouTube ใน JaecooMedia ต้องพิมพ์รหัสผ่านบนจอรถไหม?",
         "answer": "ไม่ต้องครับ JaecooMedia ใช้ระบบ TV Device Code ให้เอามือถือเข้าเว็บ google.com/device แล้วกรอกรหัสที่แสดงบนจอรถ เพื่อยืนยันผ่านมือถือได้เลย",
-        "imageUrl": ""
+        "imageUrl": "",
+        "tags": ["tag_media", "tag_app"]
       }
     ]
   }

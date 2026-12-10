@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FAQ❓ • คำถามที่พบบ่อย JaecooStudio &amp; JaecooMedia</title>
+  <title>Tips🎯 • เคล็ดลับ &amp; วิธีแก้ปัญหา JaecooStudio &amp; JaecooMedia</title>
   <link rel="icon" href="./assets/jaecoo-studio.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -29,7 +29,7 @@
       <nav class="nav-links">
         <a class="nav-link" href="./index.html">ดาวน์โหลด</a>
         <a class="nav-link" href="./how-to.html">คู่มือ How-To</a>
-        <a class="nav-link active" href="./faq.html">FAQ❓</a>
+        <a class="nav-link active" href="./faq.html">Tips🎯</a>
         <a class="nav-link nav-link-coffee" href="./coffee.html">☕ Buy Me a Coffee</a>
       </nav>
 
@@ -41,17 +41,20 @@
 
   <main class="container">
     <section class="glass-card" style="padding:20px;margin-bottom:18px;">
-      <span class="badge cyan">FAQ &amp; Troubleshooting</span>
-      <h1 id="faqPageTitle" style="font-size:clamp(18px,2.5vw,24px);margin:8px 0 6px;">คำถามที่พบบ่อย &amp; วิธีแก้ปัญหา (FAQ)</h1>
+      <span class="badge cyan">Tips &amp; Troubleshooting</span>
+      <h1 id="faqPageTitle" style="font-size:clamp(18px,2.5vw,24px);margin:8px 0 6px;">Tips🎯 เคล็ดลับ &amp; วิธีแก้ปัญหาการใช้งาน</h1>
       <p id="faqPageSubtitle" style="color:var(--muted);font-size:12px;margin-bottom:12px;">
-        รวมอาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5
+        รวมเคล็ดลับการใช้งานและวิธีแก้อาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input id="faqSearch" class="input" style="max-width:300px;" type="search" placeholder="🔍 ค้นหาคำถาม หรือปัญหาที่พบ..." />
+        <input id="faqSearch" class="input" style="max-width:300px;" type="search" placeholder="🔍 ค้นหา Tips เคล็ดลับ หรือปัญหาที่พบ..." />
         <a href="./how-to.html" class="btn btn-sm">📖 ดูคู่มือติดตั้ง How-To</a>
         <a href="./index.html" class="btn btn-sm">⬅️ กลับหน้าดาวน์โหลด</a>
       </div>
     </section>
+
+    <div class="tab-pills tip-tag-tabs" id="faqTagTabs"></div>
+    <div id="faqFilterStatus" class="tip-filter-status hidden"></div>
 
     <div class="step-list" id="faqList"></div>
   </main>
