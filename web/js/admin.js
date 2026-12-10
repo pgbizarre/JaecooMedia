@@ -617,6 +617,10 @@ function collectContentForm() {
     subtitle: document.getElementById("cfgGoodiesSubtitle").value.trim()
   };
   goodies.items.forEach((item) => {
+    item.logoUrl = String(item.logoUrl || "").trim();
+    item.hideLogo = Boolean(item.hideLogo);
+    item.creditName = String(item.creditName || "").trim();
+    item.creditUrl = String(item.creditUrl || "").trim();
     const cleanedImgs = getGoodieImagesRaw(item)
       .map((u) => String(u || "").trim())
       .filter(Boolean);
@@ -1767,6 +1771,23 @@ function renderGoodiesEditor() {
             </div>
 
             <div class="field">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <label style="margin:0;">🎨 โลโก้แอป (App Logo • ใส่ URL หรืออัปโหลดรูป)</label>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;color:var(--muted);">
+                  <input type="checkbox" class="goodie-hide-logo" data-idx="${idx}" ${item.hideLogo ? "checked" : ""} /> 🙈 ซ่อนส่วนโลโก้
+                </label>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;${item.hideLogo ? "opacity:0.55;" : ""}">
+                ${item.logoUrl ? `<img src="${escapeHtml(item.logoUrl)}" alt="logo" style="height:40px;width:40px;object-fit:cover;border-radius:10px;border:1px solid var(--border);flex-shrink:0;" />` : ""}
+                <input class="input goodie-logo-url" data-idx="${idx}" value="${escapeHtml(item.logoUrl || "")}" placeholder="./assets/app-logo.png หรือ https://..." />
+                <label class="btn btn-sm btn-cyan" style="white-space:nowrap;cursor:pointer;">
+                  📤 อัปโหลดโลโก้
+                  <input type="file" accept="image/*" class="goodie-logo-upload" data-idx="${idx}" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
               <label>คำโปรยสั้นๆ (แสดงใต้ชื่อแอป)</label>
               <input class="input goodie-tagline-in" data-idx="${idx}" value="${escapeHtml(item.tagline || "")}" placeholder="เช่น ดูคลิป 4K ลื่นๆ ไม่มีโฆษณาคั่นบนจอรถ" />
             </div>
@@ -1779,6 +1800,17 @@ function renderGoodiesEditor() {
               <div class="field">
                 <label>จุดเด่นเป็นข้อๆ (พิมพ์แยกบรรทัดละ 1 ข้อ • ไม่ใส่ก็ได้)</label>
                 <textarea class="textarea goodie-hl-in" data-idx="${idx}" placeholder="ใช้งานฟรี 100%\nรองรับหน้าจอแนวตั้ง/แนวนอน\nโหลดตรงจากเว็บหลักปลอดภัย">${escapeHtml(item.highlights || "")}</textarea>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label>🙏 Credit / แหล่งที่มา (ชื่อผู้พัฒนา หรือที่มา • ไม่ใส่ก็ได้)</label>
+                <input class="input goodie-credit-name" data-idx="${idx}" value="${escapeHtml(item.creditName || "")}" placeholder="เช่น ชื่อผู้พัฒนา / ช่อง YouTube / กลุ่ม Jaecoo..." />
+              </div>
+              <div class="field">
+                <label>🔗 ลิงก์ Credit / แหล่งที่มา (ไม่ใส่ก็ได้)</label>
+                <input class="input goodie-credit-url" data-idx="${idx}" value="${escapeHtml(item.creditUrl || "")}" placeholder="https://github.com/... หรือลิงก์เพจต้นทาง" />
               </div>
             </div>
 
@@ -1841,6 +1873,34 @@ function renderGoodiesEditor() {
       items[Number(e.target.dataset.idx)].badge = e.target.value;
     })
   );
+  wrap.querySelectorAll(".goodie-hide-logo").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      items[Number(e.target.dataset.idx)].hideLogo = e.target.checked;
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-logo-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].logoUrl = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-logo-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      const idx = Number(e.target.dataset.idx);
+      if (!f) return;
+      try {
+        showToast("กำลังอัปโหลดโลโก้แอป...");
+        const out = await uploadFileWithProgress(f, "images");
+        items[idx].logoUrl = out.url;
+        items[idx].hideLogo = false;
+        renderGoodiesEditor();
+        showToast("อัปโหลดโลโก้แอปสำเร็จ กดบันทึกเพื่อเผยแพร่");
+      } catch (err) {
+        showToast(`อัปโหลดโลโก้ไม่สำเร็จ: ${err.message}`, 4500);
+      }
+    })
+  );
   wrap.querySelectorAll(".goodie-tagline-in").forEach((el) =>
     el.addEventListener("input", (e) => {
       items[Number(e.target.dataset.idx)].tagline = e.target.value;
@@ -1854,6 +1914,16 @@ function renderGoodiesEditor() {
   wrap.querySelectorAll(".goodie-hl-in").forEach((el) =>
     el.addEventListener("input", (e) => {
       items[Number(e.target.dataset.idx)].highlights = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-credit-name").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].creditName = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-credit-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].creditUrl = e.target.value;
     })
   );
 
@@ -2237,9 +2307,13 @@ function bindEvents() {
       name: "แอปน่าใช้ใหม่",
       badge: "ฟรี • แนะนำ",
       category: initialCat,
+      logoUrl: "",
+      hideLogo: false,
       tagline: "",
       description: "",
       highlights: "",
+      creditName: "",
+      creditUrl: "",
       images: [],
       imageUrl: "",
       links: [{ label: "⬇️ ดาวน์โหลด / เว็บไซต์หลัก", url: "", style: "primary" }],

@@ -285,7 +285,7 @@ function renderGoodiesGrid() {
     if (activeCategory !== "all" && item.category !== activeCategory) return false;
     if (!q) return true;
     const catName = catMap.get(item.category)?.name || "";
-    const hay = `${item.name || ""} ${item.tagline || ""} ${item.description || ""} ${item.highlights || ""} ${item.badge || ""} ${catName}`.toLowerCase();
+    const hay = `${item.name || ""} ${item.tagline || ""} ${item.description || ""} ${item.highlights || ""} ${item.badge || ""} ${item.creditName || ""} ${catName}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -380,15 +380,37 @@ function renderGoodiesGrid() {
         `
         : "";
 
+      const logoUrl = !item.hideLogo ? String(item.logoUrl || "").trim() : "";
+      const logoHtml = logoUrl
+        ? `<img class="goodie-app-logo" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(item.name || "App")} Logo" loading="lazy" />`
+        : "";
+
+      const creditName = String(item.creditName || "").trim();
+      const creditUrl = normalizeUrl(item.creditUrl || "");
+      const creditHtml =
+        creditName || creditUrl
+          ? `<div class="goodie-credit"><span>🙏 Credit / แหล่งที่มา:</span> ${
+              creditUrl
+                ? `<a href="${escapeHtml(creditUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(creditName || creditUrl)} ↗</a>`
+                : `<strong>${escapeHtml(creditName)}</strong>`
+            }</div>`
+          : "";
+
       return `
         <article class="glass-card goodie-card ${item.featured ? "is-featured" : ""}">
           ${buildCardMediaHtml(images, item.name || "ของดีบอกต่อ", cat?.icon || "⚡", idx)}
           <div class="goodie-card-body">
             ${badgesHtml ? `<div class="goodie-badges">${badgesHtml}</div>` : ""}
-            <h2 class="goodie-name">${escapeHtml(item.name || "แอปแนะนำ")}</h2>
-            ${item.tagline ? `<div class="goodie-tagline">${escapeHtml(item.tagline)}</div>` : ""}
+            <div class="goodie-head ${logoHtml ? "has-logo" : ""}">
+              ${logoHtml}
+              <div class="goodie-head-text">
+                <h2 class="goodie-name">${escapeHtml(item.name || "แอปแนะนำ")}</h2>
+                ${item.tagline ? `<div class="goodie-tagline">${escapeHtml(item.tagline)}</div>` : ""}
+              </div>
+            </div>
             ${item.description ? `<p class="goodie-desc">${escapeHtml(item.description).replaceAll("\n", "<br/>")}</p>` : ""}
             ${highlightsHtml}
+            ${creditHtml}
             ${linksHtml}
           </div>
         </article>
