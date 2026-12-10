@@ -461,7 +461,7 @@ public class AdbBridge {
             }
         }
         String resName = wantInstaller ? "/bundled/jaecoo-installer.apk" : "/bundled/jaecoo-media.apk";
-        String outName = wantInstaller ? "JaecooInstaller-v1.0.2.apk" : "JaecooMedia-bundled.apk";
+        String outName = wantInstaller ? "JaecooInstaller-v1.0.3.apk" : "JaecooMedia-bundled.apk";
         return extractResourceIfPresent(resName, new File(workDir, outName));
     }
 

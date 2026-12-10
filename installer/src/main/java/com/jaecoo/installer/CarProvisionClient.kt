@@ -132,9 +132,20 @@ class CarProvisionClient(private val context: Context) {
         onProgress: (Int) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val afd = context.assets.openFd("jaecoo-media.apk")
-            val size = afd.length
-            afd.close()
+            val size = runCatching {
+                context.assets.openFd("jaecoo-media.apk").use { it.length }
+            }.getOrElse {
+                context.assets.open("jaecoo-media.apk").use { input ->
+                    val buf = ByteArray(65_536)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        total += read
+                    }
+                    total
+                }
+            }
             pushAndInstall(
                 ip = ip,
                 totalSize = size,
