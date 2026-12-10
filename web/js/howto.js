@@ -460,10 +460,13 @@ async function main() {
     }
   }
 
-  document.getElementById("howtoSearch").addEventListener("input", (e) => {
-    searchQuery = e.target.value;
-    renderSteps();
-  });
+  const searchInput = document.getElementById("howtoSearch");
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderSteps();
+    });
+  }
 
   renderTabs();
   renderSteps();

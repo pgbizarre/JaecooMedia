@@ -21,6 +21,58 @@ const HOWTO_TAB_MAP = {
   android_media: "prepare"
 };
 
+let downloadCounts = {
+  macos: 0,
+  windows: 0,
+  android_installer: 0,
+  android_media: 0
+};
+
+function formatCount(n) {
+  return Number(n || 0).toLocaleString("th-TH");
+}
+
+async function loadDownloadStats() {
+  try {
+    const res = await fetch("/api/stats", { cache: "no-store" });
+    if (res.ok) {
+      const stats = await res.json();
+      if (stats?.platforms) {
+        return {
+          macos: Number(stats.platforms.macos || 0),
+          windows: Number(stats.platforms.windows || 0),
+          android_installer: Number(stats.platforms.android_installer || 0),
+          android_media: Number(stats.platforms.android_media || 0)
+        };
+      }
+    }
+  } catch (_) {}
+  return { macos: 0, windows: 0, android_installer: 0, android_media: 0 };
+}
+
+function updateLiveCountDisplays(platform) {
+  const count = Number(downloadCounts[platform] || 0);
+  const formatted = formatCount(count);
+  document.querySelectorAll(`[data-dl-count="${platform}"]`).forEach((el) => {
+    el.textContent = `${formatted} ครั้ง`;
+  });
+  const detectedDl = document.getElementById("detectedDownloads");
+  if (detectedDl && detectedDl.dataset.platform === platform) {
+    detectedDl.textContent = `ดาวน์โหลดแล้ว: ${formatted} ครั้ง`;
+  }
+}
+
+function bindOptimisticDownloadCounters() {
+  document.querySelectorAll("[data-dl-platform]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const p = el.dataset.dlPlatform;
+      if (!p) return;
+      downloadCounts[p] = Number(downloadCounts[p] || 0) + 1;
+      updateLiveCountDisplays(p);
+    });
+  });
+}
+
 function resolveDownloadHref(platform, rel, source) {
   if (source === "api") {
     return `/api/download/${encodeURIComponent(platform)}`;
@@ -37,10 +89,15 @@ function renderDetectedCard(data, source) {
   const subEl = document.getElementById("detectedSub");
   const verEl = document.getElementById("detectedVersion");
   const sizeEl = document.getElementById("detectedSize");
+  const dlCountEl = document.getElementById("detectedDownloads");
   const dlBtn = document.getElementById("detectedDownloadBtn");
   const howtoBtn = document.getElementById("detectedHowtoBtn");
 
   howtoBtn.href = `./how-to.html?tab=${HOWTO_TAB_MAP[platform] || "prepare"}`;
+  if (dlCountEl) {
+    dlCountEl.dataset.platform = platform;
+    dlCountEl.textContent = `ดาวน์โหลดแล้ว: ${formatCount(downloadCounts[platform])} ครั้ง`;
+  }
 
   if (!rel || rel.available === false) {
     titleEl.textContent = `${meta.icon} ${meta.name} (${meta.ext})`;
@@ -59,6 +116,7 @@ function renderDetectedCard(data, source) {
   sizeEl.textContent = `ขนาด: ${formatBytes(rel.sizeBytes, true)}`;
 
   dlBtn.href = resolveDownloadHref(platform, rel, source);
+  dlBtn.dataset.dlPlatform = platform;
   dlBtn.textContent = `⬇️ ดาวน์โหลด ${rel.fileName}`;
 }
 
@@ -89,8 +147,9 @@ function renderDownloadGrid(data, source) {
         : `<span class="badge amber">v${escapeHtml(rel.version)} • รออัปโหลด</span>`;
 
       const dlHref = resolveDownloadHref(platform, rel, source);
+      const countFormatted = formatCount(downloadCounts[platform]);
       const actionHtml = isReady
-        ? `<a class="btn btn-primary" href="${escapeHtml(dlHref)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
+        ? `<a class="btn btn-primary" href="${escapeHtml(dlHref)}" data-dl-platform="${escapeHtml(platform)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
         : `<button class="btn" disabled>⏳ กำลังเตรียมไฟล์</button>`;
 
       return `
@@ -107,6 +166,10 @@ function renderDownloadGrid(data, source) {
           <div class="dl-specs">
             <div>ไฟล์: <code>${escapeHtml(rel.fileName)}</code></div>
             <div>ขนาด: <strong>${formatBytes(rel.sizeBytes, isReady)}</strong></div>
+            <div class="dl-stat-row">
+              <span class="dl-stat-label">📥 ดาวน์โหลดแล้ว</span>
+              <strong class="dl-stat-num" data-dl-count="${escapeHtml(platform)}">${countFormatted} ครั้ง</strong>
+            </div>
           </div>
           <div class="dl-card-actions">
             ${actionHtml}
@@ -472,11 +535,13 @@ function renderHeroAndSections(site) {
 }
 
 async function main() {
-  const { data, source } = await loadSiteData();
+  const [{ data, source }, stats] = await Promise.all([loadSiteData(), loadDownloadStats()]);
+  downloadCounts = stats;
   applySharedChrome(data.site);
   renderHeroAndSections(data.site);
   renderDetectedCard(data, source);
   renderDownloadGrid(data, source);
+  bindOptimisticDownloadCounters();
   renderFeatures(data.site);
   bindCoffeeClickTracking("หน้าแรก");
   if (source === "api") {

@@ -419,6 +419,60 @@ export async function queryAnalytics(env, searchParams) {
   };
 }
 
+export async function getPublicDownloadCounts(env) {
+  const platforms = {
+    macos: 0,
+    windows: 0,
+    android_installer: 0,
+    android_media: 0
+  };
+  let total = 0;
+
+  if (env.JAECOO_DB) {
+    try {
+      await ensureD1Schema(env.JAECOO_DB);
+      const res = await env.JAECOO_DB.prepare(
+        `SELECT target, SUM(count) AS total
+         FROM daily_stats
+         WHERE event_type = 'download'
+         GROUP BY target`
+      ).all();
+      for (const row of res.results || []) {
+        const c = Number(row.total || 0);
+        if (platforms[row.target] !== undefined) {
+          platforms[row.target] = c;
+        }
+        total += c;
+      }
+      return { engine: "d1", total, platforms };
+    } catch (err) {
+      console.error("D1 getPublicDownloadCounts failed, falling back to KV:", err);
+    }
+  }
+
+  if (env.JAECOO_KV) {
+    const rawIdx = await env.JAECOO_KV.get(KV_INDEX_KEY);
+    const months = rawIdx ? JSON.parse(rawIdx) : [];
+    for (const m of months) {
+      const raw = await env.JAECOO_KV.get(`analytics_m_${m}`);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      for (const row of Object.values(parsed.rows || {})) {
+        if (row.event_type === "download") {
+          const c = Number(row.count || 0);
+          if (platforms[row.target] !== undefined) {
+            platforms[row.target] += c;
+          }
+          total += c;
+        }
+      }
+    }
+    return { engine: "kv", total, platforms };
+  }
+
+  return { engine: "none", total, platforms };
+}
+
 export async function clearAllAnalytics(env) {
   const cleared = [];
   if (env.JAECOO_DB) {
