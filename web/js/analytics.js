@@ -279,7 +279,7 @@ function renderInsights(payload) {
 
   const pagesAndTabs = {};
   for (const [k, v] of Object.entries(payload.summary.pages || {})) {
-    const pretty = k === "/index.html" ? "🏠 หน้าแรก (ดาวน์โหลด)" : k === "/how-to.html" ? "📖 คู่มือ How-To" : k === "/faq.html" ? "🎯 Tips" : k === "/coffee.html" ? "☕ Buy Me a Coffee" : k;
+    const pretty = k === "/index.html" ? "🏠 หน้าแรก (ดาวน์โหลด)" : k === "/how-to.html" ? "📖 คู่มือ How-To" : k === "/faq.html" ? "🎯 Tips" : k === "/goodies.html" ? "⚡ ของดีบอกต่อ" : k === "/coffee.html" ? "☕ Buy Me a Coffee" : k;
     pagesAndTabs[pretty] = (pagesAndTabs[pretty] || 0) + v;
   }
   for (const [k, v] of Object.entries(payload.summary.howtoTabs || {})) {
@@ -297,6 +297,7 @@ function eventBadgeHtml(type) {
   if (type === "coffee_click") return `<span class="log-badge coffee">☕ กดปุ่ม Coffee</span>`;
   if (type === "page_view") return `<span class="log-badge page_view">👀 เข้าชมหน้า</span>`;
   if (type === "howto_tab") return `<span class="log-badge howto_tab">📖 แท็บ How-To</span>`;
+  if (type === "goodie_click") return `<span class="log-badge download">⚡ กดของดีบอกต่อ</span>`;
   if (type === "admin_edit") return `<span class="log-badge admin_edit">⚙️ Admin แก้ไข</span>`;
   return `<span class="log-badge">${escapeHtml(type)}</span>`;
 }

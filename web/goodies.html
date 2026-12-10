@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ของดีบอกต่อ⚡ • แอปและเครื่องมือน่าใช้ JaecooStudio &amp; JaecooMedia</title>
+  <link rel="icon" href="./assets/jaecoo-studio.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="aurora">
+    <div class="aurora-blob blob-violet"></div>
+    <div class="aurora-blob blob-cyan"></div>
+    <div class="aurora-blob blob-indigo"></div>
+  </div>
+
+  <div id="announcementBar" class="announcement-bar hidden"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo" src="./assets/jaecoo-studio.png" alt="JaecooStudio Logo" />
+        <div>
+          <div class="brand-title" id="brandName">JAECOO STUDIO &amp; MEDIA</div>
+          <div class="brand-sub" id="brandTagline">Wireless Head-Unit Portal สำหรับ Jaecoo J5</div>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a class="nav-link" href="./index.html">ดาวน์โหลด</a>
+        <a class="nav-link" href="./how-to.html">คู่มือ How-To</a>
+        <a class="nav-link" href="./faq.html">Tips🎯</a>
+        <a class="nav-link active" href="./goodies.html">ของดีบอกต่อ⚡</a>
+        <a class="nav-link nav-link-coffee" href="./coffee.html">☕ Buy Me a Coffee</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="btn btn-sm" title="สลับโหมดสว่าง / มืด">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="glass-card goodies-hero">
+      <span class="badge cyan" id="goodiesBadge">Recommended Apps &amp; Tools</span>
+      <h1 id="goodiesTitle" style="font-size:clamp(19px,2.7vw,26px);margin:8px 0 6px;">ของดีบอกต่อ⚡ แอปและเครื่องมือน่าใช้สำหรับจอรถ</h1>
+      <p id="goodiesSubtitle" style="color:var(--muted);font-size:12px;margin-bottom:14px;max-width:680px;">
+        รวมแอปน่าสนใจและเครื่องมือเสริมที่ลองใช้แล้วถูกใจ อยากบอกต่อให้ชาว Jaecoo ไปลองโหลดมาใช้งานกันครับ
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="goodiesSearch" class="input" style="max-width:320px;" type="search" placeholder="🔍 ค้นหาชื่อแอป หรือคำอธิบาย..." />
+      </div>
+    </section>
+
+    <div class="tab-pills tip-tag-tabs" id="goodiesCategoryTabs"></div>
+    <div id="goodiesFilterStatus" class="tip-filter-status hidden"></div>
+
+    <div class="goodies-grid" id="goodiesGrid"></div>
+  </main>
+
+  <footer class="footer" id="footerText">JaecooMedia &amp; JaecooStudio Portal</footer>
+
+  <script type="module" src="./js/goodies.js"></script>
+</body>
+</html>

@@ -240,6 +240,54 @@ function ensureTipTags() {
   return siteData.howto.faqTags;
 }
 
+const DEFAULT_GOODIES_CATEGORIES = [
+  { id: "gcat_media", icon: "🎬", name: "ดูหนัง / ฟังเพลง" },
+  { id: "gcat_nav", icon: "🗺️", name: "นำทาง & แผนที่" },
+  { id: "gcat_util", icon: "🛠️", name: "เครื่องมือเสริม" }
+];
+
+function ensureGoodiesData() {
+  if (!siteData.goodies || typeof siteData.goodies !== "object") {
+    siteData.goodies = {
+      section: {
+        badge: "Recommended Apps & Tools",
+        title: "ของดีบอกต่อ⚡ แอปและเครื่องมือน่าใช้สำหรับจอรถ",
+        subtitle: "รวมแอปน่าสนใจและเครื่องมือเสริมที่ลองใช้แล้วถูกใจ อยากบอกต่อให้ชาว Jaecoo ไปลองโหลดมาใช้งานกันครับ"
+      },
+      categories: DEFAULT_GOODIES_CATEGORIES.map((c) => ({ ...c })),
+      items: []
+    };
+  }
+  if (!siteData.goodies.section) siteData.goodies.section = {};
+  if (!Array.isArray(siteData.goodies.categories)) {
+    siteData.goodies.categories = DEFAULT_GOODIES_CATEGORIES.map((c) => ({ ...c }));
+  }
+  if (!Array.isArray(siteData.goodies.items)) {
+    siteData.goodies.items = [];
+  }
+  return siteData.goodies;
+}
+
+function getGoodieImagesRaw(item) {
+  if (Array.isArray(item.images)) return item.images;
+  if (item.imageUrl && String(item.imageUrl).trim()) {
+    item.images = [String(item.imageUrl).trim()];
+  } else {
+    item.images = [];
+  }
+  return item.images;
+}
+
+function getGoodieLinksRaw(item) {
+  if (Array.isArray(item.links)) return item.links;
+  if (item.linkUrl && String(item.linkUrl).trim()) {
+    item.links = [{ label: item.linkLabel || "🔗 เปิดเว็บไซต์ / ดาวน์โหลด", url: item.linkUrl, style: "primary" }];
+  } else {
+    item.links = [];
+  }
+  return item.links;
+}
+
 function renderFeatureListEditor(containerId, list, labelPrefix, addBtnHint) {
   const fWrap = document.getElementById(containerId);
   if (!fWrap) return;
@@ -478,6 +526,14 @@ function populateContentForm() {
   document.getElementById("cfgFaqSubtitle").value =
     faqMeta.subtitle || "รวมเคล็ดลับการใช้งานและวิธีแก้อาการยอดฮิตระหว่างเชื่อมต่อ Wi-Fi ADB และการใช้งานบนจอรถ Jaecoo J5";
 
+  const goodiesSec = ensureGoodiesData().section || {};
+  document.getElementById("cfgGoodiesBadge").value =
+    goodiesSec.badge || "Recommended Apps & Tools";
+  document.getElementById("cfgGoodiesTitle").value =
+    goodiesSec.title || "ของดีบอกต่อ⚡ แอปและเครื่องมือน่าใช้สำหรับจอรถ";
+  document.getElementById("cfgGoodiesSubtitle").value =
+    goodiesSec.subtitle || "รวมแอปน่าสนใจและเครื่องมือเสริมที่ลองใช้แล้วถูกใจ อยากบอกต่อให้ชาว Jaecoo ไปลองโหลดมาใช้งานกันครับ";
+
   if (!Array.isArray(s.features)) s.features = [];
   renderFeaturesEditor();
   renderBenefitsEditor();
@@ -553,6 +609,28 @@ function collectContentForm() {
     title: document.getElementById("cfgFaqTitle").value.trim() || "Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน",
     subtitle: document.getElementById("cfgFaqSubtitle").value.trim()
   };
+
+  const goodies = ensureGoodiesData();
+  goodies.section = {
+    badge: document.getElementById("cfgGoodiesBadge").value.trim() || "Recommended Apps & Tools",
+    title: document.getElementById("cfgGoodiesTitle").value.trim() || "ของดีบอกต่อ⚡ แอปและเครื่องมือน่าใช้สำหรับจอรถ",
+    subtitle: document.getElementById("cfgGoodiesSubtitle").value.trim()
+  };
+  goodies.items.forEach((item) => {
+    const cleanedImgs = getGoodieImagesRaw(item)
+      .map((u) => String(u || "").trim())
+      .filter(Boolean);
+    item.images = cleanedImgs;
+    item.imageUrl = cleanedImgs[0] || "";
+    const cleanedLinks = getGoodieLinksRaw(item)
+      .map((l) => ({
+        label: String(l?.label || "").trim(),
+        url: String(l?.url || "").trim(),
+        style: l?.style === "secondary" ? "secondary" : "primary"
+      }))
+      .filter((l) => Boolean(l.url || l.label));
+    item.links = cleanedLinks;
+  });
 }
 
 function getStepImagesRaw(st) {
@@ -1441,6 +1519,483 @@ function renderFaqsEditor() {
   );
 }
 
+function syncGoodiesCatFilterOptions() {
+  const select = document.getElementById("goodiesFilterCat");
+  if (!select) return;
+  const goodies = ensureGoodiesData();
+  const cats = goodies.categories;
+  const items = goodies.items;
+  const prevVal = select.value || "all";
+
+  const uncatCount = items.filter((it) => !it.category || !cats.some((c) => c.id === it.category)).length;
+  select.innerHTML = [
+    `<option value="all">⚡ ทุกหมวดหมู่ (${items.length})</option>`,
+    ...cats.map((c) => {
+      const cnt = items.filter((it) => it.category === c.id).length;
+      return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.name || c.id)} (${cnt})</option>`;
+    }),
+    `<option value="__uncat__">📌 ยังไม่ระบุหมวด (${uncatCount})</option>`
+  ].join("");
+
+  if ([...select.options].some((o) => o.value === prevVal)) {
+    select.value = prevVal;
+  } else {
+    select.value = "all";
+  }
+}
+
+function renderGoodiesCategoriesEditor() {
+  const wrap = document.getElementById("goodiesCatsEditorList");
+  if (!wrap) return;
+  const goodies = ensureGoodiesData();
+  const cats = goodies.categories;
+  const items = goodies.items;
+
+  syncGoodiesCatFilterOptions();
+
+  if (cats.length === 0) {
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีหมวดหมู่ กดปุ่ม "➕ เพิ่มหมวดหมู่" ได้เลย</div>`;
+    return;
+  }
+
+  wrap.innerHTML = cats
+    .map((c, idx) => {
+      const usedCount = items.filter((it) => it.category === c.id).length;
+      return `
+        <div class="tip-tag-editor-row">
+          <input class="input tip-tag-icon goodie-cat-icon" data-idx="${idx}" value="${escapeHtml(c.icon || "⚡")}" placeholder="⚡" title="ไอคอน Emoji" />
+          <input class="input tip-tag-name goodie-cat-name" data-idx="${idx}" value="${escapeHtml(c.name || "")}" placeholder="ชื่อหมวดหมู่ เช่น ดูหนัง / ฟังเพลง" />
+          <span class="badge cyan" style="white-space:nowrap;">${usedCount} แอป</span>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            <button type="button" class="btn btn-sm goodie-cat-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="btn btn-sm goodie-cat-down" data-idx="${idx}" ${idx === cats.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="btn btn-sm btn-danger goodie-cat-del" data-idx="${idx}">ลบ</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  wrap.querySelectorAll(".goodie-cat-icon").forEach((el) => {
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].icon = e.target.value;
+    });
+    el.addEventListener("change", () => {
+      syncGoodiesCatFilterOptions();
+      renderGoodiesEditor();
+    });
+  });
+
+  wrap.querySelectorAll(".goodie-cat-name").forEach((el) => {
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].name = e.target.value;
+    });
+    el.addEventListener("change", () => {
+      syncGoodiesCatFilterOptions();
+      renderGoodiesEditor();
+    });
+  });
+
+  wrap.querySelectorAll(".goodie-cat-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i > 0) {
+        [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
+        renderGoodiesCategoriesEditor();
+        renderGoodiesEditor();
+      }
+    })
+  );
+
+  wrap.querySelectorAll(".goodie-cat-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      if (i < cats.length - 1) {
+        [cats[i + 1], cats[i]] = [cats[i], cats[i + 1]];
+        renderGoodiesCategoriesEditor();
+        renderGoodiesEditor();
+      }
+    })
+  );
+
+  wrap.querySelectorAll(".goodie-cat-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const i = Number(el.dataset.idx);
+      const removed = cats[i];
+      if (!removed) return;
+      cats.splice(i, 1);
+      items.forEach((it) => {
+        if (it.category === removed.id) it.category = "";
+      });
+      renderGoodiesCategoriesEditor();
+      renderGoodiesEditor();
+    })
+  );
+}
+
+function renderGoodiesEditor() {
+  const wrap = document.getElementById("goodiesEditorList");
+  if (!wrap) return;
+  const filterSelect = document.getElementById("goodiesFilterCat");
+  const countEl = document.getElementById("goodiesFilterCount");
+  const goodies = ensureGoodiesData();
+  const cats = goodies.categories;
+  const items = goodies.items;
+
+  syncGoodiesCatFilterOptions();
+  const filterVal = filterSelect ? filterSelect.value : "all";
+
+  const filteredEntries = items
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => {
+      if (filterVal === "all") return true;
+      if (filterVal === "__uncat__") return !item.category || !cats.some((c) => c.id === item.category);
+      return item.category === filterVal;
+    });
+
+  if (countEl) {
+    countEl.textContent = `แสดง ${filteredEntries.length} จากทั้งหมด ${items.length} รายการ`;
+  }
+
+  if (items.length === 0) {
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีรายการในหน้า ของดีบอกต่อ⚡ กดปุ่ม "➕ เพิ่มแอป / ของดี" ด้านบนได้เลย</div>`;
+    return;
+  }
+
+  if (filteredEntries.length === 0) {
+    wrap.innerHTML = `<div style="font-size:11.5px;color:var(--muted);">ยังไม่มีรายการในหมวดหมู่ที่เลือก กดปุ่ม "➕ เพิ่มแอป / ของดี" เพื่อเพิ่มได้เลย</div>`;
+    return;
+  }
+
+  wrap.innerHTML = filteredEntries
+    .map(({ item, idx }, visPos) => {
+      const imgs = getGoodieImagesRaw(item);
+      const links = getGoodieLinksRaw(item);
+      const catOptions = [
+        `<option value="">— ไม่ระบุหมวดหมู่ —</option>`,
+        ...cats.map(
+          (c) =>
+            `<option value="${escapeHtml(c.id)}" ${item.category === c.id ? "selected" : ""}>${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.name || c.id)}</option>`
+        )
+      ].join("");
+
+      const galleryHtml =
+        imgs.length === 0
+          ? `<div class="step-gallery-empty">ยังไม่มีรูปภาพประกอบ — กดปุ่ม "📤 อัปโหลดรูป" หรือ "➕ เพิ่มช่องลิงก์รูป" ได้เลย</div>`
+          : imgs
+              .map((url, imgIdx) => {
+                const trimmed = String(url || "").trim();
+                const thumbHtml = trimmed
+                  ? `<img class="step-gallery-thumb" src="${escapeHtml(trimmed)}" alt="รูปที่ ${imgIdx + 1}" />`
+                  : `<div class="step-gallery-thumb-empty">ไม่มีรูป</div>`;
+                return `
+                  <div class="step-gallery-item">
+                    <div class="step-gallery-thumb-wrap">
+                      <span class="step-gallery-order ${imgIdx === 0 ? "is-first" : ""}">#${imgIdx + 1}</span>
+                      ${thumbHtml}
+                    </div>
+                    <div class="step-gallery-item-body">
+                      <div class="step-gallery-item-top">
+                        <span class="step-gallery-drag-hint">${imgIdx === 0 ? "⭐ รูปปก" : `รูปที่ ${imgIdx + 1}`}</span>
+                        <div class="step-gallery-actions">
+                          <button type="button" class="btn btn-sm goodie-img-left" data-idx="${idx}" data-img-idx="${imgIdx}" ${imgIdx === 0 ? "disabled" : ""}>←</button>
+                          <button type="button" class="btn btn-sm goodie-img-right" data-idx="${idx}" data-img-idx="${imgIdx}" ${imgIdx === imgs.length - 1 ? "disabled" : ""}>→</button>
+                          <button type="button" class="btn btn-sm btn-danger goodie-img-del" data-idx="${idx}" data-img-idx="${imgIdx}">✕</button>
+                        </div>
+                      </div>
+                      <input class="input goodie-img-url" data-idx="${idx}" data-img-idx="${imgIdx}" value="${escapeHtml(url)}" placeholder="./assets/app.png หรือ https://..." />
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+
+      const linksHtml =
+        links.length === 0
+          ? `<div style="font-size:11px;color:var(--muted);">ยังไม่มีปุ่มลิงก์ กด "➕ เพิ่มปุ่มลิงก์" เพื่อให้ผู้ใช้กดไปดาวน์โหลดหรือดูเว็บต่อได้</div>`
+          : links
+              .map(
+                (l, lIdx) => `
+                  <div class="goodie-link-row">
+                    <input class="input goodie-link-label" data-idx="${idx}" data-link-idx="${lIdx}" value="${escapeHtml(l.label || "")}" placeholder="ชื่อปุ่ม เช่น ⬇️ ดาวน์โหลดแอป" />
+                    <input class="input goodie-link-url" data-idx="${idx}" data-link-idx="${lIdx}" value="${escapeHtml(l.url || "")}" placeholder="https://..." />
+                    <select class="select goodie-link-style" data-idx="${idx}" data-link-idx="${lIdx}" style="width:auto;">
+                      <option value="primary" ${l.style !== "secondary" ? "selected" : ""}>ปุ่มเด่น</option>
+                      <option value="secondary" ${l.style === "secondary" ? "selected" : ""}>ปุ่มรอง</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-danger goodie-link-del" data-idx="${idx}" data-link-idx="${lIdx}">ลบ</button>
+                  </div>
+                `
+              )
+              .join("");
+
+      return `
+        <div class="glass-card" style="padding:14px;${item.hidden ? "opacity:0.78;border-color:rgba(245,158,11,0.35);" : item.featured ? "border-color:rgba(245,158,11,0.42);" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong>ของดี #${idx + 1}</strong>
+              ${item.featured ? `<span class="badge amber">⭐ แนะนำ</span>` : ""}
+              ${item.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : ""}
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input type="checkbox" class="goodie-featured" data-idx="${idx}" ${item.featured ? "checked" : ""} /> ⭐ ปักหมุดแนะนำ
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input type="checkbox" class="goodie-hidden" data-idx="${idx}" ${item.hidden ? "checked" : ""} /> 🙈 ซ่อนข้อนี้
+              </label>
+              <button type="button" class="btn btn-sm goodie-up" data-vis="${visPos}" ${visPos === 0 ? "disabled" : ""}>↑</button>
+              <button type="button" class="btn btn-sm goodie-down" data-vis="${visPos}" ${visPos === filteredEntries.length - 1 ? "disabled" : ""}>↓</button>
+              <button type="button" class="btn btn-sm btn-danger goodie-del" data-idx="${idx}">ลบ</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-row-3">
+              <div class="field">
+                <label>ชื่อแอป / ชื่อรายการ</label>
+                <input class="input goodie-name-in" data-idx="${idx}" value="${escapeHtml(item.name || "")}" placeholder="เช่น SmartTube / Google Maps..." />
+              </div>
+              <div class="field">
+                <label>หมวดหมู่</label>
+                <select class="select goodie-cat-in" data-idx="${idx}">${catOptions}</select>
+              </div>
+              <div class="field">
+                <label>ป้ายกำกับสั้นๆ (Badge)</label>
+                <input class="input goodie-badge-in" data-idx="${idx}" value="${escapeHtml(item.badge || "")}" placeholder="เช่น ฟรี • ไม่มีโฆษณา" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>คำโปรยสั้นๆ (แสดงใต้ชื่อแอป)</label>
+              <input class="input goodie-tagline-in" data-idx="${idx}" value="${escapeHtml(item.tagline || "")}" placeholder="เช่น ดูคลิป 4K ลื่นๆ ไม่มีโฆษณาคั่นบนจอรถ" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label>คำอธิบายรายละเอียด</label>
+                <textarea class="textarea goodie-desc-in" data-idx="${idx}" placeholder="เล่าให้เพื่อนๆ ฟังว่าแอปนี้ดีอย่างไร ใช้ทำอะไรได้บ้าง...">${escapeHtml(item.description || "")}</textarea>
+              </div>
+              <div class="field">
+                <label>จุดเด่นเป็นข้อๆ (พิมพ์แยกบรรทัดละ 1 ข้อ • ไม่ใส่ก็ได้)</label>
+                <textarea class="textarea goodie-hl-in" data-idx="${idx}" placeholder="ใช้งานฟรี 100%\nรองรับหน้าจอแนวตั้ง/แนวนอน\nโหลดตรงจากเว็บหลักปลอดภัย">${escapeHtml(item.highlights || "")}</textarea>
+              </div>
+            </div>
+
+            <!-- Images Gallery -->
+            <div class="step-gallery-box">
+              <div class="step-gallery-head">
+                <label style="margin:0;">🖼️ รูปภาพประกอบ (${imgs.length} รูป • ใส่หลายรูปจะแสดงแบบสไลด์ได้)</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <label class="btn btn-sm btn-cyan" style="white-space:nowrap;cursor:pointer;">
+                    📤 อัปโหลดรูป
+                    <input type="file" accept="image/*" multiple class="goodie-img-upload" data-idx="${idx}" hidden />
+                  </label>
+                  <button type="button" class="btn btn-sm goodie-img-add" data-idx="${idx}">➕ เพิ่มช่องลิงก์รูป</button>
+                </div>
+              </div>
+              <div class="step-gallery-list">${galleryHtml}</div>
+            </div>
+
+            <!-- External Links -->
+            <div class="step-gallery-box">
+              <div class="step-gallery-head">
+                <label style="margin:0;">🔗 ปุ่มลิงก์ไปเว็บดาวน์โหลด / เว็บไซต์ภายนอก (${links.length} ปุ่ม)</label>
+                <button type="button" class="btn btn-sm btn-primary goodie-link-add" data-idx="${idx}">➕ เพิ่มปุ่มลิงก์</button>
+              </div>
+              <div class="form-grid">${linksHtml}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  // Bind inputs & actions
+  wrap.querySelectorAll(".goodie-featured").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      items[Number(e.target.dataset.idx)].featured = e.target.checked;
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-hidden").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      items[Number(e.target.dataset.idx)].hidden = e.target.checked;
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-name-in").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].name = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-cat-in").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      items[Number(e.target.dataset.idx)].category = e.target.value;
+      renderGoodiesCategoriesEditor();
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-badge-in").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].badge = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-tagline-in").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].tagline = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-desc-in").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-hl-in").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].highlights = e.target.value;
+    })
+  );
+
+  // Images bindings
+  wrap.querySelectorAll(".goodie-img-add").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      getGoodieImagesRaw(item).push("");
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-img-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const item = items[Number(e.target.dataset.idx)];
+      const imgIdx = Number(e.target.dataset.imgIdx);
+      const imgs = getGoodieImagesRaw(item);
+      imgs[imgIdx] = e.target.value;
+      item.imageUrl = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+    })
+  );
+  wrap.querySelectorAll(".goodie-img-left").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      const i = Number(el.dataset.imgIdx);
+      const imgs = getGoodieImagesRaw(item);
+      if (i > 0) {
+        [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]];
+        item.imageUrl = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+        renderGoodiesEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".goodie-img-right").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      const i = Number(el.dataset.imgIdx);
+      const imgs = getGoodieImagesRaw(item);
+      if (i < imgs.length - 1) {
+        [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]];
+        item.imageUrl = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+        renderGoodiesEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".goodie-img-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      const i = Number(el.dataset.imgIdx);
+      const imgs = getGoodieImagesRaw(item);
+      imgs.splice(i, 1);
+      item.imageUrl = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-img-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      const idx = Number(e.target.dataset.idx);
+      if (!files.length) return;
+      const item = items[idx];
+      const imgs = getGoodieImagesRaw(item);
+      try {
+        for (let fi = 0; fi < files.length; fi++) {
+          showToast(`กำลังอัปโหลดรูปของดี (${fi + 1}/${files.length})...`);
+          const out = await uploadFileWithProgress(files[fi], "images");
+          imgs.push(out.url);
+        }
+        item.imageUrl = imgs.map((u) => String(u || "").trim()).find(Boolean) || "";
+        renderGoodiesEditor();
+        showToast("อัปโหลดรูปสำเร็จ กดบันทึกเพื่อเผยแพร่");
+      } catch (err) {
+        showToast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 4500);
+      }
+    })
+  );
+
+  // Links bindings
+  wrap.querySelectorAll(".goodie-link-add").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      getGoodieLinksRaw(item).push({ label: "🔗 เปิดเว็บไซต์ / ดาวน์โหลด", url: "", style: "primary" });
+      renderGoodiesEditor();
+    })
+  );
+  wrap.querySelectorAll(".goodie-link-label").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const item = items[Number(e.target.dataset.idx)];
+      getGoodieLinksRaw(item)[Number(e.target.dataset.linkIdx)].label = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-link-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const item = items[Number(e.target.dataset.idx)];
+      getGoodieLinksRaw(item)[Number(e.target.dataset.linkIdx)].url = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-link-style").forEach((el) =>
+    el.addEventListener("change", (e) => {
+      const item = items[Number(e.target.dataset.idx)];
+      getGoodieLinksRaw(item)[Number(e.target.dataset.linkIdx)].style = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-link-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const item = items[Number(el.dataset.idx)];
+      getGoodieLinksRaw(item).splice(Number(el.dataset.linkIdx), 1);
+      renderGoodiesEditor();
+    })
+  );
+
+  // Reorder & delete item
+  wrap.querySelectorAll(".goodie-up").forEach((el) =>
+    el.addEventListener("click", () => {
+      const vis = Number(el.dataset.vis);
+      if (vis > 0) {
+        const i = filteredEntries[vis].idx;
+        const prevIdx = filteredEntries[vis - 1].idx;
+        [items[prevIdx], items[i]] = [items[i], items[prevIdx]];
+        renderGoodiesEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".goodie-down").forEach((el) =>
+    el.addEventListener("click", () => {
+      const vis = Number(el.dataset.vis);
+      if (vis < filteredEntries.length - 1) {
+        const i = filteredEntries[vis].idx;
+        const nextIdx = filteredEntries[vis + 1].idx;
+        [items[nextIdx], items[i]] = [items[i], items[nextIdx]];
+        renderGoodiesEditor();
+      }
+    })
+  );
+  wrap.querySelectorAll(".goodie-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      items.splice(Number(el.dataset.idx), 1);
+      renderGoodiesCategoriesEditor();
+      renderGoodiesEditor();
+    })
+  );
+}
+
 function resetReleaseForm() {
   editingReleaseId = null;
   pendingFile = null;
@@ -1655,6 +2210,44 @@ function bindEvents() {
     });
     renderTipTagsEditor();
     renderFaqsEditor();
+  });
+
+  document.getElementById("addGoodieCatBtn").addEventListener("click", () => {
+    const goodies = ensureGoodiesData();
+    goodies.categories.push({
+      id: `gcat_${Date.now()}`,
+      icon: "⚡",
+      name: `หมวดหมู่ใหม่ ${goodies.categories.length + 1}`
+    });
+    renderGoodiesCategoriesEditor();
+    renderGoodiesEditor();
+  });
+
+  document.getElementById("goodiesFilterCat").addEventListener("change", renderGoodiesEditor);
+
+  document.getElementById("addGoodieBtn").addEventListener("click", () => {
+    const goodies = ensureGoodiesData();
+    const selectedCat = document.getElementById("goodiesFilterCat")?.value || "all";
+    const initialCat =
+      selectedCat && selectedCat !== "all" && selectedCat !== "__uncat__"
+        ? selectedCat
+        : goodies.categories[0]?.id || "";
+    goodies.items.push({
+      id: `goodie_${Date.now()}`,
+      name: "แอปน่าใช้ใหม่",
+      badge: "ฟรี • แนะนำ",
+      category: initialCat,
+      tagline: "",
+      description: "",
+      highlights: "",
+      images: [],
+      imageUrl: "",
+      links: [{ label: "⬇️ ดาวน์โหลด / เว็บไซต์หลัก", url: "", style: "primary" }],
+      featured: false,
+      hidden: false
+    });
+    renderGoodiesCategoriesEditor();
+    renderGoodiesEditor();
   });
 
   document.getElementById("addBenefitBtn").addEventListener("click", () => {
@@ -1993,6 +2586,8 @@ function bindEvents() {
       siteData = parsed;
       populateContentForm();
       renderHowtoEditor();
+      renderGoodiesCategoriesEditor();
+      renderGoodiesEditor();
       renderReleasesTable();
       await saveSiteDataToServer();
     } catch (err) {
@@ -2037,6 +2632,8 @@ async function main() {
 
   populateContentForm();
   renderHowtoEditor();
+  renderGoodiesCategoriesEditor();
+  renderGoodiesEditor();
   renderReleasesTable();
   bindTabs();
   bindEvents();
