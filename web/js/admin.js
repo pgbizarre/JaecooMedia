@@ -599,6 +599,11 @@ function collectContentForm() {
   const tags = ensureTipTags();
   const validTagIds = new Set(tags.map((t) => t.id));
   (siteData.howto.faqs || []).forEach((f) => {
+    const cleanedFaqImgs = getStepImagesRaw(f)
+      .map((u) => String(u || "").trim())
+      .filter(Boolean);
+    f.images = cleanedFaqImgs;
+    f.imageUrl = cleanedFaqImgs[0] || "";
     if (!Array.isArray(f.tags)) {
       f.tags = [];
     } else {
@@ -1375,9 +1380,41 @@ function renderFaqsEditor() {
   faqWrap.innerHTML = filteredEntries
     .map(({ item: f, idx }, visPos) => {
       const itemTags = Array.isArray(f.tags) ? f.tags : [];
-      const faqImgPreview = f.imageUrl
-        ? `<img src="${escapeHtml(f.imageUrl)}" alt="tips" style="height:40px;width:70px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
-        : "";
+      const faqImages = getStepImagesRaw(f);
+      const validImgCount = faqImages.filter((u) => String(u || "").trim()).length;
+      const faqGalleryHtml =
+        faqImages.length === 0
+          ? `<div class="step-gallery-empty">ยังไม่มีรูปภาพประกอบ กด <strong>"📤 อัปโหลดรูป"</strong> (เลือกได้หลายรูปพร้อมกัน) หรือ <strong>"➕ เพิ่มช่องลิงก์รูป"</strong> ด้านบนได้เลย</div>`
+          : faqImages
+              .map((imgUrl, imgIdx) => {
+                const cleanUrl = String(imgUrl || "").trim();
+                const thumbHtml = cleanUrl
+                  ? `<img class="step-gallery-thumb" src="${escapeHtml(cleanUrl)}" alt="รูปที่ ${imgIdx + 1}" />`
+                  : `<div class="step-gallery-thumb step-gallery-thumb-placeholder">🖼</div>`;
+                const isFirst = imgIdx === 0;
+                const isLast = imgIdx === faqImages.length - 1;
+                return `
+                  <div class="step-gallery-item faq-gallery-item" draggable="true" data-faq-idx="${idx}" data-img-idx="${imgIdx}">
+                    <div class="step-gallery-thumb-wrap" title="ลากเพื่อสลับลำดับรูป">
+                      <span class="step-gallery-order ${isFirst ? "is-first" : ""}">#${imgIdx + 1}</span>
+                      ${thumbHtml}
+                    </div>
+                    <div class="step-gallery-item-body">
+                      <div class="step-gallery-item-top">
+                        <span class="step-gallery-drag-hint">⠿ รูปที่ ${imgIdx + 1}${isFirst ? " (รูปแรก)" : ""}</span>
+                        <div class="step-gallery-actions">
+                          <button type="button" class="btn btn-sm faq-img-prev" data-faq-idx="${idx}" data-img-idx="${imgIdx}" ${isFirst ? "disabled" : ""} title="เลื่อนไปก่อนหน้า">←</button>
+                          <button type="button" class="btn btn-sm faq-img-next" data-faq-idx="${idx}" data-img-idx="${imgIdx}" ${isLast ? "disabled" : ""} title="เลื่อนไปถัดไป">→</button>
+                          <button type="button" class="btn btn-sm btn-danger faq-img-del" data-faq-idx="${idx}" data-img-idx="${imgIdx}" title="ลบรูปนี้">✕</button>
+                        </div>
+                      </div>
+                      <input class="input faq-img-url" data-faq-idx="${idx}" data-img-idx="${imgIdx}" value="${escapeHtml(imgUrl || "")}" placeholder="./assets/tips${imgIdx + 1}.png หรือ https://..." />
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+
       const faqHiddenBadge = f.hidden ? `<span class="badge amber">🙈 ซ่อนอยู่</span>` : "";
       const assignedTagBadges = itemTags
         .map((tid) => tagMap.get(tid))
@@ -1423,15 +1460,23 @@ function renderFaqsEditor() {
             </div>
             <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question || "")}" placeholder="หัวข้อ Tips / คำถาม..." />
             <textarea class="textarea faq-a" data-idx="${idx}" placeholder="รายละเอียดเคล็ดลับ หรือวิธีแก้ปัญหา...">${escapeHtml(f.answer || "")}</textarea>
-            <div class="field">
-              <label>รูปภาพประกอบ Tips (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>
-              <div style="display:flex;gap:6px;align-items:center;">
-                ${faqImgPreview}
-                <input class="input faq-img" data-idx="${idx}" value="${escapeHtml(f.imageUrl || "")}" placeholder="./assets/tips1.png หรือ https://..." />
-                <label class="btn btn-sm" style="white-space:nowrap;cursor:pointer;">
-                  อัปโหลด
-                  <input type="file" accept="image/*" class="faq-img-upload" data-idx="${idx}" hidden />
+            <div class="field step-gallery-box faq-gallery-box" data-faq-idx="${idx}">
+              <div class="step-gallery-head">
+                <label style="margin:0;">
+                  🖼 รูปภาพประกอบ Tips
+                  <span class="badge cyan" style="margin-left:5px;">${validImgCount} รูป</span>
+                  <span style="font-weight:500;margin-left:4px;">(แสดงเป็นสไลด์ซ้าย→ขวา ลากการ์ดหรือกด ← → เพื่อสลับลำดับได้)</span>
                 </label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm faq-img-add-url" data-idx="${idx}">➕ เพิ่มช่องลิงก์รูป</button>
+                  <label class="btn btn-sm btn-cyan" style="white-space:nowrap;cursor:pointer;">
+                    📤 อัปโหลดรูป (หลายรูปได้)
+                    <input type="file" accept="image/*" multiple class="faq-img-upload" data-idx="${idx}" hidden />
+                  </label>
+                </div>
+              </div>
+              <div class="step-gallery-list" data-faq-idx="${idx}">
+                ${faqGalleryHtml}
               </div>
             </div>
           </div>
@@ -1471,27 +1516,183 @@ function renderFaqsEditor() {
       faqs[Number(e.target.dataset.idx)].answer = e.target.value;
     })
   );
-  faqWrap.querySelectorAll(".faq-img").forEach((el) =>
-    el.addEventListener("input", (e) => {
-      faqs[Number(e.target.dataset.idx)].imageUrl = e.target.value;
+  faqWrap.querySelectorAll(".faq-img-add-url").forEach((el) =>
+    el.addEventListener("click", () => {
+      const idx = Number(el.dataset.idx);
+      const imgs = getStepImagesRaw(faqs[idx]);
+      imgs.push("");
+      renderFaqsEditor();
+      const targetInput = faqWrap.querySelector(
+        `.faq-img-url[data-faq-idx="${idx}"][data-img-idx="${imgs.length - 1}"]`
+      );
+      if (targetInput) targetInput.focus();
     })
   );
-  faqWrap.querySelectorAll(".faq-img-upload").forEach((el) =>
-    el.addEventListener("change", async (e) => {
-      const f = e.target.files?.[0];
-      const idx = Number(e.target.dataset.idx);
-      if (!f) return;
-      try {
-        showToast("กำลังอัปโหลดรูป Tips...");
-        const out = await uploadFileWithProgress(f, "images");
-        faqs[idx].imageUrl = out.url;
-        renderFaqsEditor();
-        showToast("อัปโหลดรูป Tips สำเร็จ กดบันทึกเพื่อเผยแพร่");
-      } catch (err) {
-        showToast(`อัปโหลดไม่สำเร็จ: ${err.message}`, 4500);
+  faqWrap.querySelectorAll(".faq-img-url").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const faqIdx = Number(e.target.dataset.faqIdx);
+      const imgIdx = Number(e.target.dataset.imgIdx);
+      const imgs = getStepImagesRaw(faqs[faqIdx]);
+      imgs[imgIdx] = e.target.value;
+      syncStepPrimaryImage(faqs[faqIdx]);
+
+      const card = e.target.closest(".faq-gallery-item");
+      const thumbWrap = card?.querySelector(".step-gallery-thumb-wrap");
+      if (thumbWrap) {
+        const val = e.target.value.trim();
+        const existingThumb = thumbWrap.querySelector(".step-gallery-thumb");
+        if (val) {
+          if (existingThumb && existingThumb.tagName === "IMG") {
+            existingThumb.src = val;
+          } else if (existingThumb) {
+            const img = document.createElement("img");
+            img.className = "step-gallery-thumb";
+            img.src = val;
+            img.alt = `รูปที่ ${imgIdx + 1}`;
+            existingThumb.replaceWith(img);
+          }
+        } else if (existingThumb && existingThumb.tagName === "IMG") {
+          const ph = document.createElement("div");
+          ph.className = "step-gallery-thumb step-gallery-thumb-placeholder";
+          ph.textContent = "🖼";
+          existingThumb.replaceWith(ph);
+        }
       }
     })
   );
+  faqWrap.querySelectorAll(".faq-img-prev").forEach((el) =>
+    el.addEventListener("click", () => {
+      const faqIdx = Number(el.dataset.faqIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(faqs[faqIdx]);
+      if (imgIdx > 0) {
+        [imgs[imgIdx - 1], imgs[imgIdx]] = [imgs[imgIdx], imgs[imgIdx - 1]];
+        syncStepPrimaryImage(faqs[faqIdx]);
+        renderFaqsEditor();
+      }
+    })
+  );
+  faqWrap.querySelectorAll(".faq-img-next").forEach((el) =>
+    el.addEventListener("click", () => {
+      const faqIdx = Number(el.dataset.faqIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(faqs[faqIdx]);
+      if (imgIdx < imgs.length - 1) {
+        [imgs[imgIdx + 1], imgs[imgIdx]] = [imgs[imgIdx], imgs[imgIdx + 1]];
+        syncStepPrimaryImage(faqs[faqIdx]);
+        renderFaqsEditor();
+      }
+    })
+  );
+  faqWrap.querySelectorAll(".faq-img-del").forEach((el) =>
+    el.addEventListener("click", () => {
+      const faqIdx = Number(el.dataset.faqIdx);
+      const imgIdx = Number(el.dataset.imgIdx);
+      const imgs = getStepImagesRaw(faqs[faqIdx]);
+      imgs.splice(imgIdx, 1);
+      syncStepPrimaryImage(faqs[faqIdx]);
+      renderFaqsEditor();
+    })
+  );
+
+  // Drag & Drop Reorder for Tips Images
+  let faqDragState = null;
+  faqWrap.querySelectorAll(".faq-gallery-item").forEach((item) => {
+    item.addEventListener("dragstart", (e) => {
+      if (e.target && e.target.tagName === "INPUT") {
+        e.preventDefault();
+        return;
+      }
+      faqDragState = {
+        faqIdx: Number(item.dataset.faqIdx),
+        imgIdx: Number(item.dataset.imgIdx)
+      };
+      item.classList.add("is-dragging");
+      e.dataTransfer.effectAllowed = "move";
+      try {
+        e.dataTransfer.setData("text/plain", `${faqDragState.faqIdx}:${faqDragState.imgIdx}`);
+      } catch (_) {}
+    });
+    item.addEventListener("dragend", () => {
+      item.classList.remove("is-dragging");
+      faqWrap.querySelectorAll(".faq-gallery-item.drag-over").forEach((x) => x.classList.remove("drag-over"));
+      faqDragState = null;
+    });
+    item.addEventListener("dragover", (e) => {
+      if (!faqDragState) return;
+      if (Number(item.dataset.faqIdx) !== faqDragState.faqIdx) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      item.classList.add("drag-over");
+    });
+    item.addEventListener("dragleave", () => {
+      item.classList.remove("drag-over");
+    });
+    item.addEventListener("drop", (e) => {
+      item.classList.remove("drag-over");
+      if (!faqDragState) return;
+      const targetFaqIdx = Number(item.dataset.faqIdx);
+      const targetImgIdx = Number(item.dataset.imgIdx);
+      if (targetFaqIdx !== faqDragState.faqIdx || targetImgIdx === faqDragState.imgIdx) return;
+      e.preventDefault();
+      const imgs = getStepImagesRaw(faqs[targetFaqIdx]);
+      const [moved] = imgs.splice(faqDragState.imgIdx, 1);
+      imgs.splice(targetImgIdx, 0, moved);
+      syncStepPrimaryImage(faqs[targetFaqIdx]);
+      faqDragState = null;
+      renderFaqsEditor();
+    });
+  });
+
+  async function uploadFaqImageFiles(idx, fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith("image/"));
+    if (files.length === 0) return;
+    const imgs = getStepImagesRaw(faqs[idx]);
+    let uploadedCount = 0;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        showToast(`กำลังอัปโหลดรูป Tips (${i + 1}/${files.length})...`);
+        const out = await uploadFileWithProgress(files[i], "images");
+        imgs.push(out.url);
+        uploadedCount++;
+      } catch (err) {
+        showToast(`อัปโหลดรูปที่ ${i + 1} ไม่สำเร็จ: ${err.message}`, 4500);
+      }
+    }
+    if (uploadedCount > 0) {
+      syncStepPrimaryImage(faqs[idx]);
+      renderFaqsEditor();
+      showToast(`อัปโหลดรูป Tips สำเร็จ ${uploadedCount} รูป — กด "💾 บันทึกการเปลี่ยนแปลง" เพื่อเผยแพร่`);
+    }
+  }
+
+  faqWrap.querySelectorAll(".faq-img-upload").forEach((el) =>
+    el.addEventListener("change", async (e) => {
+      const idx = Number(e.target.dataset.idx);
+      await uploadFaqImageFiles(idx, e.target.files);
+      e.target.value = "";
+    })
+  );
+
+  faqWrap.querySelectorAll(".faq-gallery-box").forEach((box) => {
+    box.addEventListener("dragover", (e) => {
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+        box.classList.add("file-drag-over");
+      }
+    });
+    box.addEventListener("dragleave", () => {
+      box.classList.remove("file-drag-over");
+    });
+    box.addEventListener("drop", async (e) => {
+      box.classList.remove("file-drag-over");
+      if (e.dataTransfer?.files?.length) {
+        e.preventDefault();
+        const idx = Number(box.dataset.faqIdx);
+        await uploadFaqImageFiles(idx, e.dataTransfer.files);
+      }
+    });
+  });
   faqWrap.querySelectorAll(".faq-up").forEach((el) =>
     el.addEventListener("click", () => {
       const vis = Number(el.dataset.vis);
@@ -2274,6 +2475,7 @@ function bindEvents() {
       id: `faq_${Date.now()}`,
       question: "หัวข้อ Tips ใหม่",
       answer: "รายละเอียดเคล็ดลับ หรือวิธีแก้ปัญหา...",
+      images: [],
       imageUrl: "",
       tags: initialTags,
       hidden: false

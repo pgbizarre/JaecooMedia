@@ -315,12 +315,17 @@ export async function queryAnalytics(env, searchParams) {
   const granOverride = searchParams.get("granularity") || "";
   const logTypeFilter = searchParams.get("logType") || "all";
   const logSearch = (searchParams.get("q") || "").trim().toLowerCase();
-  const limit = Math.min(200, Math.max(10, Number(searchParams.get("limit") || 60)));
+  const hasPageParam = searchParams.has("page") || searchParams.has("pageSize");
+  const pageSize = hasPageParam
+    ? Math.min(100, Math.max(5, Number(searchParams.get("pageSize") || 15)))
+    : Math.min(200, Math.max(10, Number(searchParams.get("limit") || 60)));
+  let page = Math.max(1, Number(searchParams.get("page") || 1));
 
   let engine = "none";
   let currentRows = [];
   let prevRows = [];
   let logs = [];
+  let totalLogs = 0;
   const yearsSet = new Set([getBangkokDateParts().year]);
 
   if (env.JAECOO_DB) {
@@ -346,21 +351,38 @@ export async function queryAnalytics(env, searchParams) {
       if (y.year) yearsSet.add(y.year);
     }
 
-    let logSql = `SELECT id, created_at, day, event_type, target, label, version, device_os, country, meta
-                  FROM event_logs WHERE day >= ? AND day <= ?`;
-    const binds = [range.startDay, range.endDay];
+    let whereSql = `WHERE day >= ? AND day <= ?`;
+    const whereBinds = [range.startDay, range.endDay];
     if (logTypeFilter && logTypeFilter !== "all") {
       if (logTypeFilter === "coffee") {
-        logSql += ` AND event_type IN ('coffee_view', 'coffee_click')`;
+        whereSql += ` AND event_type IN ('coffee_view', 'coffee_click')`;
+      } else if (logTypeFilter === "tips") {
+        whereSql += ` AND (event_type = 'tips_tab' OR (event_type = 'page_view' AND target = '/faq.html'))`;
+      } else if (logTypeFilter === "goodies") {
+        whereSql += ` AND (event_type = 'goodie_click' OR (event_type = 'page_view' AND target = '/goodies.html'))`;
       } else {
-        logSql += ` AND event_type = ?`;
-        binds.push(logTypeFilter);
+        whereSql += ` AND event_type = ?`;
+        whereBinds.push(logTypeFilter);
       }
     }
-    logSql += ` ORDER BY id DESC LIMIT ?`;
-    binds.push(limit);
+    if (logSearch) {
+      whereSql += ` AND LOWER(event_type || ' ' || target || ' ' || label || ' ' || version || ' ' || device_os || ' ' || country) LIKE ?`;
+      whereBinds.push(`%${logSearch}%`);
+    }
 
-    const logsRes = await env.JAECOO_DB.prepare(logSql).bind(...binds).all();
+    const countRes = await env.JAECOO_DB.prepare(
+      `SELECT COUNT(*) AS total FROM event_logs ${whereSql}`
+    ).bind(...whereBinds).first();
+    totalLogs = Number(countRes?.total || 0);
+
+    const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
+    if (page > totalPages) page = totalPages;
+    const offset = (page - 1) * pageSize;
+
+    const logsRes = await env.JAECOO_DB.prepare(
+      `SELECT id, created_at, day, event_type, target, label, version, device_os, country, meta
+       FROM event_logs ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`
+    ).bind(...whereBinds, pageSize, offset).all();
     logs = logsRes.results || [];
   } else if (env.JAECOO_KV) {
     engine = "kv";
@@ -385,20 +407,33 @@ export async function queryAnalytics(env, searchParams) {
 
     const rawLogs = await env.JAECOO_KV.get(KV_LOGS_KEY);
     const allLogs = rawLogs ? JSON.parse(rawLogs) : [];
-    logs = allLogs.filter((l) => {
+    let filteredLogs = allLogs.filter((l) => {
       if (l.day < range.startDay || l.day > range.endDay) return false;
       if (logTypeFilter === "coffee") return l.event_type === "coffee_view" || l.event_type === "coffee_click";
+      if (logTypeFilter === "tips") {
+        return l.event_type === "tips_tab" || (l.event_type === "page_view" && l.target === "/faq.html");
+      }
+      if (logTypeFilter === "goodies") {
+        return l.event_type === "goodie_click" || (l.event_type === "page_view" && l.target === "/goodies.html");
+      }
       if (logTypeFilter !== "all" && l.event_type !== logTypeFilter) return false;
       return true;
-    }).slice(0, limit);
+    });
+
+    if (logSearch) {
+      filteredLogs = filteredLogs.filter((l) =>
+        `${l.event_type} ${l.target} ${l.label} ${l.version} ${l.device_os} ${l.country}`.toLowerCase().includes(logSearch)
+      );
+    }
+
+    totalLogs = filteredLogs.length;
+    const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
+    if (page > totalPages) page = totalPages;
+    const offset = (page - 1) * pageSize;
+    logs = filteredLogs.slice(offset, offset + pageSize);
   }
 
-  if (logSearch) {
-    logs = logs.filter((l) =>
-      `${l.event_type} ${l.target} ${l.label} ${l.version} ${l.device_os} ${l.country}`.toLowerCase().includes(logSearch)
-    );
-  }
-
+  const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
   const current = summarizeRows(currentRows, granOverride, range.granularity);
   const previous = range.prevStart ? summarizeRows(prevRows, granOverride, range.granularity) : null;
 
@@ -415,7 +450,13 @@ export async function queryAnalytics(env, searchParams) {
       pageViews: previous ? calcGrowth(current.kpi.pageViews, previous.kpi.pageViews) : null,
       coffeeViews: previous ? calcGrowth(current.kpi.coffeeViews, previous.kpi.coffeeViews) : null
     },
-    logs
+    logs,
+    logsPagination: {
+      page,
+      pageSize,
+      total: totalLogs,
+      totalPages
+    }
   };
 }
 

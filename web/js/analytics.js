@@ -21,7 +21,9 @@ let state = {
   end: "",
   granularity: "",
   logType: "all",
-  q: ""
+  q: "",
+  logPage: 1,
+  logPageSize: 15
 };
 let lastPayload = null;
 
@@ -297,9 +299,101 @@ function eventBadgeHtml(type) {
   if (type === "coffee_click") return `<span class="log-badge coffee">☕ กดปุ่ม Coffee</span>`;
   if (type === "page_view") return `<span class="log-badge page_view">👀 เข้าชมหน้า</span>`;
   if (type === "howto_tab") return `<span class="log-badge howto_tab">📖 แท็บ How-To</span>`;
+  if (type === "tips_tab") return `<span class="log-badge howto_tab">🎯 แท็บ Tips</span>`;
   if (type === "goodie_click") return `<span class="log-badge download">⚡ กดของดีบอกต่อ</span>`;
   if (type === "admin_edit") return `<span class="log-badge admin_edit">⚙️ Admin แก้ไข</span>`;
   return `<span class="log-badge">${escapeHtml(type)}</span>`;
+}
+
+function buildPageNumbers(current, total) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
+}
+
+function renderLogsPagination(payload) {
+  const wrap = document.getElementById("analyticsLogsPagination");
+  if (!wrap) return;
+
+  const pg = payload.logsPagination || {
+    page: state.logPage,
+    pageSize: state.logPageSize,
+    total: (payload.logs || []).length,
+    totalPages: 1
+  };
+  state.logPage = pg.page;
+
+  if (pg.total === 0) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const startRow = (pg.page - 1) * pg.pageSize + 1;
+  const endRow = Math.min(pg.total, startRow + (payload.logs || []).length - 1);
+  const pageNums = buildPageNumbers(pg.page, pg.totalPages);
+
+  const pageBtnsHtml = pageNums
+    .map((p) =>
+      p === "..."
+        ? `<span class="logs-page-ellipsis">…</span>`
+        : `<button type="button" class="btn btn-sm ${p === pg.page ? "btn-primary" : ""} logs-page-num" data-page="${p}">${p}</button>`
+    )
+    .join("");
+
+  wrap.innerHTML = `
+    <div class="logs-pagination-info">
+      <span>แสดง <strong>${formatNum(startRow)}–${formatNum(endRow)}</strong> จากทั้งหมด <strong>${formatNum(pg.total)}</strong> รายการ (หน้า ${pg.page}/${pg.totalPages})</span>
+      <label class="logs-pagesize-wrap">
+        <span>แสดงหน้าละ</span>
+        <select id="dashLogPageSize" class="select" style="width:auto;padding:4px 8px;font-size:11px;">
+          <option value="15" ${pg.pageSize === 15 ? "selected" : ""}>15</option>
+          <option value="30" ${pg.pageSize === 30 ? "selected" : ""}>30</option>
+          <option value="50" ${pg.pageSize === 50 ? "selected" : ""}>50</option>
+        </select>
+        <span>รายการ</span>
+      </label>
+    </div>
+    <div class="logs-pagination-controls">
+      <button type="button" class="btn btn-sm" id="dashLogsPrevBtn" ${pg.page <= 1 ? "disabled" : ""}>‹ ก่อนหน้า</button>
+      ${pageBtnsHtml}
+      <button type="button" class="btn btn-sm" id="dashLogsNextBtn" ${pg.page >= pg.totalPages ? "disabled" : ""}>ถัดไป ›</button>
+    </div>
+  `;
+
+  document.getElementById("dashLogPageSize")?.addEventListener("change", (e) => {
+    state.logPageSize = Number(e.target.value) || 15;
+    state.logPage = 1;
+    refreshAnalytics();
+  });
+  document.getElementById("dashLogsPrevBtn")?.addEventListener("click", () => {
+    if (state.logPage > 1) {
+      state.logPage -= 1;
+      refreshAnalytics();
+    }
+  });
+  document.getElementById("dashLogsNextBtn")?.addEventListener("click", () => {
+    if (state.logPage < pg.totalPages) {
+      state.logPage += 1;
+      refreshAnalytics();
+    }
+  });
+  wrap.querySelectorAll(".logs-page-num").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const target = Number(btn.dataset.page);
+      if (target && target !== state.logPage) {
+        state.logPage = target;
+        refreshAnalytics();
+      }
+    })
+  );
 }
 
 function renderLogsTable(payload) {
@@ -308,6 +402,7 @@ function renderLogsTable(payload) {
 
   if (logs.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">ไม่พบประวัติ Log ในช่วงเวลาที่เลือก</td></tr>`;
+    renderLogsPagination(payload);
     return;
   }
 
@@ -327,6 +422,8 @@ function renderLogsTable(payload) {
     `
     )
     .join("");
+
+  renderLogsPagination(payload);
 }
 
 function exportCsv() {
@@ -364,6 +461,8 @@ export async function refreshAnalytics() {
   if (state.granularity) qs.set("granularity", state.granularity);
   if (state.logType && state.logType !== "all") qs.set("logType", state.logType);
   if (state.q) qs.set("q", state.q);
+  qs.set("page", String(state.logPage || 1));
+  qs.set("pageSize", String(state.logPageSize || 15));
 
   try {
     const res = await fetch(`/api/admin/analytics?${qs.toString()}`, {
@@ -417,6 +516,7 @@ export function initAnalyticsDashboard(tokenGetter) {
     btn.addEventListener("click", () => {
       state.mode = btn.dataset.mode;
       state.granularity = "";
+      state.logPage = 1;
       document.querySelectorAll(".dash-preset-btn[data-mode]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       document.querySelectorAll(".dash-gran-btn").forEach((b) => b.classList.toggle("active", b.dataset.gran === ""));
@@ -436,15 +536,18 @@ export function initAnalyticsDashboard(tokenGetter) {
 
   document.getElementById("dashMonthSelect")?.addEventListener("change", (e) => {
     state.month = Number(e.target.value);
+    state.logPage = 1;
     refreshAnalytics();
   });
   document.getElementById("dashYearSelect")?.addEventListener("change", (e) => {
     state.year = Number(e.target.value);
+    state.logPage = 1;
     refreshAnalytics();
   });
   document.getElementById("dashApplyCustomBtn")?.addEventListener("click", () => {
     state.start = document.getElementById("dashStartDate").value;
     state.end = document.getElementById("dashEndDate").value;
+    state.logPage = 1;
     refreshAnalytics();
   });
 
@@ -473,12 +576,14 @@ export function initAnalyticsDashboard(tokenGetter) {
 
   document.getElementById("dashLogTypeFilter")?.addEventListener("change", (e) => {
     state.logType = e.target.value;
+    state.logPage = 1;
     refreshAnalytics();
   });
 
   let searchTimer = null;
   document.getElementById("dashLogSearch")?.addEventListener("input", (e) => {
     state.q = e.target.value;
+    state.logPage = 1;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(refreshAnalytics, 260);
   });
