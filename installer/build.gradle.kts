@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.installer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     androidResources {

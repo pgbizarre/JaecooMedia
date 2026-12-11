@@ -10,7 +10,7 @@
 .cxx
 *.apk
 !apk/JaecooMedia-v3.7.15.apk
-!apk/JaecooInstaller-v1.0.3.apk
+!apk/JaecooInstaller-v1.0.4.apk
 *.aab
 *.jks
 keystore/

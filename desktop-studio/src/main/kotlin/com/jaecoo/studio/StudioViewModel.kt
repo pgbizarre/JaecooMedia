@@ -211,7 +211,27 @@ class StudioViewModel {
             return
         }
         scope.launch {
-            _ui.update { it.copy(isBusy = true) }
+            _ui.update { it.copy(isBusy = true, statusToast = "กำลังเชื่อมต่อรถ $ip...") }
+
+            // Phase 1: Fast TCP port probe so WIFI : 8088 & connection status turn green immediately
+            val quickProbe = bridge.probeHost(ip)
+            var preHttpStarted = false
+            if (quickProbe != null && (quickProbe.httpOpen() || quickProbe.adbOpen())) {
+                _ui.update {
+                    it.copy(
+                        isConnected = true,
+                        httpOnline = quickProbe.httpOpen(),
+                        adbState = if (quickProbe.adbOpen() && !it.adbOnline) "connecting" else it.adbState
+                    )
+                }
+                if (quickProbe.httpOpen()) {
+                    preHttpStarted = true
+                    refreshServiceStatus()
+                    refreshMediaState()
+                }
+            }
+
+            // Phase 2: Full ADB handshake + telemetry (non-blocking timeout in AdbBridge)
             val tel = bridge.fetchDeviceTelemetry(ip)
             val adbState = tel["adbState"].orEmpty().ifBlank { "closed" }
             val adbOk = adbState == "device"
@@ -237,7 +257,7 @@ class StudioViewModel {
                     }
                 )
             }
-            if (httpOk) {
+            if (httpOk && !preHttpStarted) {
                 refreshServiceStatus()
                 refreshMediaState()
             }

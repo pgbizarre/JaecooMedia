@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -19,6 +20,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -27,6 +29,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 data class DiscoveredCar(
@@ -39,10 +42,40 @@ data class CarTelemetry(
     val ip: String,
     val adbOpen: Boolean,
     val httpOpen: Boolean,
+    val adbAuthorized: Boolean = false,
     val model: String = "",
     val sdk: String = "",
     val jaecooVersion: String = "",
     val isDirectOwner: Boolean = false
+)
+
+data class MobileSvcAppItem(
+    val packageName: String,
+    val label: String,
+    val isHidden: Boolean,
+    val sizeMb: Double,
+    val isCoreApp: Boolean = false
+)
+
+data class MobileServiceStatus(
+    val apiRevision: Int,
+    val isDirectOwner: Boolean,
+    val isBusy: Boolean,
+    val progressText: String,
+    val statusMessage: String,
+    val errorMessage: String,
+    val latestBackupName: String,
+    val latestBackupSizeBytes: Long,
+    val latestBackupAppCount: Int,
+    val userApps: List<MobileSvcAppItem>
+)
+
+data class AdbFactoryResetResult(
+    val adbExecuted: Boolean,
+    val removedPkgs: List<String>,
+    val failedPkgs: List<String>,
+    val dhizukuRemoved: Boolean,
+    val jaecooRemoved: Boolean
 )
 
 class CarProvisionClient(private val context: Context) {
@@ -52,6 +85,8 @@ class CarProvisionClient(private val context: Context) {
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
         .build()
+
+    private val emptyJsonBody = "{}".toRequestBody("application/json".toMediaType())
 
     suspend fun scanWifiCars(): List<DiscoveredCar> = withContext(Dispatchers.IO) {
         val prefixes = linkedSetOf<String>()
@@ -84,11 +119,21 @@ class CarProvisionClient(private val context: Context) {
         }
     }
 
+    suspend fun quickProbe(ip: String): DiscoveredCar = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        DiscoveredCar(
+            ip = cleanIp,
+            adbOpen = isPortOpen(cleanIp, 5555, 500),
+            httpOpen = isPortOpen(cleanIp, 8088, 500)
+        )
+    }
+
     suspend fun inspectCar(ip: String): CarTelemetry = withContext(Dispatchers.IO) {
         val cleanIp = ip.trim()
         val adbOpen = isPortOpen(cleanIp, 5555, 500)
         val httpOpen = isPortOpen(cleanIp, 8088, 500)
 
+        var adbAuthorized = false
         var model = ""
         var sdk = ""
         var version = ""
@@ -109,7 +154,8 @@ class CarProvisionClient(private val context: Context) {
         if (adbOpen) {
             runCatching {
                 AdbTcpClient(context, cleanIp).use { adb ->
-                    adb.connect()
+                    adb.connect(10_000)
+                    adbAuthorized = true
                     model = adb.runShell("getprop ro.product.model")
                     sdk = adb.runShell("getprop ro.build.version.sdk")
                     val pkg = adb.runShell("dumpsys package com.jaecoo.media")
@@ -123,7 +169,7 @@ class CarProvisionClient(private val context: Context) {
                 }
             }
         }
-        CarTelemetry(cleanIp, adbOpen, httpOpen, model, sdk, version, directOwner)
+        CarTelemetry(cleanIp, adbOpen, httpOpen, adbAuthorized, model, sdk, version, directOwner)
     }
 
     suspend fun installBundledJaecooMedia(
@@ -184,7 +230,7 @@ class CarProvisionClient(private val context: Context) {
         val remoteTmp = "/data/local/tmp/jaecoo_mobile_push.apk"
         AdbTcpClient(context, ip.trim()).use { adb ->
             onStatus("กำลังเชื่อมต่อ ADB Wi-Fi (${ip.trim()}:5555)...")
-            adb.connect()
+            adb.connect(60_000)
             onStatus("กำลังส่งไฟล์ .apk เข้าจอรถ...")
             streamProvider().use { stream ->
                 adb.pushFile(remoteTmp, totalSize, stream, onProgress)
@@ -202,7 +248,7 @@ class CarProvisionClient(private val context: Context) {
     suspend fun setDeviceOwnerAndPermissions(ip: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             AdbTcpClient(context, ip.trim()).use { adb ->
-                adb.connect()
+                adb.connect(25_000)
                 val ownerOut = adb.runShell("dpm set-device-owner com.jaecoo.media/.dhizuku.JaecooDeviceAdminReceiver")
                 val overlayOut = adb.runShell("appops set com.jaecoo.media SYSTEM_ALERT_WINDOW allow")
                 val usageOut = adb.runShell("appops set com.jaecoo.media GET_USAGE_STATS allow")
@@ -220,10 +266,337 @@ class CarProvisionClient(private val context: Context) {
     suspend fun runCustomShell(ip: String, command: String): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             AdbTcpClient(context, ip.trim()).use { adb ->
-                adb.connect()
+                adb.connect(30_000)
                 adb.runShell(command)
             }
         }
+    }
+
+    suspend fun launchJaecooMediaAndWaitHttp(ip: String, maxWaitSeconds: Int = 15): Boolean = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        runCatching {
+            AdbTcpClient(context, cleanIp).use { adb ->
+                adb.connect(15_000)
+                adb.runShell("am start -n com.jaecoo.media/.MainActivity")
+            }
+        }
+        for (i in 1..maxWaitSeconds) {
+            delay(1_000L)
+            if (isPortOpen(cleanIp, 8088, 400)) return@withContext true
+        }
+        false
+    }
+
+    // --- Service Center (เข้าศูนย์) HTTP + ADB Operations ---
+
+    suspend fun fetchServiceStatus(ip: String): Result<MobileServiceStatus> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            val req = Request.Builder().url("http://$cleanIp:8088/api/service/status").get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                val txt = resp.body?.string().orEmpty()
+                val json = JSONObject(txt.ifBlank { "{}" })
+                if (!json.optBoolean("ok", false)) {
+                    error(json.optString("error").ifBlank { "ไม่สามารถอ่านสถานะเข้าศูนย์ได้" })
+                }
+                val appsArr = json.optJSONArray("userApps")
+                val apps = buildList {
+                    if (appsArr != null) {
+                        for (i in 0 until appsArr.length()) {
+                            val obj = appsArr.optJSONObject(i) ?: continue
+                            add(
+                                MobileSvcAppItem(
+                                    packageName = obj.optString("packageName"),
+                                    label = obj.optString("label").ifBlank { obj.optString("packageName") },
+                                    isHidden = obj.optBoolean("isHidden", false),
+                                    sizeMb = obj.optDouble("sizeMb", 0.0),
+                                    isCoreApp = obj.optBoolean("isCoreApp", false)
+                                )
+                            )
+                        }
+                    }
+                }.sortedWith(
+                    compareBy<MobileSvcAppItem> {
+                        when (it.packageName) {
+                            "com.jaecoo.media" -> 0
+                            "com.rosan.dhizuku" -> 1
+                            else -> 2
+                        }
+                    }.thenBy { it.label.lowercase(Locale.ROOT) }
+                )
+
+                MobileServiceStatus(
+                    apiRevision = json.optInt("apiRevision", 1),
+                    isDirectOwner = json.optBoolean("isDirectOwner", false),
+                    isBusy = json.optBoolean("isBusy", false),
+                    progressText = json.optString("progressText"),
+                    statusMessage = json.optString("statusMessage"),
+                    errorMessage = json.optString("errorMessage"),
+                    latestBackupName = json.optString("latestBackupName"),
+                    latestBackupSizeBytes = json.optLong("latestBackupSizeBytes", 0L),
+                    latestBackupAppCount = json.optInt("latestBackupAppCount", 0),
+                    userApps = apps
+                )
+            }
+        }
+    }
+
+    suspend fun triggerServiceBackup(ip: String, packages: Collection<String>): Result<Unit> = withContext(Dispatchers.IO) {
+        postServiceJson(ip, "/api/service/backup", JSONObject().put("packages", JSONArray(packages.toList())))
+    }
+
+    suspend fun cleanForService(
+        ip: String,
+        mode: String,
+        autoBackup: Boolean,
+        packages: Collection<String>
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("mode", mode)
+            .put("autoBackup", autoBackup)
+            .put("packages", JSONArray(packages.toList()))
+        postServiceJson(ip, "/api/service/clean", body)
+    }
+
+    suspend fun restoreHiddenApps(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        postServiceJson(ip, "/api/service/restore/hidden", JSONObject())
+    }
+
+    suspend fun restoreLocalBackup(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        postServiceJson(ip, "/api/service/restore/local", JSONObject())
+    }
+
+    suspend fun postFactoryResetHttp(
+        ip: String,
+        autoBackup: Boolean,
+        promptSelfDelete: Boolean,
+        packages: Collection<String>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            val payload = JSONObject()
+                .put("autoBackup", autoBackup)
+                .put("promptSelfDelete", promptSelfDelete)
+                .put("packages", JSONArray(packages.toList()))
+                .toString()
+            val req = Request.Builder()
+                .url("http://$cleanIp:8088/api/service/factory-reset")
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                resp.code
+            }
+        }
+    }
+
+    suspend fun forceStopApp(ip: String, packageName: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            if (packageName == "com.jaecoo.media") {
+                error("ไม่สามารถบังคับปิด JaecooMedia ขณะเชื่อมต่ออยู่ได้")
+            }
+            var adbOk = false
+            if (isPortOpen(cleanIp, 5555, 450)) {
+                adbOk = runCatching {
+                    AdbTcpClient(context, cleanIp).use { adb ->
+                        adb.connect(12_000)
+                        adb.runShell("am force-stop $packageName")
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            if (!adbOk) {
+                postServiceJson(
+                    cleanIp,
+                    "/api/service/app/stop",
+                    JSONObject().put("packageName", packageName)
+                ).getOrThrow()
+            }
+        }
+    }
+
+    suspend fun uninstallSingleApp(ip: String, packageName: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            if (packageName == "com.jaecoo.media") {
+                error("JaecooMedia ใช้ปุ่ม 'คืนรถเดิม 100%' เพื่อล้างสิทธิ์และถอนการติดตั้งครับ")
+            }
+            val adbReady = isPortOpen(cleanIp, 5555, 450)
+            var handledViaAdb = false
+            if (adbReady) {
+                runCatching {
+                    AdbTcpClient(context, cleanIp).use { adb ->
+                        adb.connect(20_000)
+                        val systemPkgs = adbListPackagesByFlag(adb, "-s")
+                        val blocked = systemPkgs.contains(packageName) ||
+                            isReservedCarOrSystemPackage(packageName) ||
+                            !adbIsUserDataPackagePath(adb, packageName)
+                        if (blocked) {
+                            error("ไม่อนุญาตให้ลบแอประบบหรือแอปที่ติดมากับตัวรถ ($packageName)")
+                        }
+                        val out = adb.runShell("pm uninstall $packageName")
+                        if (!out.contains("Success", ignoreCase = true)) {
+                            error(out.ifBlank { "pm uninstall failed" })
+                        }
+                        handledViaAdb = true
+                    }
+                }.onFailure { err ->
+                    // If explicitly blocked as system app, propagate immediately
+                    if (err.message?.contains("ไม่อนุญาตให้ลบ") == true) throw err
+                }
+            }
+            if (!handledViaAdb) {
+                postServiceJson(
+                    cleanIp,
+                    "/api/service/app/uninstall",
+                    JSONObject().put("packageName", packageName)
+                ).getOrThrow()
+            }
+        }
+    }
+
+    suspend fun runAdbFactoryResetCleanup(
+        ip: String,
+        selectedPackages: Set<String>,
+        onStatus: (String) -> Unit
+    ): AdbFactoryResetResult = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        val removedPkgs = mutableListOf<String>()
+        val failedPkgs = mutableListOf<String>()
+        var dhizukuRemoved = false
+        var jaecooRemoved = false
+
+        if (!isPortOpen(cleanIp, 5555, 500)) {
+            return@withContext AdbFactoryResetResult(false, removedPkgs, failedPkgs, false, false)
+        }
+
+        val adbSuccess = runCatching {
+            AdbTcpClient(context, cleanIp).use { adb ->
+                adb.connect(45_000)
+                onStatus("4/5 กำลังเปิดแสดงแอประบบเดิมและตรวจสอบแอปเสริม...")
+
+                val disabled = adbListPackagesByFlag(adb, "-d")
+                for (pkg in disabled) {
+                    if (pkg != "com.jaecoo.media" && pkg != "com.rosan.dhizuku") {
+                        adb.runShell("pm enable $pkg")
+                    }
+                }
+
+                val systemPkgs = adbListPackagesByFlag(adb, "-s")
+                val thirdParty = adbListPackagesByFlag(adb, "-3")
+
+                val safeUserTargets = thirdParty.filter { pkg ->
+                    pkg != "com.jaecoo.media" &&
+                        pkg != "com.rosan.dhizuku" &&
+                        !systemPkgs.contains(pkg) &&
+                        !isReservedCarOrSystemPackage(pkg) &&
+                        adbIsUserDataPackagePath(adb, pkg) &&
+                        (selectedPackages.isEmpty() || pkg in selectedPackages)
+                }.sorted()
+
+                safeUserTargets.forEachIndexed { idx, pkg ->
+                    onStatus("4/5 กำลังลบแอปเสริม (${idx + 1}/${safeUserTargets.size}): $pkg...")
+                    val out = adb.runShell("pm uninstall $pkg")
+                    if (out.contains("Success", ignoreCase = true)) {
+                        removedPkgs.add(pkg)
+                    } else {
+                        failedPkgs.add(pkg)
+                    }
+                }
+
+                if ("com.rosan.dhizuku" in thirdParty &&
+                    !systemPkgs.contains("com.rosan.dhizuku") &&
+                    adbIsUserDataPackagePath(adb, "com.rosan.dhizuku")
+                ) {
+                    onStatus("5/5 กำลังลบ Dhizuku...")
+                    val dOut = adb.runShell("pm uninstall com.rosan.dhizuku")
+                    dhizukuRemoved = dOut.contains("Success", ignoreCase = true)
+                    if (!dhizukuRemoved) failedPkgs.add("com.rosan.dhizuku")
+                } else {
+                    dhizukuRemoved = "com.rosan.dhizuku" !in thirdParty
+                }
+
+                if ("com.jaecoo.media" in thirdParty &&
+                    adbIsUserDataPackagePath(adb, "com.jaecoo.media")
+                ) {
+                    onStatus("5/5 กำลังลบ JaecooMedia ออกจากจอรถ...")
+                    delay(800L)
+                    var jOut = adb.runShell("pm uninstall com.jaecoo.media")
+                    if (!jOut.contains("Success", ignoreCase = true)) {
+                        delay(1_500L)
+                        jOut = adb.runShell("pm uninstall com.jaecoo.media")
+                    }
+                    jaecooRemoved = jOut.contains("Success", ignoreCase = true)
+                    if (!jaecooRemoved) failedPkgs.add("com.jaecoo.media")
+                } else {
+                    jaecooRemoved = "com.jaecoo.media" !in thirdParty
+                }
+
+                adb.runShell("input keyevent 3")
+            }
+            true
+        }.getOrDefault(false)
+
+        AdbFactoryResetResult(
+            adbExecuted = adbSuccess,
+            removedPkgs = removedPkgs,
+            failedPkgs = failedPkgs,
+            dhizukuRemoved = dhizukuRemoved,
+            jaecooRemoved = jaecooRemoved
+        )
+    }
+
+    private fun postServiceJson(ip: String, path: String, jsonBody: JSONObject): Result<Unit> = runCatching {
+        val cleanIp = ip.trim()
+        val bodyStr = jsonBody.toString()
+        val reqBody = if (bodyStr == "{}") emptyJsonBody else bodyStr.toRequestBody("application/json".toMediaType())
+        val req = Request.Builder()
+            .url("http://$cleanIp:8088$path")
+            .post(reqBody)
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            val txt = resp.body?.string().orEmpty()
+            val j = JSONObject(txt.ifBlank { "{}" })
+            if (!resp.isSuccessful || !j.optBoolean("ok", false)) {
+                error(j.optString("error").ifBlank { "HTTP ${resp.code}" })
+            }
+        }
+    }
+
+    private fun adbListPackagesByFlag(adb: AdbTcpClient, flag: String): Set<String> {
+        val out = adb.runShell("pm list packages $flag")
+        val set = linkedSetOf<String>()
+        for (line in out.lineSequence()) {
+            val t = line.trim()
+            if (t.startsWith("package:")) {
+                val pkg = t.removePrefix("package:").trim()
+                if (pkg.isNotEmpty()) set.add(pkg)
+            }
+        }
+        return set
+    }
+
+    private fun adbIsUserDataPackagePath(adb: AdbTcpClient, packageName: String): Boolean {
+        val out = adb.runShell("pm path $packageName")
+        if (out.isBlank()) return false
+        var hasDataApp = false
+        for (line in out.lineSequence()) {
+            val t = line.trim()
+            if (t.startsWith("package:")) {
+                val path = t.removePrefix("package:").trim()
+                if (path.startsWith("/system/") || path.startsWith("/vendor/") ||
+                    path.startsWith("/product/") || path.startsWith("/system_ext/") ||
+                    path.startsWith("/oem/") || path.startsWith("/odm/")
+                ) {
+                    return false
+                }
+                if (path.startsWith("/data/app")) {
+                    hasDataApp = true
+                }
+            }
+        }
+        return hasDataApp
     }
 
     suspend fun uploadBackupZipToCar(
@@ -272,12 +645,45 @@ class CarProvisionClient(private val context: Context) {
         }
     }
 
-    suspend fun downloadLatestBackupToPhone(ip: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun downloadLatestBackupToPhone(
+        ip: String,
+        onProgress: ((Int, Long, Long) -> Unit)? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder().url("http://${ip.trim()}:8088/api/service/backup/download").get().build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code}: ยังไม่มีไฟล์สำรองบนรถ")
-                val filename = "JaecooMedia-Backup-${System.currentTimeMillis()}.zip"
+                val body = resp.body ?: error("ไม่ได้รับข้อมูลไฟล์จากรถ")
+                val totalBytes = body.contentLength()
+                val disp = resp.header("Content-Disposition").orEmpty()
+                val parsedName = Regex("""filename="([^"]+)"""").find(disp)?.groupValues?.getOrNull(1).orEmpty()
+                val filename = parsedName.ifBlank { "JaecooMedia-Backup-${System.currentTimeMillis()}.zip" }
+
+                var written = 0L
+                val buf = ByteArray(65_536)
+                var lastPct = -1
+
+                fun copyWithProgress(ins: InputStream, os: java.io.OutputStream) {
+                    ins.use { input ->
+                        os.use { out ->
+                            while (true) {
+                                val r = input.read(buf)
+                                if (r <= 0) break
+                                out.write(buf, 0, r)
+                                written += r.toLong()
+                                if (totalBytes > 0L) {
+                                    val pct = ((written * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                    if (pct != lastPct || written == totalBytes) {
+                                        lastPct = pct
+                                        onProgress?.invoke(pct, written, totalBytes)
+                                    }
+                                }
+                            }
+                            out.flush()
+                        }
+                    }
+                }
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val cv = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, filename)
@@ -288,9 +694,8 @@ class CarProvisionClient(private val context: Context) {
                     val resolver = context.contentResolver
                     val outUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)
                         ?: error("สร้างไฟล์ใน Downloads ไม่สำเร็จ")
-                    resolver.openOutputStream(outUri)?.use { os ->
-                        resp.body?.byteStream()?.copyTo(os)
-                    }
+                    val os = resolver.openOutputStream(outUri) ?: error("เปิดปลายทาง Downloads ไม่ได้")
+                    copyWithProgress(body.byteStream(), os)
                     cv.clear()
                     cv.put(MediaStore.Downloads.IS_PENDING, 0)
                     resolver.update(outUri, cv, null, null)
@@ -298,11 +703,10 @@ class CarProvisionClient(private val context: Context) {
                     @Suppress("DEPRECATION")
                     val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                     dir.mkdirs()
-                    File(dir, filename).outputStream().use { os ->
-                        resp.body?.byteStream()?.copyTo(os)
-                    }
+                    copyWithProgress(body.byteStream(), File(dir, filename).outputStream())
                 }
-                "บันทึกลง Downloads/$filename แล้ว"
+                if (written <= 0L) error("ไฟล์สำรองว่างเปล่า (0 bytes)")
+                "Downloads/$filename"
             }
         }
     }
@@ -319,12 +723,36 @@ class CarProvisionClient(private val context: Context) {
 
     private fun isPortOpen(ip: String, port: Int, timeoutMs: Int): Boolean {
         return try {
-            Socket().use { s ->
-                s.connect(InetSocketAddress(ip, port), timeoutMs)
-                true
+            Socket().use { sock ->
+                sock.connect(InetSocketAddress(ip, port), timeoutMs)
             }
+            true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    companion object {
+        fun isReservedCarOrSystemPackage(pkg: String): Boolean {
+            if (pkg.isBlank()) return true
+            return pkg == "android" ||
+                pkg == "com.android.car" ||
+                pkg.startsWith("com.android.car.") ||
+                pkg.startsWith("com.android.systemui") ||
+                pkg.startsWith("com.android.settings") ||
+                pkg.startsWith("com.android.providers.") ||
+                pkg.startsWith("com.android.packageinstaller") ||
+                pkg.startsWith("com.google.android.packageinstaller") ||
+                pkg.startsWith("com.android.permissioncontroller") ||
+                pkg.startsWith("com.android.shell") ||
+                pkg.startsWith("com.android.vending") ||
+                pkg.startsWith("com.google.android.gms") ||
+                pkg.startsWith("com.google.android.gsf") ||
+                pkg.startsWith("com.chery.") ||
+                pkg.startsWith("com.jaecoo.car") ||
+                pkg.startsWith("com.omoda.") ||
+                pkg.startsWith("com.desay") ||
+                pkg.startsWith("com.flyaudio")
         }
     }
 }

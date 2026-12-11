@@ -1587,7 +1587,7 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Text("ANDROID COMPANION APK", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text("JaecooInstaller-v1.0.3.apk (ฝัง JaecooMedia ไว้ในตัวแล้ว)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("JaecooInstaller-v1.0.4.apk (ฝัง JaecooMedia ไว้ในตัวแล้ว)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             "1. กดบันทึกไฟล์ JaecooInstaller.apk ลงคอมพ์แล้วส่งเข้ามือถือ Android (หรือส่งเข้าอุปกรณ์ผ่าน Wi-Fi ADB)\n" +
@@ -1602,7 +1602,7 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
             Button(
                 onClick = {
                     val dir = pickLocalDirectory("เลือกโฟลเดอร์สำหรับบันทึก JaecooInstaller.apk")
-                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.3.apk"))
+                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.4.apk"))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = VioletAccent)
             ) { Text("💾 บันทึก JaecooInstaller.apk ลงเครื่อง") }

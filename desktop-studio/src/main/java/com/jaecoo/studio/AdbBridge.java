@@ -200,26 +200,50 @@ public class AdbBridge {
             pb.redirectErrorStream(true);
             Process p = pb.start();
             StringBuilder out = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    if (!out.isEmpty()) out.append('\n');
-                    out.append(line);
+            Thread readerThread = new Thread(() -> {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        synchronized (out) {
+                            if (!out.isEmpty()) out.append('\n');
+                            out.append(line);
+                        }
+                    }
+                } catch (IOException ignored) {
                 }
-            }
+            }, "adb-reader");
+            readerThread.setDaemon(true);
+            readerThread.start();
+
             boolean finished = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
             if (!finished) {
                 p.destroyForcibly();
+                try {
+                    p.getInputStream().close();
+                } catch (IOException ignored) {
+                }
+                readerThread.interrupt();
                 log("ADB", "Timeout after " + timeoutSeconds + "s");
                 return new CmdResult(-2, "ADB timeout after " + timeoutSeconds + "s");
             }
+            try {
+                readerThread.join(1_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             int code = p.exitValue();
-            String text = out.toString().trim();
+            String text;
+            synchronized (out) {
+                text = out.toString().trim();
+            }
             if (logOutput && !text.isEmpty()) {
                 log("ADB", text);
             }
             return new CmdResult(code, text);
         } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             String msg = "ADB error: " + e.getMessage();
             log("ADB", msg);
             return new CmdResult(-1, msg);
@@ -228,16 +252,16 @@ public class AdbBridge {
 
     public CmdResult connectWifiAdb(String ip) {
         String target = normalizeTarget(ip);
-        return runAdb(15, "connect", target);
+        return runAdb(8, "connect", target);
     }
 
     public CmdResult disconnectWifiAdb(String ip) {
         String target = normalizeTarget(ip);
-        return runAdb(10, "disconnect", target);
+        return runAdb(6, "disconnect", target);
     }
 
     public String getAdbDeviceState(String target) {
-        CmdResult list = runAdb(6, "devices");
+        CmdResult list = runAdb(5, "devices");
         if (!list.ok()) return "offline";
         for (String line : list.output().split("\n")) {
             String t = line.trim();
@@ -259,15 +283,29 @@ public class AdbBridge {
         info.put("httpReachable", String.valueOf(port8088));
         info.put("adbState", port5555 ? "port_open" : "closed");
 
+        if (port8088) {
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create("http://" + stripPort(ip) + ":" + DEFAULT_HTTP_PORT + "/api/service/status"))
+                    .timeout(Duration.ofSeconds(2))
+                    .GET()
+                    .build();
+                HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 200 && resp.body().contains("\"isDirectOwner\":true")) {
+                    info.put("deviceOwner", "com.jaecoo.media");
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         if (port5555 && isAdbAvailable()) {
             connectWifiAdb(ip);
             String state = getAdbDeviceState(target);
             info.put("adbState", state);
             if ("device".equals(state)) {
-                CmdResult model = runAdbQuiet(8, "-s", target, "shell", "getprop", "ro.product.model");
-                CmdResult sdk = runAdbQuiet(8, "-s", target, "shell", "getprop", "ro.build.version.sdk");
-                CmdResult pkg = runAdbQuiet(10, "-s", target, "shell", "dumpsys", "package", "com.jaecoo.media");
-                CmdResult owners = runAdbQuiet(8, "-s", target, "shell", "dumpsys", "device_policy");
+                CmdResult model = runAdbQuiet(5, "-s", target, "shell", "getprop", "ro.product.model");
+                CmdResult sdk = runAdbQuiet(5, "-s", target, "shell", "getprop", "ro.build.version.sdk");
+                CmdResult pkg = runAdbQuiet(6, "-s", target, "shell", "dumpsys", "package", "com.jaecoo.media");
+                CmdResult owners = runAdbQuiet(5, "-s", target, "shell", "dumpsys", "device_policy");
 
                 String mStr = model.ok() ? model.output() : "";
                 String sStr = sdk.ok() ? sdk.output() : "";
@@ -277,11 +315,13 @@ public class AdbBridge {
                 info.put("model", mStr);
                 info.put("sdk", sStr);
                 info.put("jaecooVersion", jVer);
-                info.put("deviceOwner", dOwner);
+                if (!dOwner.isBlank()) {
+                    info.put("deviceOwner", dOwner);
+                }
                 log("ADB", "Telemetry: model=" + (mStr.isBlank() ? "-" : mStr)
                     + " • sdk=" + (sStr.isBlank() ? "-" : sStr)
                     + " • JaecooMedia=" + (jVer.isBlank() ? "not installed" : jVer)
-                    + " • Owner=" + (dOwner.isBlank() ? "None" : dOwner));
+                    + " • Owner=" + (dOwner.isBlank() ? info.getOrDefault("deviceOwner", "None") : dOwner));
             } else {
                 log("ADB", "ADB port 5555 open, state=" + state + " (skipping shell query)");
             }
@@ -461,7 +501,7 @@ public class AdbBridge {
             }
         }
         String resName = wantInstaller ? "/bundled/jaecoo-installer.apk" : "/bundled/jaecoo-media.apk";
-        String outName = wantInstaller ? "JaecooInstaller-v1.0.3.apk" : "JaecooMedia-bundled.apk";
+        String outName = wantInstaller ? "JaecooInstaller-v1.0.4.apk" : "JaecooMedia-bundled.apk";
         return extractResourceIfPresent(resName, new File(workDir, outName));
     }
 

@@ -50,7 +50,7 @@ class AdbTcpClient(
         val payload: ByteArray
     )
 
-    fun connect(timeoutMs: Int = 25_000) {
+    fun connect(timeoutMs: Int = 45_000) {
         close()
         val s = Socket()
         s.connect(InetSocketAddress(host, port), 8_000)

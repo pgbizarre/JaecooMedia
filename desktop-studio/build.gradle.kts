@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-val studioVersion = "1.0.2"
+val studioVersion = "1.0.3"
 
 group = "com.jaecoo.studio"
 version = studioVersion
