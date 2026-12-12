@@ -99,6 +99,7 @@ import com.jaecoo.media.data.YouTubeFeedTab
 import com.jaecoo.media.data.YouTubeSubCategory
 import com.jaecoo.media.data.YouTubeVideoItem
 import com.jaecoo.media.data.youTubeSubCategoriesForTab
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.remote.QrCodeHelper
 import com.jaecoo.media.ui.YouTubeUiState
 import com.jaecoo.media.ui.theme.AccentBlue
@@ -184,7 +185,7 @@ fun YouTubeScreen(
                 onValueChange = onQueryChange,
                 placeholder = {
                     Text(
-                        "ค้นหา YouTube / วางลิงก์...",
+                        tr("ค้นหา YouTube / วางลิงก์...", "Search YouTube / Paste URL..."),
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -242,7 +243,7 @@ fun YouTubeScreen(
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("ค้นหา", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(tr("ค้นหา", "Search"), color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
             }
 
             // Google Account Button (SmartTube Style)
@@ -318,8 +319,22 @@ fun YouTubeScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
+                        val tabLabel = when (tab) {
+                            YouTubeFeedTab.HOME -> tr("หน้าแรก", "Home")
+                            YouTubeFeedTab.HISTORY -> tr("ประวัติ", "History")
+                            YouTubeFeedTab.PLAY_NEXT -> tr("เล่นต่อ", "Play Next")
+                            YouTubeFeedTab.MUSIC -> tr("เพลง", "Music")
+                            YouTubeFeedTab.NEWS -> tr("ข่าว", "News")
+                            YouTubeFeedTab.KIDS -> tr("เด็ก", "Kids")
+                            YouTubeFeedTab.GAMING -> tr("เกม", "Gaming")
+                            YouTubeFeedTab.LIVE -> tr("ไลฟ์", "Live")
+                            YouTubeFeedTab.SUBSCRIPTIONS -> tr("ติดตาม", "Subscriptions")
+                            YouTubeFeedTab.THIS_CHANNEL -> tr("ช่องนี้", "This Channel")
+                            YouTubeFeedTab.SEARCH_HISTORY -> tr("ประวัติค้นหา", "Search History")
+                            YouTubeFeedTab.CHANNELS -> tr("ช่อง", "Channels")
+                        }
                         Text(
-                            text = tab.label,
+                            text = tabLabel,
                             color = if (selected) Color.White else TextSecondary,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 13.sp,
@@ -391,7 +406,7 @@ fun YouTubeScreen(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentCyan)
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("กำลังโหลดสตรีม SmartTube (ไม่มีโฆษณา)...", color = AccentCyan, fontSize = 13.sp)
+                    Text(tr("กำลังโหลดสตรีม JaecooMedia (ไม่มีโฆษณา)...", "Loading ad-free JaecooMedia stream..."), color = AccentCyan, fontSize = 13.sp)
                 }
             }
         }
@@ -419,7 +434,7 @@ fun YouTubeScreen(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                         ) {
-                            Text("เข้าสู่ระบบบัญชี Google (แบบ SmartTube)", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                            Text(tr("เข้าสู่ระบบบัญชี Google (TV)", "Sign in with Google (TV)"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -949,7 +964,7 @@ private fun GoogleAccountDialog(
         containerColor = SurfaceDark,
         title = {
             Text(
-                text = "บัญชี Google (แบบ SmartTube TV)",
+                text = tr("บัญชี Google (JaecooMedia TV)", "Google Account (JaecooMedia TV)"),
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
@@ -1167,7 +1182,7 @@ private fun YouTubePaginationFooter(
         ) {
             item {
                 Text(
-                    text = "หน้า:",
+                    text = tr("หน้า:", "Page:"),
                     color = TextSecondary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1182,7 +1197,7 @@ private fun YouTubePaginationFooter(
                         modifier = Modifier.height(40.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
-                        Text("◀ ก่อนหน้า", color = AccentCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr("◀ ก่อนหน้า", "◀ Prev"), color = AccentCyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1235,9 +1250,9 @@ private fun YouTubePaginationFooter(
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("กำลังโหลด...", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("กำลังโหลด...", "Loading..."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         } else {
-                            val label = if (currentPage < totalLoadedPages) "ถัดไป ▶" else "โหลดหน้า ${totalLoadedPages + 1} ▶"
+                            val label = if (currentPage < totalLoadedPages) tr("ถัดไป ▶", "Next ▶") else tr("โหลดหน้า ${totalLoadedPages + 1} ▶", "Load Page ${totalLoadedPages + 1} ▶")
                             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }

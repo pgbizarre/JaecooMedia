@@ -2,11 +2,13 @@ import {
   applySharedChrome,
   bindCoffeeClickTracking,
   escapeHtml,
+  getLocalizedSiteData,
   initThemeToggle,
   loadSiteData,
   showToast,
   trackEvent
 } from "./store.js";
+import { getActiveLang, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -92,6 +94,7 @@ function getStepImages(step) {
 
 function buildStepCarouselHtml(images, title, carouselIdx) {
   if (!images || images.length === 0) return "";
+  const lang = getActiveLang();
   const isMulti = images.length > 1;
   const slidesHtml = images
     .map(
@@ -100,7 +103,7 @@ function buildStepCarouselHtml(images, title, carouselIdx) {
           <img
             class="carousel-img"
             src="${escapeHtml(url)}"
-            alt="${escapeHtml(title)} — รูปที่ ${i + 1}"
+            alt="${escapeHtml(title)} — #${i + 1}"
             loading="lazy"
             data-img-idx="${i}"
           />
@@ -112,18 +115,18 @@ function buildStepCarouselHtml(images, title, carouselIdx) {
   const controlsHtml = isMulti
     ? `
         <div class="carousel-counter" aria-live="polite">1 / ${images.length}</div>
-        <button type="button" class="carousel-nav prev" aria-label="รูปก่อนหน้า" disabled>‹</button>
-        <button type="button" class="carousel-nav next" aria-label="รูปถัดไป">›</button>
+        <button type="button" class="carousel-nav prev" aria-label="${escapeHtml(t("howto.prevImg", lang))}" disabled>‹</button>
+        <button type="button" class="carousel-nav next" aria-label="${escapeHtml(t("howto.nextImg", lang))}">›</button>
       `
     : "";
 
   const dotsHtml = isMulti
     ? `
-        <div class="carousel-dots" role="tablist" aria-label="เลือกดูรูปภาพ">
+        <div class="carousel-dots" role="tablist">
           ${images
             .map(
               (_, i) =>
-                `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-dot-idx="${i}" aria-label="รูปที่ ${i + 1}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
+                `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-dot-idx="${i}" aria-label="#${i + 1}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
             )
             .join("")}
         </div>
@@ -135,7 +138,7 @@ function buildStepCarouselHtml(images, title, carouselIdx) {
       <div class="carousel-viewport">
         <div class="carousel-track">${slidesHtml}</div>
         ${controlsHtml}
-        <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+        <div class="carousel-zoom-hint">${escapeHtml(t("feat.zoomHint", lang))}</div>
       </div>
       ${dotsHtml}
     </div>
@@ -395,7 +398,7 @@ function renderSteps() {
   }
 
   if (itemsToRender.length === 0) {
-    listEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">ไม่พบขั้นตอนที่ตรงกับคำค้นหา หรือยังไม่มีขั้นตอนที่เปิดแสดงผล</div>`;
+    listEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">${escapeHtml(t("howto.empty"))}</div>`;
     return;
   }
 
@@ -413,7 +416,7 @@ function renderSteps() {
       const stepImages = getStepImages(s);
       const imgHtml = buildStepCarouselHtml(stepImages, s.title, idx);
       const videoHtml = s.videoUrl
-        ? `<div style="margin-top:8px;"><a class="btn btn-sm btn-cyan" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">▶️ เปิดดูวิดีโอสอนขั้นตอนนี้</a></div>`
+        ? `<div style="margin-top:8px;"><a class="btn btn-sm btn-cyan" href="${escapeHtml(s.videoUrl)}" target="_blank" rel="noopener">${escapeHtml(t("howto.watchVideo"))}</a></div>`
         : "";
 
       return `
@@ -435,25 +438,48 @@ function renderSteps() {
   bindStepCarousels(listEl, itemsToRender);
 }
 
+function applyHowtoPageStrings(lang) {
+  const hero = document.querySelector("main.container > section.glass-card");
+  if (hero) {
+    const h1 = hero.querySelector("h1");
+    const p = hero.querySelector("p");
+    if (h1) h1.textContent = t("howto.title", lang);
+    if (p) p.textContent = t("howto.subtitle", lang);
+  }
+}
+
+async function renderPage(rawData, lang, preferredTab = null) {
+  siteData = await getLocalizedSiteData(rawData, lang);
+  applySharedChrome(siteData.site, lang);
+  applyHowtoPageStrings(lang);
+
+  const visibleCats = getVisibleCategories();
+  const validCats = new Set(visibleCats.map((c) => c.id));
+  if (preferredTab && validCats.has(preferredTab)) {
+    activeCategory = preferredTab;
+  } else if (!activeCategory || !validCats.has(activeCategory)) {
+    activeCategory = visibleCats[0]?.id || "";
+  }
+
+  renderTabs();
+  renderSteps();
+}
+
 async function main() {
   const params = new URLSearchParams(window.location.search);
   const tab = params.get("tab");
 
-  const { data, source } = await loadSiteData();
-  siteData = data;
-  applySharedChrome(data.site);
-  bindCoffeeClickTracking("How-To");
+  const { data: rawData, source, localeMeta } = await loadSiteData();
+  const initialLang = initLangToggle(localeMeta, async (nextLang) => {
+    await renderPage(rawData, nextLang);
+  });
 
-  const visibleCats = getVisibleCategories();
-  const validCats = new Set(visibleCats.map((c) => c.id));
-  if (tab && validCats.has(tab)) {
-    activeCategory = tab;
-  } else {
-    activeCategory = visibleCats[0]?.id || "";
-  }
+  await renderPage(rawData, initialLang, tab);
+  bindCoffeeClickTracking("How-To");
 
   if (source === "api") {
     trackEvent("page_view", "/how-to.html", { label: "คู่มือ How-To" });
+    const visibleCats = getVisibleCategories();
     const initCat = visibleCats.find((c) => c.id === activeCategory);
     if (activeCategory) {
       trackEvent("howto_tab", activeCategory, { label: initCat ? initCat.title : activeCategory });
@@ -467,9 +493,6 @@ async function main() {
       renderSteps();
     });
   }
-
-  renderTabs();
-  renderSteps();
 }
 
 main().catch((err) => {

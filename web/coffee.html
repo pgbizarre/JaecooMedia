@@ -66,15 +66,37 @@
         </div>
       </section>
 
-      <!-- Right: Clean QR Spotlight (No tier badge, no phone number, no extra buttons) -->
+      <!-- Right: Dual Payment Spotlight (Auto-switches TH -> PromptPay, EN -> Ko-fi, with manual toggle) -->
       <aside class="glass-card qr-spotlight">
-        <h3 id="coffeeQrTitle" style="font-size:14.5px;">สแกน PromptPay QR</h3>
-        <p id="coffeeQrSubtitle" style="font-size:11px;color:var(--muted);margin-top:3px;">รองรับทุกแอปธนาคารในประเทศไทย</p>
+        <div id="payModeSwitch" class="pay-mode-switch" role="tablist" aria-label="Payment method">
+          <button type="button" id="payModePromptPayBtn" class="pay-mode-btn active">🇹🇭 PromptPay QR</button>
+          <button type="button" id="payModeKofiBtn" class="pay-mode-btn">☕ Ko-fi (Card / Global)</button>
+        </div>
 
-        <img id="coffeeQrImg" src="./assets/qr-promptpay.png" alt="PromptPay QR Code" />
+        <div id="promptPayPanel">
+          <h3 id="coffeeQrTitle" style="font-size:14.5px;">สแกน PromptPay QR</h3>
+          <p id="coffeeQrSubtitle" style="font-size:11px;color:var(--muted);margin-top:3px;">รองรับทุกแอปธนาคารในประเทศไทย</p>
 
-        <div id="promptPayNameWrap" class="dl-specs" style="text-align:center;">
-          <div id="promptPayName" style="font-weight:700;color:var(--text);">ผู้พัฒนา JaecooMedia</div>
+          <img id="coffeeQrImg" src="./assets/qr-promptpay.png" alt="PromptPay QR Code" />
+
+          <div id="promptPayNameWrap" class="dl-specs" style="text-align:center;">
+            <div id="promptPayName" style="font-weight:700;color:var(--text);">ผู้พัฒนา JaecooMedia</div>
+          </div>
+        </div>
+
+        <div id="kofiPanel" style="display:none;">
+          <h3 id="coffeeKofiTitle" style="font-size:14.5px;">☕ สนับสนุนผ่าน Ko-fi</h3>
+          <p id="coffeeKofiSubtitle" style="font-size:11px;color:var(--muted);margin-top:3px;">รองรับบัตร Visa / Mastercard / Apple Pay / Google Pay ทั่วโลก • เลือกจำนวนเงินเองได้</p>
+
+          <img id="coffeeKofiQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=https%3A%2F%2Fko-fi.com%2Fjaecoomedia" alt="Ko-fi QR Code" />
+
+          <div class="dl-specs" style="text-align:center;margin-bottom:12px;">
+            <div id="coffeeKofiUrlText" style="font-weight:700;color:var(--text);word-break:break-all;">ko-fi.com/jaecoomedia</div>
+          </div>
+
+          <a id="coffeeKofiBtn" href="https://ko-fi.com/jaecoomedia" target="_blank" rel="noopener" class="btn btn-coffee" style="width:100%;justify-content:center;">
+            ☕ Support on Ko-fi (เลือกจำนวนเงินเองได้)
+          </a>
         </div>
       </aside>
     </div>

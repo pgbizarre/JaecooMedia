@@ -2,11 +2,13 @@ import {
   applySharedChrome,
   bindCoffeeClickTracking,
   escapeHtml,
+  getLocalizedSiteData,
   initThemeToggle,
   loadSiteData,
   showToast,
   trackEvent
 } from "./store.js";
+import { getActiveLang, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -33,6 +35,7 @@ function getTipImages(item) {
 
 function buildTipCarouselHtml(images, title, carouselIdx) {
   if (!images || images.length === 0) return "";
+  const lang = getActiveLang();
   const isMulti = images.length > 1;
   const slidesHtml = images
     .map(
@@ -41,7 +44,7 @@ function buildTipCarouselHtml(images, title, carouselIdx) {
           <img
             class="carousel-img"
             src="${escapeHtml(url)}"
-            alt="${escapeHtml(title)} — รูปที่ ${i + 1}"
+            alt="${escapeHtml(title)} — #${i + 1}"
             loading="lazy"
             data-img-idx="${i}"
           />
@@ -53,18 +56,18 @@ function buildTipCarouselHtml(images, title, carouselIdx) {
   const controlsHtml = isMulti
     ? `
         <div class="carousel-counter" aria-live="polite">1 / ${images.length}</div>
-        <button type="button" class="carousel-nav prev" aria-label="รูปก่อนหน้า" disabled>‹</button>
-        <button type="button" class="carousel-nav next" aria-label="รูปถัดไป">›</button>
+        <button type="button" class="carousel-nav prev" aria-label="${escapeHtml(t("howto.prevImg", lang))}" disabled>‹</button>
+        <button type="button" class="carousel-nav next" aria-label="${escapeHtml(t("howto.nextImg", lang))}">›</button>
       `
     : "";
 
   const dotsHtml = isMulti
     ? `
-        <div class="carousel-dots" role="tablist" aria-label="เลือกดูรูปภาพ">
+        <div class="carousel-dots" role="tablist">
           ${images
             .map(
               (_, i) =>
-                `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-dot-idx="${i}" aria-label="รูปที่ ${i + 1}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
+                `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-dot-idx="${i}" aria-label="#${i + 1}" ${i === 0 ? 'aria-current="true"' : ""}></button>`
             )
             .join("")}
         </div>
@@ -76,7 +79,7 @@ function buildTipCarouselHtml(images, title, carouselIdx) {
       <div class="carousel-viewport">
         <div class="carousel-track">${slidesHtml}</div>
         ${controlsHtml}
-        <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+        <div class="carousel-zoom-hint">${escapeHtml(t("feat.zoomHint", lang))}</div>
       </div>
       ${dotsHtml}
     </div>
@@ -318,8 +321,9 @@ function renderTagTabs() {
     activeTagId = "all";
   }
 
+  const lang = getActiveLang();
   const pills = [
-    `<button type="button" class="tab-pill ${activeTagId === "all" ? "active" : ""}" data-tag="all">🎯 ทั้งหมด <span class="tip-pill-count">${visibleFaqs.length}</span></button>`,
+    `<button type="button" class="tab-pill ${activeTagId === "all" ? "active" : ""}" data-tag="all">${escapeHtml(t("tips.all", lang))} <span class="tip-pill-count">${visibleFaqs.length}</span></button>`,
     ...tagsWithCount.map(
       (t) =>
         `<button type="button" class="tab-pill ${activeTagId === t.id ? "active" : ""}" data-tag="${escapeHtml(t.id)}">${escapeHtml(t.icon || "🏷")} ${escapeHtml(t.name)} <span class="tip-pill-count">${t.count}</span></button>`
@@ -374,15 +378,16 @@ function renderFaqs() {
   });
 
   if (statusEl) {
+    const lang = getActiveLang();
     if (activeTagId !== "all" || q) {
       const activeTag = tagMap.get(activeTagId);
-      const tagText = activeTag ? `หัวข้อ: ${activeTag.icon || "🏷"} ${activeTag.name}` : "";
-      const qText = q ? `คำค้นหา: "${searchQuery.trim()}"` : "";
+      const tagText = activeTag ? `${activeTag.icon || "🏷"} ${activeTag.name}` : "";
+      const qText = q ? `"${searchQuery.trim()}"` : "";
       const parts = [tagText, qText].filter(Boolean).join(" • ");
       statusEl.classList.remove("hidden");
       statusEl.innerHTML = `
-        <span>แสดง <strong>${faqs.length}</strong> จาก ${visibleFaqs.length} Tips${parts ? ` (${escapeHtml(parts)})` : ""}</span>
-        <button type="button" id="clearTipFilterBtn" class="btn btn-sm">✕ แสดงทั้งหมด</button>
+        <span><strong>${faqs.length}</strong> / ${visibleFaqs.length} Tips${parts ? ` (${escapeHtml(parts)})` : ""}</span>
+        <button type="button" id="clearTipFilterBtn" class="btn btn-sm">${escapeHtml(t("tips.showAll", lang))}</button>
       `;
       document.getElementById("clearTipFilterBtn")?.addEventListener("click", () => {
         activeTagId = "all";
@@ -400,7 +405,7 @@ function renderFaqs() {
   }
 
   if (faqs.length === 0) {
-    faqEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">ไม่พบ Tips ที่ตรงกับหัวข้อหรือคำค้นหา</div>`;
+    faqEl.innerHTML = `<div class="glass-card" style="padding:18px;color:var(--muted);">${escapeHtml(t("tips.empty"))}</div>`;
     return;
   }
 
@@ -453,18 +458,39 @@ function renderFaqs() {
   bindTipCarousels(faqEl, faqs);
 }
 
-async function main() {
-  const { data, source } = await loadSiteData();
-  siteData = data;
-  applySharedChrome(data.site);
-  bindCoffeeClickTracking("Tips");
+function applyTipsPageStrings(lang) {
+  const searchEl = document.getElementById("faqSearch");
+  if (searchEl) searchEl.placeholder = t("tips.searchPlaceholder", lang);
+  const howtoBtn = document.querySelector('main.container a[href="./how-to.html"]');
+  if (howtoBtn) howtoBtn.textContent = t("tips.viewHowto", lang);
+  const backBtn = document.querySelector('main.container a[href="./index.html"]');
+  if (backBtn) backBtn.textContent = t("tips.backHome", lang);
+}
 
-  const faqMeta = data.howto?.faqSection || {};
+async function renderPage(rawData, lang) {
+  siteData = await getLocalizedSiteData(rawData, lang);
+  applySharedChrome(siteData.site, lang);
+  applyTipsPageStrings(lang);
+
+  const faqMeta = siteData.howto?.faqSection || {};
   if (faqMeta.title) document.getElementById("faqPageTitle").textContent = faqMeta.title;
   if (faqMeta.subtitle) document.getElementById("faqPageSubtitle").textContent = faqMeta.subtitle;
 
+  renderTagTabs();
+  renderFaqs();
+}
+
+async function main() {
+  const { data: rawData, source, localeMeta } = await loadSiteData();
   const urlTag = new URLSearchParams(window.location.search).get("tag");
   if (urlTag) activeTagId = urlTag;
+
+  const initialLang = initLangToggle(localeMeta, async (nextLang) => {
+    await renderPage(rawData, nextLang);
+  });
+
+  await renderPage(rawData, initialLang);
+  bindCoffeeClickTracking("Tips");
 
   if (source === "api") {
     trackEvent("page_view", "/faq.html", { label: "Tips🎯" });
@@ -474,9 +500,6 @@ async function main() {
     searchQuery = e.target.value;
     renderFaqs();
   });
-
-  renderTagTabs();
-  renderFaqs();
 }
 
 main().catch((err) => {

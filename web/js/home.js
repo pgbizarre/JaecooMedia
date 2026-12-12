@@ -6,11 +6,13 @@ import {
   escapeHtml,
   formatBytes,
   getActiveRelease,
+  getLocalizedSiteData,
   initThemeToggle,
   loadSiteData,
   showToast,
   trackEvent
 } from "./store.js";
+import { getActiveLang, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -51,14 +53,16 @@ async function loadDownloadStats() {
 }
 
 function updateLiveCountDisplays(platform) {
+  const lang = getActiveLang();
+  const unit = t("timesUnit", lang);
   const count = Number(downloadCounts[platform] || 0);
   const formatted = formatCount(count);
   document.querySelectorAll(`[data-dl-count="${platform}"]`).forEach((el) => {
-    el.textContent = `${formatted} ครั้ง`;
+    el.textContent = `${formatted} ${unit}`;
   });
   const detectedDl = document.getElementById("detectedDownloads");
   if (detectedDl && detectedDl.dataset.platform === platform) {
-    detectedDl.textContent = `ดาวน์โหลดแล้ว: ${formatted} ครั้ง`;
+    detectedDl.textContent = `${t("hero.dlCountLabel", lang)} ${formatted} ${unit}`;
   }
 }
 
@@ -81,9 +85,14 @@ function resolveDownloadHref(platform, rel, source) {
 }
 
 function renderDetectedCard(data, source) {
+  const lang = getActiveLang();
+  const unit = t("timesUnit", lang);
   const platform = detectUserPlatform();
   const meta = PLATFORM_LABELS[platform];
   const rel = getActiveRelease(data, platform);
+
+  const labelEl = document.querySelector("#detectedOsCard .os-detect-label");
+  if (labelEl) labelEl.textContent = t("hero.detected", lang);
 
   const titleEl = document.getElementById("detectedTitle");
   const subEl = document.getElementById("detectedSub");
@@ -94,17 +103,18 @@ function renderDetectedCard(data, source) {
   const howtoBtn = document.getElementById("detectedHowtoBtn");
 
   howtoBtn.href = `./how-to.html?tab=${HOWTO_TAB_MAP[platform] || "prepare"}`;
+  howtoBtn.textContent = t("hero.howtoThis", lang);
   if (dlCountEl) {
     dlCountEl.dataset.platform = platform;
-    dlCountEl.textContent = `ดาวน์โหลดแล้ว: ${formatCount(downloadCounts[platform])} ครั้ง`;
+    dlCountEl.textContent = `${t("hero.dlCountLabel", lang)} ${formatCount(downloadCounts[platform])} ${unit}`;
   }
 
   if (!rel || rel.available === false) {
     titleEl.textContent = `${meta.icon} ${meta.name} (${meta.ext})`;
-    subEl.textContent = "เวอร์ชันสำหรับอุปกรณ์นี้กำลังรออัปโหลดไฟล์";
-    verEl.textContent = `เวอร์ชัน: ${rel?.version || "-"}`;
-    sizeEl.textContent = "สถานะ: รออัปโหลดไฟล์";
-    dlBtn.textContent = "⏳ เร็วๆ นี้ (กำลังอัปเดตไฟล์)";
+    subEl.textContent = t("hero.waitingUpload", lang);
+    verEl.textContent = `${t("hero.versionLabel", lang)} ${rel?.version || "-"}`;
+    sizeEl.textContent = t("hero.statusWaiting", lang);
+    dlBtn.textContent = t("hero.comingSoon", lang);
     dlBtn.href = "#downloads";
     dlBtn.className = "btn";
     return;
@@ -112,15 +122,18 @@ function renderDetectedCard(data, source) {
 
   titleEl.textContent = `${meta.icon} ${rel.label}`;
   subEl.textContent = `${rel.fileName} • ${rel.requirements || ""}`;
-  verEl.textContent = `เวอร์ชัน: v${rel.version}`;
-  sizeEl.textContent = `ขนาด: ${formatBytes(rel.sizeBytes, true)}`;
+  verEl.textContent = `${t("hero.versionLabel", lang)} v${rel.version}`;
+  sizeEl.textContent = `${t("hero.sizeLabel", lang)} ${formatBytes(rel.sizeBytes, true)}`;
 
   dlBtn.href = resolveDownloadHref(platform, rel, source);
   dlBtn.dataset.dlPlatform = platform;
-  dlBtn.textContent = `⬇️ ดาวน์โหลด ${rel.fileName}`;
+  dlBtn.className = "btn btn-cyan";
+  dlBtn.textContent = `${t("dl.btnDownload", lang)} ${rel.fileName}`;
 }
 
 function renderDownloadGrid(data, source) {
+  const lang = getActiveLang();
+  const unit = t("timesUnit", lang);
   const grid = document.getElementById("downloadGrid");
   const order = ["macos", "windows", "android_installer", "android_media"];
 
@@ -134,23 +147,23 @@ function renderDownloadGrid(data, source) {
         return `<article class="glass-card dl-card">
           <div class="dl-card-top">
             <div class="dl-icon">${meta.icon}</div>
-            <span class="badge amber">ยังไม่มีไฟล์</span>
+            <span class="badge amber">${escapeHtml(t("dl.noFile", lang))}</span>
           </div>
           <div class="dl-title">${meta.name}</div>
-          <div class="dl-sub">ยังไม่ได้เพิ่มไฟล์ในระบบ</div>
+          <div class="dl-sub">${escapeHtml(t("dl.noFileDesc", lang))}</div>
         </article>`;
       }
 
       const isReady = rel.available !== false && Boolean(rel.downloadUrl);
       const statusBadge = isReady
-        ? `<span class="badge mint">v${escapeHtml(rel.version)} • พร้อมโหลด</span>`
-        : `<span class="badge amber">v${escapeHtml(rel.version)} • รออัปโหลด</span>`;
+        ? `<span class="badge mint">v${escapeHtml(rel.version)} • ${escapeHtml(t("dl.readySuffix", lang))}</span>`
+        : `<span class="badge amber">v${escapeHtml(rel.version)} • ${escapeHtml(t("dl.waitingSuffix", lang))}</span>`;
 
       const dlHref = resolveDownloadHref(platform, rel, source);
       const countFormatted = formatCount(downloadCounts[platform]);
       const actionHtml = isReady
-        ? `<a class="btn btn-primary" href="${escapeHtml(dlHref)}" data-dl-platform="${escapeHtml(platform)}">⬇️ ดาวน์โหลด (${escapeHtml(meta.ext)})</a>`
-        : `<button class="btn" disabled>⏳ กำลังเตรียมไฟล์</button>`;
+        ? `<a class="btn btn-primary" href="${escapeHtml(dlHref)}" data-dl-platform="${escapeHtml(platform)}">${escapeHtml(t("dl.btnDownload", lang))} (${escapeHtml(meta.ext)})</a>`
+        : `<button class="btn" disabled>${escapeHtml(t("dl.btnPreparing", lang))}</button>`;
 
       return `
         <article class="glass-card dl-card">
@@ -164,16 +177,16 @@ function renderDownloadGrid(data, source) {
           </div>
           <p style="font-size:11px;color:var(--muted);">${escapeHtml(rel.changelog || "")}</p>
           <div class="dl-specs">
-            <div>ไฟล์: <code>${escapeHtml(rel.fileName)}</code></div>
-            <div>ขนาด: <strong>${formatBytes(rel.sizeBytes, isReady)}</strong></div>
+            <div>${escapeHtml(t("dl.fileLabel", lang))} <code>${escapeHtml(rel.fileName)}</code></div>
+            <div>${escapeHtml(t("dl.sizeLabel", lang))} <strong>${formatBytes(rel.sizeBytes, isReady)}</strong></div>
             <div class="dl-stat-row">
-              <span class="dl-stat-label">📥 ดาวน์โหลดแล้ว</span>
-              <strong class="dl-stat-num" data-dl-count="${escapeHtml(platform)}">${countFormatted} ครั้ง</strong>
+              <span class="dl-stat-label">${escapeHtml(t("dl.countLabel", lang))}</span>
+              <strong class="dl-stat-num" data-dl-count="${escapeHtml(platform)}">${countFormatted} ${escapeHtml(unit)}</strong>
             </div>
           </div>
           <div class="dl-card-actions">
             ${actionHtml}
-            <a class="btn btn-sm" href="./how-to.html?tab=${howtoTab}">📖 วิธีติดตั้ง</a>
+            <a class="btn btn-sm" href="./how-to.html?tab=${howtoTab}">${escapeHtml(t("dl.btnHowto", lang))}</a>
           </div>
         </article>
       `;
@@ -263,6 +276,7 @@ function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgeP
   const total = list.length;
   const isMulti = total > 1;
 
+  const lang = getActiveLang();
   const slidesHtml = list
     .map((f, idx) => {
       const icon = extractLeadingEmoji(f.title);
@@ -272,7 +286,7 @@ function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgeP
         ? `
           <div class="feature-stage has-image">
             <img class="feature-stage-img" src="${escapeHtml(f.imageUrl)}" alt="${escapeHtml(f.title)}" loading="${idx === 0 ? "eager" : "lazy"}" data-feat-img="${idx}" />
-            <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+            <div class="carousel-zoom-hint">${escapeHtml(t("feat.zoomHint", lang))}</div>
           </div>
         `
         : `
@@ -299,8 +313,8 @@ function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgeP
 
   const controlsHtml = isMulti
     ? `
-      <button type="button" class="carousel-nav prev feature-nav-prev" aria-label="ความสามารถก่อนหน้า">‹</button>
-      <button type="button" class="carousel-nav next feature-nav-next" aria-label="ความสามารถถัดไป">›</button>
+      <button type="button" class="carousel-nav prev feature-nav-prev" aria-label="${escapeHtml(t("feat.prevAria", lang))}">‹</button>
+      <button type="button" class="carousel-nav next feature-nav-next" aria-label="${escapeHtml(t("feat.nextAria", lang))}">›</button>
     `
     : "";
 
@@ -311,7 +325,7 @@ function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgeP
           <div class="feature-progress-bar"></div>
         </div>
         <div class="feature-showcase-controls">
-          <div class="carousel-dots feature-dots" role="tablist" aria-label="เลือกดูความสามารถ">
+          <div class="carousel-dots feature-dots" role="tablist">
             ${list
               .map(
                 (f, i) =>
@@ -321,7 +335,7 @@ function renderFeatureShowcase(sectionId, containerId, list, showcaseKey, badgeP
           </div>
           <div class="feature-controls-right">
             <span class="feature-counter-text">1 / ${total}</span>
-            <button type="button" class="btn btn-sm feature-autoplay-btn" title="หยุด/เล่นสไลด์อัตโนมัติ">⏸ เลื่อนอัตโนมัติ</button>
+            <button type="button" class="btn btn-sm feature-autoplay-btn">${escapeHtml(t("feat.autoPause", lang))}</button>
           </div>
         </div>
       </div>
@@ -410,7 +424,7 @@ function initFeatureShowcase(showcase, list, showcaseKey) {
   if (autoToggle) {
     autoToggle.addEventListener("click", () => {
       userPaused = !userPaused;
-      autoToggle.textContent = userPaused ? "▶ เล่นสไลด์ต่อ" : "⏸ เลื่อนอัตโนมัติ";
+      autoToggle.textContent = userPaused ? t("feat.autoPlay") : t("feat.autoPause");
       scheduleTimer();
     });
   }
@@ -532,17 +546,29 @@ function renderHeroAndSections(site) {
   } else {
     link.style.display = "none";
   }
+  const tipsBtn = document.querySelector('#supportBox a[href="./faq.html"]');
+  if (tipsBtn) tipsBtn.textContent = t("support.tipsBtn", getActiveLang());
 }
 
-async function main() {
-  const [{ data, source }, stats] = await Promise.all([loadSiteData(), loadDownloadStats()]);
-  downloadCounts = stats;
-  applySharedChrome(data.site);
+async function renderPage(rawData, source, lang) {
+  const data = await getLocalizedSiteData(rawData, lang);
+  applySharedChrome(data.site, lang);
   renderHeroAndSections(data.site);
   renderDetectedCard(data, source);
   renderDownloadGrid(data, source);
   bindOptimisticDownloadCounters();
   renderFeatures(data.site);
+}
+
+async function main() {
+  const [{ data: rawData, source, localeMeta }, stats] = await Promise.all([loadSiteData(), loadDownloadStats()]);
+  downloadCounts = stats;
+
+  const initialLang = initLangToggle(localeMeta, async (nextLang) => {
+    await renderPage(rawData, source, nextLang);
+  });
+
+  await renderPage(rawData, source, initialLang);
   bindCoffeeClickTracking("หน้าแรก");
   if (source === "api") {
     trackEvent("page_view", "/index.html", { label: "หน้าแรก (ดาวน์โหลด)" });

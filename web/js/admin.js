@@ -8,6 +8,7 @@ import {
   showToast
 } from "./store.js";
 import { initAnalyticsDashboard, refreshAnalytics } from "./analytics.js";
+import { translateTextsBatch } from "./i18n.js";
 
 initThemeToggle();
 
@@ -16,6 +17,216 @@ let adminToken = sessionStorage.getItem("jaecoo_admin_token") || "";
 let pendingFile = null;
 let selectedExternalSize = 0;
 let editingReleaseId = null;
+
+function enBoxHtml(cls, idxAttrs, value, placeholder, isTextarea = false) {
+  const control = isTextarea
+    ? `<textarea class="textarea ${cls}" ${idxAttrs} placeholder="${escapeHtml(placeholder || "English translation (auto-translated if blank)...")}">${escapeHtml(value || "")}</textarea>`
+    : `<input class="input ${cls}" ${idxAttrs} value="${escapeHtml(value || "")}" placeholder="${escapeHtml(placeholder || "English translation (auto-translated if blank)...")}" />`;
+  return `
+    <div class="en-edit-box">
+      <div class="en-edit-label">🇬🇧 EN Override (ปล่อยว่าง = เว็บแปลให้อัตโนมัติ)</div>
+      ${control}
+    </div>
+  `;
+}
+
+const STATIC_EN_FIELDS = [
+  ["cfgBrandTagline", () => siteData.site, "brandTaglineEn", "Wireless installer & media suite for Jaecoo J5", false],
+  ["cfgAnnText", () => (siteData.site.announcement ||= {}), "textEn", "Announcement in English...", false],
+  ["cfgHeroBadge", () => (siteData.site.hero ||= {}), "badgeEn", "Hero badge in English...", false],
+  ["cfgHeroTitle", () => (siteData.site.hero ||= {}), "titleEn", "Hero title in English...", false],
+  ["cfgHeroSubtitle", () => (siteData.site.hero ||= {}), "subtitleEn", "Hero subtitle in English...", true],
+  ["cfgDownloadsTitle", () => (siteData.site.downloadsSection ||= {}), "titleEn", "Choose installer for your device", false],
+  ["cfgDownloadsSubtitle", () => (siteData.site.downloadsSection ||= {}), "subtitleEn", "Links always point to the active release.", false],
+  ["cfgAppFeaturesTitle", () => (siteData.site.appFeaturesSection ||= {}), "titleEn", "Jaecoo Media Core Features", false],
+  ["cfgAppFeaturesSubtitle", () => (siteData.site.appFeaturesSection ||= {}), "subtitleEn", "Built specifically for the Jaecoo J5 head unit.", false],
+  ["cfgInstallerFeaturesTitle", () => (siteData.site.installerFeaturesSection ||= {}), "titleEn", "Jaecoo Studio Core Features", false],
+  ["cfgInstallerFeaturesSubtitle", () => (siteData.site.installerFeaturesSection ||= {}), "subtitleEn", "Wireless installation, Device Owner & Service backup.", false],
+  ["cfgFooterText", () => siteData.site, "footerTextEn", "Footer text in English...", false],
+  ["cfgCoffeeNavLabel", () => (siteData.site.support ||= {}), "navLabelEn", "☕ Buy Me a Coffee", false],
+  ["cfgCoffeeBadge", () => (siteData.site.support ||= {}), "badgeTextEn", "Support Independent Developer", false],
+  ["cfgSupportTitle", () => (siteData.site.support ||= {}), "titleEn", "Support the Developer", false],
+  ["cfgSupportDesc", () => (siteData.site.support ||= {}), "descriptionEn", "Support description in English...", true],
+  ["cfgBenefitsTitle", () => (siteData.site.support ||= {}), "benefitsTitleEn", "What does your support help with?", false],
+  ["cfgThankYouNote", () => (siteData.site.support ||= {}), "thankYouNoteEn", "Thank you for every bit of support!", false],
+  ["cfgQrTitle", () => (siteData.site.support ||= {}), "qrTitleEn", "Scan PromptPay QR", false],
+  ["cfgQrSubtitle", () => (siteData.site.support ||= {}), "qrSubtitleEn", "Supports all banking apps in Thailand", false],
+  ["cfgPromptPayName", () => (siteData.site.support ||= {}), "promptPayNameEn", "JaecooMedia Developer", false],
+  ["cfgSupportContactText", () => (siteData.site.support ||= {}), "contactTextEn", "Contact developer", false],
+  ["cfgFaqTitle", () => (siteData.howto.faqSection ||= {}), "titleEn", "Tips🎯 Guides & Troubleshooting", false],
+  ["cfgFaqSubtitle", () => (siteData.howto.faqSection ||= {}), "subtitleEn", "Tips and solutions for Wi-Fi ADB & head-unit setup.", false],
+  ["cfgGoodiesBadge", () => (ensureGoodiesData().section ||= {}), "badgeEn", "Recommended Apps & Tools", false],
+  ["cfgGoodiesTitle", () => (ensureGoodiesData().section ||= {}), "titleEn", "Cool Picks⚡ Apps & Tools for Your Car", false],
+  ["cfgGoodiesSubtitle", () => (ensureGoodiesData().section ||= {}), "subtitleEn", "Recommended apps and tools for Jaecoo head units.", false]
+];
+
+function ensureStaticEnInputs() {
+  STATIC_EN_FIELDS.forEach(([id, , , placeholder, isTextarea]) => {
+    const baseEl = document.getElementById(id);
+    if (!baseEl || document.getElementById(`${id}En`)) return;
+    const wrap = document.createElement("div");
+    wrap.className = "en-edit-box";
+    wrap.innerHTML = `<div class="en-edit-label">🇬🇧 EN Override</div>`;
+    const ctrl = document.createElement(isTextarea ? "textarea" : "input");
+    ctrl.id = `${id}En`;
+    ctrl.className = isTextarea ? "textarea" : "input";
+    ctrl.placeholder = placeholder;
+    wrap.appendChild(ctrl);
+    baseEl.insertAdjacentElement("afterend", wrap);
+  });
+
+  const relPairs = [
+    ["relLabel", "Release title (EN)..."],
+    ["relReq", "Requirements (EN)..."],
+    ["relChangelog", "Changelog (EN)..."]
+  ];
+  relPairs.forEach(([id, placeholder]) => {
+    const baseEl = document.getElementById(id);
+    if (!baseEl || document.getElementById(`${id}En`)) return;
+    const wrap = document.createElement("div");
+    wrap.className = "en-edit-box";
+    wrap.innerHTML = `<div class="en-edit-label">🇬🇧 EN Override</div>`;
+    const ctrl = document.createElement(id === "relChangelog" ? "textarea" : "input");
+    ctrl.id = `${id}En`;
+    ctrl.className = id === "relChangelog" ? "textarea" : "input";
+    ctrl.placeholder = placeholder;
+    wrap.appendChild(ctrl);
+    baseEl.insertAdjacentElement("afterend", wrap);
+  });
+}
+
+function populateStaticEnInputs() {
+  ensureStaticEnInputs();
+  STATIC_EN_FIELDS.forEach(([id, getObj, enKey]) => {
+    const enEl = document.getElementById(`${id}En`);
+    const obj = getObj();
+    if (enEl && obj) enEl.value = obj[enKey] || "";
+  });
+}
+
+function collectStaticEnInputs() {
+  STATIC_EN_FIELDS.forEach(([id, getObj, enKey]) => {
+    const enEl = document.getElementById(`${id}En`);
+    const obj = getObj();
+    if (enEl && obj) obj[enKey] = enEl.value.trim();
+  });
+}
+
+const AUTO_TR_PAIRS = [
+  ["brandTagline", "brandTaglineEn"],
+  ["footerText", "footerTextEn"],
+  ["text", "textEn"],
+  ["badge", "badgeEn"],
+  ["badgeText", "badgeTextEn"],
+  ["title", "titleEn"],
+  ["subtitle", "subtitleEn"],
+  ["description", "descriptionEn"],
+  ["benefitsTitle", "benefitsTitleEn"],
+  ["thankYouNote", "thankYouNoteEn"],
+  ["qrTitle", "qrTitleEn"],
+  ["qrSubtitle", "qrSubtitleEn"],
+  ["promptPayName", "promptPayNameEn"],
+  ["contactText", "contactTextEn"],
+  ["navLabel", "navLabelEn"],
+  ["requirements", "requirementsEn"],
+  ["changelog", "changelogEn"],
+  ["body", "bodyEn"],
+  ["callout", "calloutEn"],
+  ["question", "questionEn"],
+  ["answer", "answerEn"],
+  ["name", "nameEn"],
+  ["tagline", "taglineEn"],
+  ["highlights", "highlightsEn"],
+  ["label", "labelEn"],
+  ["creditName", "creditNameEn"]
+];
+
+async function autoTranslateAllEmptyEn() {
+  if (!siteData) return;
+  collectContentForm();
+  const pending = [];
+
+  const sup = siteData.site?.support;
+  if (sup && Array.isArray(sup.benefits)) {
+    if (!Array.isArray(sup.benefitsEn)) sup.benefitsEn = [];
+    sup.benefits.forEach((b, i) => {
+      const th = String(b || "").trim();
+      const en = String(sup.benefitsEn[i] || "").trim();
+      if (th && !en && /[\u0E00-\u0E7F]/.test(th)) pending.push(th);
+    });
+  }
+
+  function walkCollect(node) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(walkCollect);
+      return;
+    }
+    for (const [src, en] of AUTO_TR_PAIRS) {
+      const sv = typeof node[src] === "string" ? node[src].trim() : "";
+      const ev = typeof node[en] === "string" ? node[en].trim() : "";
+      if (sv && !ev && /[\u0E00-\u0E7F]/.test(sv)) pending.push(sv);
+    }
+    Object.values(node).forEach((v) => {
+      if (v && typeof v === "object") walkCollect(v);
+    });
+  }
+
+  walkCollect(siteData);
+  const uniqueCount = new Set(pending).size;
+  if (uniqueCount === 0) {
+    document.body.classList.add("admin-show-en");
+    showToast("ช่อง EN ทั้งหมดถูกแปลครบแล้ว — เปิดช่องให้ตรวจแก้เรียบร้อย");
+    return;
+  }
+
+  showToast(`✨ กำลังแปลข้อความภาษาไทย ${uniqueCount} รายการเป็น EN...`, 6000);
+  const trMap = await translateTextsBatch(pending, "en", "th");
+  let filled = 0;
+
+  if (sup && Array.isArray(sup.benefits)) {
+    sup.benefits.forEach((b, i) => {
+      const th = String(b || "").trim();
+      const en = String(sup.benefitsEn[i] || "").trim();
+      if (th && !en && trMap[th]) {
+        sup.benefitsEn[i] = trMap[th];
+        filled++;
+      }
+    });
+  }
+
+  function walkApply(node) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(walkApply);
+      return;
+    }
+    for (const [src, en] of AUTO_TR_PAIRS) {
+      const sv = typeof node[src] === "string" ? node[src].trim() : "";
+      const ev = typeof node[en] === "string" ? node[en].trim() : "";
+      if (sv && !ev && trMap[sv]) {
+        node[en] = trMap[sv];
+        filled++;
+      }
+    }
+    Object.values(node).forEach((v) => {
+      if (v && typeof v === "object") walkApply(v);
+    });
+  }
+
+  walkApply(siteData);
+  document.body.classList.add("admin-show-en");
+  const toggleBtn = document.getElementById("toggleEnModeBtn");
+  if (toggleBtn) toggleBtn.classList.add("btn-cyan");
+  populateContentForm();
+  renderHowtoEditor();
+  renderTipTagsEditor();
+  renderFaqsEditor();
+  renderGoodiesCategoriesEditor();
+  renderGoodiesEditor();
+  renderReleasesTable();
+  showToast(`✨ แปลอัตโนมัติสำเร็จ ${filled} ช่อง — ตรวจแก้แล้วกด "💾 บันทึกการเปลี่ยนแปลง" ได้เลย`, 5000);
+}
 
 function authHeaders(extra = {}) {
   return {
@@ -317,10 +528,12 @@ function renderFeatureListEditor(containerId, list, labelPrefix, addBtnHint) {
               <div class="field">
                 <label>หัวข้อฟีเจอร์</label>
                 <input class="input feat-title" data-idx="${idx}" value="${escapeHtml(f.title || "")}" />
+                ${enBoxHtml("feat-title-en", `data-idx="${idx}"`, f.titleEn, "Feature title in English...")}
               </div>
               <div class="field">
                 <label>คำอธิบาย</label>
                 <input class="input feat-desc" data-idx="${idx}" value="${escapeHtml(f.description || "")}" />
+                ${enBoxHtml("feat-desc-en", `data-idx="${idx}"`, f.descriptionEn, "Feature description in English...")}
               </div>
             </div>
             <div class="field">
@@ -345,9 +558,19 @@ function renderFeatureListEditor(containerId, list, labelPrefix, addBtnHint) {
       list[Number(e.target.dataset.idx)].title = e.target.value;
     })
   );
+  fWrap.querySelectorAll(".feat-title-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)].titleEn = e.target.value;
+    })
+  );
   fWrap.querySelectorAll(".feat-desc").forEach((el) =>
     el.addEventListener("input", (e) => {
       list[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  fWrap.querySelectorAll(".feat-desc-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      list[Number(e.target.dataset.idx)].descriptionEn = e.target.value;
     })
   );
   fWrap.querySelectorAll(".feat-img").forEach((el) =>
@@ -423,14 +646,21 @@ function renderBenefitsEditor() {
   }
   const list = siteData.site.support.benefits;
 
+  const enList = Array.isArray(siteData.site.support.benefitsEn)
+    ? siteData.site.support.benefitsEn
+    : (siteData.site.support.benefitsEn = []);
+
   wrap.innerHTML = list
     .map(
       (text, idx) => `
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input class="input benefit-input" data-idx="${idx}" value="${escapeHtml(text)}" placeholder="เช่น ✨ พัฒนาฟีเจอร์ใหม่ๆ..." />
-        <button type="button" class="btn btn-sm benefit-up" data-idx="${idx}">↑</button>
-        <button type="button" class="btn btn-sm benefit-down" data-idx="${idx}">↓</button>
-        <button type="button" class="btn btn-sm btn-danger benefit-del" data-idx="${idx}">ลบ</button>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="input benefit-input" data-idx="${idx}" value="${escapeHtml(text)}" placeholder="เช่น ✨ พัฒนาฟีเจอร์ใหม่ๆ..." />
+          <button type="button" class="btn btn-sm benefit-up" data-idx="${idx}">↑</button>
+          <button type="button" class="btn btn-sm benefit-down" data-idx="${idx}">↓</button>
+          <button type="button" class="btn btn-sm btn-danger benefit-del" data-idx="${idx}">ลบ</button>
+        </div>
+        ${enBoxHtml("benefit-en-input", `data-idx="${idx}"`, enList[idx] || "", "Benefit item in English...")}
       </div>
     `
     )
@@ -441,11 +671,17 @@ function renderBenefitsEditor() {
       list[Number(e.target.dataset.idx)] = e.target.value;
     })
   );
+  wrap.querySelectorAll(".benefit-en-input").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      enList[Number(e.target.dataset.idx)] = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".benefit-up").forEach((el) =>
     el.addEventListener("click", () => {
       const i = Number(el.dataset.idx);
       if (i > 0) {
         [list[i - 1], list[i]] = [list[i], list[i - 1]];
+        [enList[i - 1], enList[i]] = [enList[i] || "", enList[i - 1] || ""];
         renderBenefitsEditor();
       }
     })
@@ -455,13 +691,16 @@ function renderBenefitsEditor() {
       const i = Number(el.dataset.idx);
       if (i < list.length - 1) {
         [list[i + 1], list[i]] = [list[i], list[i + 1]];
+        [enList[i + 1], enList[i]] = [enList[i] || "", enList[i + 1] || ""];
         renderBenefitsEditor();
       }
     })
   );
   wrap.querySelectorAll(".benefit-del").forEach((el) =>
     el.addEventListener("click", () => {
-      list.splice(Number(el.dataset.idx), 1);
+      const i = Number(el.dataset.idx);
+      list.splice(i, 1);
+      enList.splice(i, 1);
       renderBenefitsEditor();
     })
   );
@@ -517,6 +756,10 @@ function populateContentForm() {
   const qrVal = sup.qrImage || "./assets/qr-promptpay.png";
   document.getElementById("cfgSupportQr").value = qrVal;
   document.getElementById("qrLivePreview").src = qrVal;
+  if (document.getElementById("cfgKofiUrl")) {
+    document.getElementById("cfgKofiUrl").value =
+      sup.kofiUrl !== undefined ? sup.kofiUrl : "https://ko-fi.com/jaecoomedia";
+  }
 
   document.getElementById("cfgFooterText").value = s.footerText || "";
 
@@ -535,6 +778,7 @@ function populateContentForm() {
     goodiesSec.subtitle || "รวมแอปน่าสนใจและเครื่องมือเสริมที่ลองใช้แล้วถูกใจ อยากบอกต่อให้ชาว Jaecoo ไปลองโหลดมาใช้งานกันครับ";
 
   if (!Array.isArray(s.features)) s.features = [];
+  populateStaticEnInputs();
   renderFeaturesEditor();
   renderBenefitsEditor();
 }
@@ -544,24 +788,29 @@ function collectContentForm() {
   s.brandName = document.getElementById("cfgBrandName").value.trim();
   s.brandTagline = document.getElementById("cfgBrandTagline").value.trim();
   s.announcement = {
+    ...(s.announcement || {}),
     enabled: document.getElementById("cfgAnnEnabled").checked,
     text: document.getElementById("cfgAnnText").value.trim(),
     tone: document.getElementById("cfgAnnTone").value
   };
   s.hero = {
+    ...(s.hero || {}),
     badge: document.getElementById("cfgHeroBadge").value.trim(),
     title: document.getElementById("cfgHeroTitle").value.trim(),
     subtitle: document.getElementById("cfgHeroSubtitle").value.trim()
   };
   s.downloadsSection = {
+    ...(s.downloadsSection || {}),
     title: document.getElementById("cfgDownloadsTitle").value.trim(),
     subtitle: document.getElementById("cfgDownloadsSubtitle").value.trim()
   };
   s.appFeaturesSection = {
+    ...(s.appFeaturesSection || {}),
     title: document.getElementById("cfgAppFeaturesTitle").value.trim(),
     subtitle: document.getElementById("cfgAppFeaturesSubtitle").value.trim()
   };
   s.installerFeaturesSection = {
+    ...(s.installerFeaturesSection || {}),
     title: document.getElementById("cfgInstallerFeaturesTitle").value.trim(),
     subtitle: document.getElementById("cfgInstallerFeaturesSubtitle").value.trim()
   };
@@ -569,22 +818,33 @@ function collectContentForm() {
   if (Array.isArray(s.appFeatures)) {
     s.features = s.appFeatures;
   }
-  const existingBenefits = Array.isArray(s.support?.benefits)
-    ? s.support.benefits.map((b) => String(b || "").trim()).filter(Boolean)
-    : [...DEFAULT_COFFEE_BENEFITS];
+  const rawBenefits = Array.isArray(s.support?.benefits) ? s.support.benefits : [...DEFAULT_COFFEE_BENEFITS];
+  const rawBenefitsEn = Array.isArray(s.support?.benefitsEn) ? s.support.benefitsEn : [];
+  const existingBenefits = [];
+  const existingBenefitsEn = [];
+  rawBenefits.forEach((b, idx) => {
+    const cleanB = String(b || "").trim();
+    if (cleanB) {
+      existingBenefits.push(cleanB);
+      existingBenefitsEn.push(String(rawBenefitsEn[idx] || "").trim());
+    }
+  });
   s.support = {
+    ...(s.support || {}),
     navLabel: document.getElementById("cfgCoffeeNavLabel").value.trim() || "☕ Buy Me a Coffee",
     badgeText: document.getElementById("cfgCoffeeBadge").value.trim(),
     title: document.getElementById("cfgSupportTitle").value.trim(),
     description: document.getElementById("cfgSupportDesc").value.trim(),
     benefitsTitle: document.getElementById("cfgBenefitsTitle").value.trim(),
     benefits: existingBenefits,
+    benefitsEn: existingBenefitsEn,
     thankYouNote: document.getElementById("cfgThankYouNote").value.trim(),
     qrTitle: document.getElementById("cfgQrTitle").value.trim(),
     qrSubtitle: document.getElementById("cfgQrSubtitle").value.trim(),
     promptPayName: document.getElementById("cfgPromptPayName").value.trim(),
     contactText: document.getElementById("cfgSupportContactText").value.trim(),
     contactUrl: document.getElementById("cfgSupportContactUrl").value.trim(),
+    kofiUrl: (document.getElementById("cfgKofiUrl")?.value || "").trim(),
     qrImage: document.getElementById("cfgSupportQr").value.trim()
   };
   s.footerText = document.getElementById("cfgFooterText").value.trim();
@@ -611,12 +871,14 @@ function collectContentForm() {
     }
   });
   siteData.howto.faqSection = {
+    ...(siteData.howto.faqSection || {}),
     title: document.getElementById("cfgFaqTitle").value.trim() || "Tips🎯 เคล็ดลับ & วิธีแก้ปัญหาการใช้งาน",
     subtitle: document.getElementById("cfgFaqSubtitle").value.trim()
   };
 
   const goodies = ensureGoodiesData();
   goodies.section = {
+    ...(goodies.section || {}),
     badge: document.getElementById("cfgGoodiesBadge").value.trim() || "Recommended Apps & Tools",
     title: document.getElementById("cfgGoodiesTitle").value.trim() || "ของดีบอกต่อ⚡ แอปและเครื่องมือน่าใช้สำหรับจอรถ",
     subtitle: document.getElementById("cfgGoodiesSubtitle").value.trim()
@@ -633,6 +895,7 @@ function collectContentForm() {
     item.imageUrl = cleanedImgs[0] || "";
     const cleanedLinks = getGoodieLinksRaw(item)
       .map((l) => ({
+        ...(l || {}),
         label: String(l?.label || "").trim(),
         url: String(l?.url || "").trim(),
         style: l?.style === "secondary" ? "secondary" : "primary"
@@ -640,6 +903,7 @@ function collectContentForm() {
       .filter((l) => Boolean(l.url || l.label));
     item.links = cleanedLinks;
   });
+  collectStaticEnInputs();
 }
 
 function getStepImagesRaw(st) {
@@ -716,10 +980,12 @@ function renderCategoriesEditor() {
             <div class="field">
               <label>ชื่อหมวดหมู่</label>
               <input class="input cat-title" data-idx="${idx}" value="${escapeHtml(c.title || "")}" placeholder="เช่น 1. เตรียมรถและ Wi-Fi" />
+              ${enBoxHtml("cat-title-en", `data-idx="${idx}"`, c.titleEn, "Category title in English...")}
             </div>
             <div class="field">
               <label>คำอธิบายสั้น</label>
               <input class="input cat-desc" data-idx="${idx}" value="${escapeHtml(c.description || "")}" placeholder="อธิบายสั้นๆ..." />
+              ${enBoxHtml("cat-desc-en", `data-idx="${idx}"`, c.descriptionEn, "Category description in English...")}
             </div>
           </div>
           <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
@@ -751,9 +1017,19 @@ function renderCategoriesEditor() {
       refreshCategoryDropdownsOnly();
     })
   );
+  wrap.querySelectorAll(".cat-title-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].titleEn = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".cat-desc").forEach((el) =>
     el.addEventListener("input", (e) => {
       cats[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".cat-desc-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].descriptionEn = e.target.value;
     })
   );
   wrap.querySelectorAll(".cat-hidden").forEach((el) =>
@@ -936,16 +1212,19 @@ function renderHowtoEditor() {
               <div class="field">
                 <label>หัวข้อขั้นตอน</label>
                 <input class="input step-title" data-idx="${idx}" value="${escapeHtml(st.title)}" />
+                ${enBoxHtml("step-title-en", `data-idx="${idx}"`, st.titleEn, "Step title in English...")}
               </div>
             </div>
             <div class="field">
               <label>รายละเอียดคำอธิบาย</label>
               <textarea class="textarea step-body" data-idx="${idx}">${escapeHtml(st.body)}</textarea>
+              ${enBoxHtml("step-body-en", `data-idx="${idx}"`, st.bodyEn, "Step instructions in English...", true)}
             </div>
             <div class="form-row-2">
               <div class="field">
                 <label>ข้อความเตือน / ทิปเสริม (เว้นว่างได้)</label>
                 <input class="input step-callout" data-idx="${idx}" value="${escapeHtml(st.callout || "")}" />
+                ${enBoxHtml("step-callout-en", `data-idx="${idx}"`, st.calloutEn, "Callout / tip in English...")}
               </div>
               <div class="field">
                 <label>ประเภทกล่องเตือน</label>
@@ -1000,14 +1279,29 @@ function renderHowtoEditor() {
       steps[Number(e.target.dataset.idx)].title = e.target.value;
     })
   );
+  list.querySelectorAll(".step-title-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      steps[Number(e.target.dataset.idx)].titleEn = e.target.value;
+    })
+  );
   list.querySelectorAll(".step-body").forEach((el) =>
     el.addEventListener("input", (e) => {
       steps[Number(e.target.dataset.idx)].body = e.target.value;
     })
   );
+  list.querySelectorAll(".step-body-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      steps[Number(e.target.dataset.idx)].bodyEn = e.target.value;
+    })
+  );
   list.querySelectorAll(".step-callout").forEach((el) =>
     el.addEventListener("input", (e) => {
       steps[Number(e.target.dataset.idx)].callout = e.target.value;
+    })
+  );
+  list.querySelectorAll(".step-callout-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      steps[Number(e.target.dataset.idx)].calloutEn = e.target.value;
     })
   );
   list.querySelectorAll(".step-ctype").forEach((el) =>
@@ -1270,7 +1564,7 @@ function renderTipTagsEditor() {
     .map((t, idx) => {
       const usedCount = faqs.filter((f) => Array.isArray(f.tags) && f.tags.includes(t.id)).length;
       return `
-        <div class="tip-tag-editor-row">
+        <div class="tip-tag-editor-row" style="flex-wrap:wrap;">
           <input class="input tip-tag-icon" data-idx="${idx}" value="${escapeHtml(t.icon || "🏷")}" placeholder="🏷" title="ไอคอน Emoji" />
           <input class="input tip-tag-name" data-idx="${idx}" value="${escapeHtml(t.name || "")}" placeholder="ชื่อหัวข้อ / Tag เช่น เชื่อมต่อ Wi-Fi" />
           <span class="badge cyan" style="white-space:nowrap;">${usedCount} ข้อ</span>
@@ -1279,6 +1573,7 @@ function renderTipTagsEditor() {
             <button type="button" class="btn btn-sm tip-tag-down" data-idx="${idx}" ${idx === tags.length - 1 ? "disabled" : ""}>↓</button>
             <button type="button" class="btn btn-sm btn-danger tip-tag-del" data-idx="${idx}">ลบ</button>
           </div>
+          <div style="width:100%;">${enBoxHtml("tip-tag-name-en", `data-idx="${idx}"`, t.nameEn, "Tag name in English...")}</div>
         </div>
       `;
     })
@@ -1303,6 +1598,12 @@ function renderTipTagsEditor() {
       renderFaqsEditor();
     });
   });
+
+  wrap.querySelectorAll(".tip-tag-name-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      tags[Number(e.target.dataset.idx)].nameEn = e.target.value;
+    })
+  );
 
   wrap.querySelectorAll(".tip-tag-up").forEach((el) =>
     el.addEventListener("click", () => {
@@ -1459,7 +1760,9 @@ function renderFaqsEditor() {
               <div class="tip-tag-picker">${tagPickerHtml}</div>
             </div>
             <input class="input faq-q" data-idx="${idx}" value="${escapeHtml(f.question || "")}" placeholder="หัวข้อ Tips / คำถาม..." />
+            ${enBoxHtml("faq-q-en", `data-idx="${idx}"`, f.questionEn, "Tip title / question in English...")}
             <textarea class="textarea faq-a" data-idx="${idx}" placeholder="รายละเอียดเคล็ดลับ หรือวิธีแก้ปัญหา...">${escapeHtml(f.answer || "")}</textarea>
+            ${enBoxHtml("faq-a-en", `data-idx="${idx}"`, f.answerEn, "Tip details / solution in English...", true)}
             <div class="field step-gallery-box faq-gallery-box" data-faq-idx="${idx}">
               <div class="step-gallery-head">
                 <label style="margin:0;">
@@ -1511,9 +1814,19 @@ function renderFaqsEditor() {
       faqs[Number(e.target.dataset.idx)].question = e.target.value;
     })
   );
+  faqWrap.querySelectorAll(".faq-q-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      faqs[Number(e.target.dataset.idx)].questionEn = e.target.value;
+    })
+  );
   faqWrap.querySelectorAll(".faq-a").forEach((el) =>
     el.addEventListener("input", (e) => {
       faqs[Number(e.target.dataset.idx)].answer = e.target.value;
+    })
+  );
+  faqWrap.querySelectorAll(".faq-a-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      faqs[Number(e.target.dataset.idx)].answerEn = e.target.value;
     })
   );
   faqWrap.querySelectorAll(".faq-img-add-url").forEach((el) =>
@@ -1767,7 +2080,7 @@ function renderGoodiesCategoriesEditor() {
     .map((c, idx) => {
       const usedCount = items.filter((it) => it.category === c.id).length;
       return `
-        <div class="tip-tag-editor-row">
+        <div class="tip-tag-editor-row" style="flex-wrap:wrap;">
           <input class="input tip-tag-icon goodie-cat-icon" data-idx="${idx}" value="${escapeHtml(c.icon || "⚡")}" placeholder="⚡" title="ไอคอน Emoji" />
           <input class="input tip-tag-name goodie-cat-name" data-idx="${idx}" value="${escapeHtml(c.name || "")}" placeholder="ชื่อหมวดหมู่ เช่น ดูหนัง / ฟังเพลง" />
           <span class="badge cyan" style="white-space:nowrap;">${usedCount} แอป</span>
@@ -1776,6 +2089,7 @@ function renderGoodiesCategoriesEditor() {
             <button type="button" class="btn btn-sm goodie-cat-down" data-idx="${idx}" ${idx === cats.length - 1 ? "disabled" : ""}>↓</button>
             <button type="button" class="btn btn-sm btn-danger goodie-cat-del" data-idx="${idx}">ลบ</button>
           </div>
+          <div style="width:100%;">${enBoxHtml("goodie-cat-name-en", `data-idx="${idx}"`, c.nameEn, "Category name in English...")}</div>
         </div>
       `;
     })
@@ -1800,6 +2114,12 @@ function renderGoodiesCategoriesEditor() {
       renderGoodiesEditor();
     });
   });
+
+  wrap.querySelectorAll(".goodie-cat-name-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      cats[Number(e.target.dataset.idx)].nameEn = e.target.value;
+    })
+  );
 
   wrap.querySelectorAll(".goodie-cat-up").forEach((el) =>
     el.addEventListener("click", () => {
@@ -1923,6 +2243,7 @@ function renderGoodiesEditor() {
                 (l, lIdx) => `
                   <div class="goodie-link-row">
                     <input class="input goodie-link-label" data-idx="${idx}" data-link-idx="${lIdx}" value="${escapeHtml(l.label || "")}" placeholder="ชื่อปุ่ม เช่น ⬇️ ดาวน์โหลดแอป" />
+                    ${enBoxHtml("goodie-link-label-en", `data-idx="${idx}" data-link-idx="${lIdx}"`, l.labelEn, "Button label in English...")}
                     <input class="input goodie-link-url" data-idx="${idx}" data-link-idx="${lIdx}" value="${escapeHtml(l.url || "")}" placeholder="https://..." />
                     <select class="select goodie-link-style" data-idx="${idx}" data-link-idx="${lIdx}" style="width:auto;">
                       <option value="primary" ${l.style !== "secondary" ? "selected" : ""}>ปุ่มเด่น</option>
@@ -1968,6 +2289,7 @@ function renderGoodiesEditor() {
               <div class="field">
                 <label>ป้ายกำกับสั้นๆ (Badge)</label>
                 <input class="input goodie-badge-in" data-idx="${idx}" value="${escapeHtml(item.badge || "")}" placeholder="เช่น ฟรี • ไม่มีโฆษณา" />
+                ${enBoxHtml("goodie-badge-en", `data-idx="${idx}"`, item.badgeEn, "Badge in English...")}
               </div>
             </div>
 
@@ -1991,16 +2313,19 @@ function renderGoodiesEditor() {
             <div class="field">
               <label>คำโปรยสั้นๆ (แสดงใต้ชื่อแอป)</label>
               <input class="input goodie-tagline-in" data-idx="${idx}" value="${escapeHtml(item.tagline || "")}" placeholder="เช่น ดูคลิป 4K ลื่นๆ ไม่มีโฆษณาคั่นบนจอรถ" />
+              ${enBoxHtml("goodie-tagline-en", `data-idx="${idx}"`, item.taglineEn, "Short tagline in English...")}
             </div>
 
             <div class="form-row-2">
               <div class="field">
                 <label>คำอธิบายรายละเอียด</label>
                 <textarea class="textarea goodie-desc-in" data-idx="${idx}" placeholder="เล่าให้เพื่อนๆ ฟังว่าแอปนี้ดีอย่างไร ใช้ทำอะไรได้บ้าง...">${escapeHtml(item.description || "")}</textarea>
+                ${enBoxHtml("goodie-desc-en", `data-idx="${idx}"`, item.descriptionEn, "Detailed description in English...", true)}
               </div>
               <div class="field">
                 <label>จุดเด่นเป็นข้อๆ (พิมพ์แยกบรรทัดละ 1 ข้อ • ไม่ใส่ก็ได้)</label>
                 <textarea class="textarea goodie-hl-in" data-idx="${idx}" placeholder="ใช้งานฟรี 100%\nรองรับหน้าจอแนวตั้ง/แนวนอน\nโหลดตรงจากเว็บหลักปลอดภัย">${escapeHtml(item.highlights || "")}</textarea>
+                ${enBoxHtml("goodie-hl-en", `data-idx="${idx}"`, item.highlightsEn, "Highlights (one per line) in English...", true)}
               </div>
             </div>
 
@@ -2008,6 +2333,7 @@ function renderGoodiesEditor() {
               <div class="field">
                 <label>🙏 Credit / แหล่งที่มา (ชื่อผู้พัฒนา หรือที่มา • ไม่ใส่ก็ได้)</label>
                 <input class="input goodie-credit-name" data-idx="${idx}" value="${escapeHtml(item.creditName || "")}" placeholder="เช่น ชื่อผู้พัฒนา / ช่อง YouTube / กลุ่ม Jaecoo..." />
+                ${enBoxHtml("goodie-credit-name-en", `data-idx="${idx}"`, item.creditNameEn, "Credit name in English...")}
               </div>
               <div class="field">
                 <label>🔗 ลิงก์ Credit / แหล่งที่มา (ไม่ใส่ก็ได้)</label>
@@ -2074,6 +2400,11 @@ function renderGoodiesEditor() {
       items[Number(e.target.dataset.idx)].badge = e.target.value;
     })
   );
+  wrap.querySelectorAll(".goodie-badge-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].badgeEn = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".goodie-hide-logo").forEach((el) =>
     el.addEventListener("change", (e) => {
       items[Number(e.target.dataset.idx)].hideLogo = e.target.checked;
@@ -2107,9 +2438,19 @@ function renderGoodiesEditor() {
       items[Number(e.target.dataset.idx)].tagline = e.target.value;
     })
   );
+  wrap.querySelectorAll(".goodie-tagline-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].taglineEn = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".goodie-desc-in").forEach((el) =>
     el.addEventListener("input", (e) => {
       items[Number(e.target.dataset.idx)].description = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-desc-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].descriptionEn = e.target.value;
     })
   );
   wrap.querySelectorAll(".goodie-hl-in").forEach((el) =>
@@ -2117,9 +2458,19 @@ function renderGoodiesEditor() {
       items[Number(e.target.dataset.idx)].highlights = e.target.value;
     })
   );
+  wrap.querySelectorAll(".goodie-hl-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].highlightsEn = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".goodie-credit-name").forEach((el) =>
     el.addEventListener("input", (e) => {
       items[Number(e.target.dataset.idx)].creditName = e.target.value;
+    })
+  );
+  wrap.querySelectorAll(".goodie-credit-name-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      items[Number(e.target.dataset.idx)].creditNameEn = e.target.value;
     })
   );
   wrap.querySelectorAll(".goodie-credit-url").forEach((el) =>
@@ -2215,6 +2566,12 @@ function renderGoodiesEditor() {
       getGoodieLinksRaw(item)[Number(e.target.dataset.linkIdx)].label = e.target.value;
     })
   );
+  wrap.querySelectorAll(".goodie-link-label-en").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const item = items[Number(e.target.dataset.idx)];
+      getGoodieLinksRaw(item)[Number(e.target.dataset.linkIdx)].labelEn = e.target.value;
+    })
+  );
   wrap.querySelectorAll(".goodie-link-url").forEach((el) =>
     el.addEventListener("input", (e) => {
       const item = items[Number(e.target.dataset.idx)];
@@ -2278,6 +2635,10 @@ function resetReleaseForm() {
   document.getElementById("relLabel").value = "";
   document.getElementById("relReq").value = "";
   document.getElementById("relChangelog").value = "";
+  ["relLabelEn", "relReqEn", "relChangelogEn"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
   document.getElementById("relExternalUrl").value = "";
   document.getElementById("selectedFileInfo").textContent =
     "ระบบจะอัปโหลดขึ้น Storage (ถ้าใช้ R2/Local) หรือใช้ปุ่มดึงจาก GitHub Releases ด้านล่าง";
@@ -2341,6 +2702,10 @@ function renderReleasesTable() {
       document.getElementById("relLabel").value = item.label || "";
       document.getElementById("relReq").value = item.requirements || "";
       document.getElementById("relChangelog").value = item.changelog || "";
+      ensureStaticEnInputs();
+      if (document.getElementById("relLabelEn")) document.getElementById("relLabelEn").value = item.labelEn || "";
+      if (document.getElementById("relReqEn")) document.getElementById("relReqEn").value = item.requirementsEn || "";
+      if (document.getElementById("relChangelogEn")) document.getElementById("relChangelogEn").value = item.changelogEn || "";
       document.getElementById("relExternalUrl").value = item.downloadUrl || "";
       document.getElementById("relSetActiveNow").checked = siteData.releases.active[item.platform] === item.id;
       document.getElementById("panel-releases").scrollIntoView({ behavior: "smooth" });
@@ -2385,6 +2750,29 @@ function renderReleasesTable() {
 }
 
 function bindEvents() {
+  const toggleEnBtn = document.getElementById("toggleEnModeBtn");
+  if (toggleEnBtn) {
+    toggleEnBtn.addEventListener("click", () => {
+      const active = document.body.classList.toggle("admin-show-en");
+      toggleEnBtn.classList.toggle("btn-cyan", active);
+      showToast(active ? "เปิดช่องแก้ข้อความ EN ใต้ช่องไทยแล้ว" : "ซ่อนช่องแก้ข้อความ EN แล้ว");
+    });
+  }
+
+  const autoTrBtn = document.getElementById("autoTranslateAllBtn");
+  if (autoTrBtn) {
+    autoTrBtn.addEventListener("click", async () => {
+      autoTrBtn.disabled = true;
+      try {
+        await autoTranslateAllEmptyEn();
+      } catch (err) {
+        showToast(`แปลอัตโนมัติไม่สำเร็จ: ${err.message}`);
+      } finally {
+        autoTrBtn.disabled = false;
+      }
+    });
+  }
+
   document.getElementById("saveAllBtn").addEventListener("click", async () => {
     try {
       await saveSiteDataToServer();
@@ -2768,6 +3156,9 @@ function bindEvents() {
     const label = document.getElementById("relLabel").value.trim() || PLATFORM_LABELS[platform]?.name || platform;
     const req = document.getElementById("relReq").value.trim();
     const changelog = document.getElementById("relChangelog").value.trim();
+    const labelEn = (document.getElementById("relLabelEn")?.value || "").trim();
+    const reqEn = (document.getElementById("relReqEn")?.value || "").trim();
+    const changelogEn = (document.getElementById("relChangelogEn")?.value || "").trim();
     const externalUrl = document.getElementById("relExternalUrl").value.trim();
     const setActiveNow = document.getElementById("relSetActiveNow").checked;
 
@@ -2803,6 +3194,9 @@ function bindEvents() {
           target.label = label;
           target.requirements = req;
           target.changelog = changelog;
+          target.labelEn = labelEn;
+          target.requirementsEn = reqEn;
+          target.changelogEn = changelogEn;
           if (downloadUrl) {
             target.downloadUrl = downloadUrl;
             target.fileName = fileName || target.fileName;
@@ -2825,6 +3219,9 @@ function bindEvents() {
           downloadUrl,
           changelog,
           requirements: req,
+          labelEn,
+          requirementsEn: reqEn,
+          changelogEn,
           available: true,
           uploadedAt: new Date().toISOString()
         });
@@ -2892,6 +3289,8 @@ async function tryLogin(token) {
   document.getElementById("adminLoginCard").style.display = "none";
   document.getElementById("adminWorkspace").style.display = "grid";
   document.getElementById("saveAllBtn").style.display = "inline-flex";
+  if (document.getElementById("toggleEnModeBtn")) document.getElementById("toggleEnModeBtn").style.display = "inline-flex";
+  if (document.getElementById("autoTranslateAllBtn")) document.getElementById("autoTranslateAllBtn").style.display = "inline-flex";
   if (!analyticsStarted) {
     analyticsStarted = true;
     initAnalyticsDashboard(() => adminToken);

@@ -2,6 +2,7 @@
 
 const KV_INDEX_KEY = "analytics_months_v1";
 const KV_LOGS_KEY = "analytics_recent_logs_v1";
+const KV_DONATIONS_KEY = "analytics_donations_v1";
 
 let d1Initialized = false;
 
@@ -64,10 +65,109 @@ async function ensureD1Schema(db) {
         meta TEXT NOT NULL DEFAULT ''
       )
     `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS donations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tx_id TEXT UNIQUE NOT NULL,
+        source TEXT NOT NULL DEFAULT 'kofi',
+        day TEXT NOT NULL,
+        month TEXT NOT NULL,
+        year TEXT NOT NULL,
+        from_name TEXT NOT NULL DEFAULT '',
+        amount REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'USD',
+        message TEXT NOT NULL DEFAULT '',
+        type TEXT NOT NULL DEFAULT 'Donation',
+        created_at TEXT NOT NULL
+      )
+    `),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_logs_day ON event_logs(day DESC, id DESC)`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_ym ON daily_stats(year, month, day)`)
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_daily_ym ON daily_stats(year, month, day)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_donations_day ON donations(day DESC, id DESC)`)
   ]);
   d1Initialized = true;
+}
+
+export async function recordDonation(env, payload) {
+  let txDate = payload?.timestamp ? new Date(payload.timestamp) : new Date();
+  if (Number.isNaN(txDate.getTime())) txDate = new Date();
+  const { day, month, year, createdAt } = getBangkokDateParts(txDate);
+
+  const txId = String(
+    payload?.kofi_transaction_id || payload?.message_id || `kofi_${Date.now()}`
+  ).slice(0, 120);
+  const fromName = String(payload?.from_name || "Supporter").slice(0, 100);
+  const amount = Math.max(0, Number(payload?.amount || 0));
+  const currency = String(payload?.currency || "USD").toUpperCase().slice(0, 10);
+  const message = String(payload?.message || "").slice(0, 260);
+  const type = String(payload?.type || "Donation").slice(0, 40);
+
+  const amtStr = Number.isFinite(amount) ? amount.toFixed(2) : "0.00";
+  const logLabel = `${amtStr} ${currency} จาก ${fromName}${message ? ` — "${message}"` : ""}`.slice(0, 160);
+  const metaJson = JSON.stringify({ txId, source: "kofi", amount, currency, type }).slice(0, 300);
+
+  if (env.JAECOO_DB) {
+    try {
+      await ensureD1Schema(env.JAECOO_DB);
+      const inserted = await env.JAECOO_DB.prepare(`
+        INSERT OR IGNORE INTO donations (tx_id, source, day, month, year, from_name, amount, currency, message, type, created_at)
+        VALUES (?, 'kofi', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(txId, day, month, year, fromName, amount, currency, message, type, createdAt).run();
+
+      if (inserted?.meta?.changes > 0) {
+        await env.JAECOO_DB.prepare(`
+          INSERT INTO event_logs (created_at, day, event_type, target, label, version, device_os, country, meta)
+          VALUES (?, ?, 'kofi_donation', 'kofi', ?, '', '', '', ?)
+        `).bind(createdAt, day, logLabel, metaJson).run();
+      }
+      return { engine: "d1", duplicate: !(inserted?.meta?.changes > 0) };
+    } catch (err) {
+      console.error("D1 recordDonation failed, falling back to KV:", err);
+    }
+  }
+
+  if (env.JAECOO_KV) {
+    const rawDon = await env.JAECOO_KV.get(KV_DONATIONS_KEY);
+    const list = rawDon ? JSON.parse(rawDon) : [];
+    if (list.some((d) => d.tx_id === txId)) {
+      return { engine: "kv", duplicate: true };
+    }
+    const row = {
+      id: Date.now(),
+      tx_id: txId,
+      source: "kofi",
+      day,
+      month,
+      year,
+      from_name: fromName,
+      amount,
+      currency,
+      message,
+      type,
+      created_at: createdAt
+    };
+    list.unshift(row);
+    await env.JAECOO_KV.put(KV_DONATIONS_KEY, JSON.stringify(list.slice(0, 500)));
+
+    const rawLogs = await env.JAECOO_KV.get(KV_LOGS_KEY);
+    const logs = rawLogs ? JSON.parse(rawLogs) : [];
+    logs.unshift({
+      id: Date.now(),
+      created_at: createdAt,
+      day,
+      event_type: "kofi_donation",
+      target: "kofi",
+      label: logLabel,
+      version: "",
+      device_os: "",
+      country: "",
+      meta: metaJson
+    });
+    await env.JAECOO_KV.put(KV_LOGS_KEY, JSON.stringify(logs.slice(0, 400)));
+    return { engine: "kv", duplicate: false };
+  }
+
+  return { engine: "none", duplicate: false };
 }
 
 export async function recordEvent(env, request, event) {
@@ -310,8 +410,74 @@ function calcGrowth(curr, prev) {
   return Number((((curr - prev) / prev) * 100).toFixed(1));
 }
 
+function buildCalendarSummary(rows, calMonth, donationRows = []) {
+  const days = {};
+  let pageViews = 0;
+  let downloads = 0;
+  let coffee = 0;
+  let donationCount = 0;
+  const donationByCurrency = {};
+
+  for (const r of rows || []) {
+    const dayKey = String(r.day || "");
+    if (!dayKey.startsWith(calMonth)) continue;
+    const c = Number(r.count || 0);
+    const et = r.event_type;
+    if (!days[dayKey]) {
+      days[dayKey] = { pageViews: 0, downloads: 0, coffee: 0, total: 0, donationCount: 0, donationByCurrency: {} };
+    }
+    if (et === "page_view") {
+      days[dayKey].pageViews += c;
+      days[dayKey].total += c;
+      pageViews += c;
+    } else if (et === "download") {
+      days[dayKey].downloads += c;
+      days[dayKey].total += c;
+      downloads += c;
+    } else if (et === "coffee_view") {
+      days[dayKey].coffee += c;
+      days[dayKey].total += c;
+      coffee += c;
+    }
+  }
+
+  for (const d of donationRows || []) {
+    const dayKey = String(d.day || "");
+    if (!dayKey.startsWith(calMonth)) continue;
+    if (!days[dayKey]) {
+      days[dayKey] = { pageViews: 0, downloads: 0, coffee: 0, total: 0, donationCount: 0, donationByCurrency: {} };
+    }
+    const amt = Number(d.amount || 0);
+    const cur = String(d.currency || "USD").toUpperCase();
+    days[dayKey].donationCount += 1;
+    days[dayKey].donationByCurrency[cur] = Number(((days[dayKey].donationByCurrency[cur] || 0) + amt).toFixed(2));
+    donationCount += 1;
+    donationByCurrency[cur] = Number(((donationByCurrency[cur] || 0) + amt).toFixed(2));
+  }
+
+  return {
+    month: calMonth,
+    days,
+    totals: {
+      pageViews,
+      downloads,
+      coffee,
+      total: pageViews + downloads + coffee,
+      donationCount,
+      donationByCurrency
+    }
+  };
+}
+
 export async function queryAnalytics(env, searchParams) {
   const range = resolveDateRange(searchParams);
+  const bkkNow = getBangkokDateParts();
+  const rawCalMonth = (searchParams.get("calMonth") || "").trim();
+  const calMonth = /^\d{4}-\d{2}$/.test(rawCalMonth)
+    ? rawCalMonth
+    : searchParams.get("mode") === "month"
+    ? `${searchParams.get("year") || bkkNow.year}-${String(searchParams.get("month") || Number(bkkNow.month.slice(5))).padStart(2, "0")}`
+    : bkkNow.month;
   const granOverride = searchParams.get("granularity") || "";
   const logTypeFilter = searchParams.get("logType") || "all";
   const logSearch = (searchParams.get("q") || "").trim().toLowerCase();
@@ -324,9 +490,12 @@ export async function queryAnalytics(env, searchParams) {
   let engine = "none";
   let currentRows = [];
   let prevRows = [];
+  let calRows = [];
+  let calDonations = [];
+  let rangeDonations = [];
   let logs = [];
   let totalLogs = 0;
-  const yearsSet = new Set([getBangkokDateParts().year]);
+  const yearsSet = new Set([bkkNow.year]);
 
   if (env.JAECOO_DB) {
     engine = "d1";
@@ -337,6 +506,23 @@ export async function queryAnalytics(env, searchParams) {
        FROM daily_stats WHERE day >= ? AND day <= ?`
     ).bind(range.startDay, range.endDay).all();
     currentRows = curRes.results || [];
+
+    const calRes = await env.JAECOO_DB.prepare(
+      `SELECT day, month, year, event_type, count
+       FROM daily_stats WHERE month = ?`
+    ).bind(calMonth).all();
+    calRows = calRes.results || [];
+
+    const donRangeRes = await env.JAECOO_DB.prepare(
+      `SELECT tx_id, source, day, month, year, from_name, amount, currency, message, type, created_at
+       FROM donations WHERE day >= ? AND day <= ? ORDER BY created_at DESC, id DESC LIMIT 100`
+    ).bind(range.startDay, range.endDay).all();
+    rangeDonations = donRangeRes.results || [];
+
+    const donCalRes = await env.JAECOO_DB.prepare(
+      `SELECT day, amount, currency FROM donations WHERE month = ?`
+    ).bind(calMonth).all();
+    calDonations = donCalRes.results || [];
 
     if (range.prevStart && range.prevEnd) {
       const prevRes = await env.JAECOO_DB.prepare(
@@ -401,6 +587,12 @@ export async function queryAnalytics(env, searchParams) {
     }
 
     currentRows = allRows.filter((r) => r.day >= range.startDay && r.day <= range.endDay);
+    calRows = allRows.filter((r) => r.month === calMonth || String(r.day || "").startsWith(calMonth));
+
+    const rawDon = await env.JAECOO_KV.get(KV_DONATIONS_KEY);
+    const allDon = rawDon ? JSON.parse(rawDon) : [];
+    rangeDonations = allDon.filter((d) => d.day >= range.startDay && d.day <= range.endDay);
+    calDonations = allDon.filter((d) => d.month === calMonth || String(d.day || "").startsWith(calMonth));
     if (range.prevStart && range.prevEnd) {
       prevRows = allRows.filter((r) => r.day >= range.prevStart && r.day <= range.prevEnd);
     }
@@ -436,6 +628,13 @@ export async function queryAnalytics(env, searchParams) {
   const totalPages = Math.max(1, Math.ceil(totalLogs / pageSize));
   const current = summarizeRows(currentRows, granOverride, range.granularity);
   const previous = range.prevStart ? summarizeRows(prevRows, granOverride, range.granularity) : null;
+  const calendar = buildCalendarSummary(calRows, calMonth, calDonations);
+
+  const donByCurrency = {};
+  for (const d of rangeDonations) {
+    const cur = String(d.currency || "USD").toUpperCase();
+    donByCurrency[cur] = Number(((donByCurrency[cur] || 0) + Number(d.amount || 0)).toFixed(2));
+  }
 
   return {
     engine,
@@ -445,6 +644,12 @@ export async function queryAnalytics(env, searchParams) {
     },
     availableYears: Array.from(yearsSet).sort().reverse(),
     summary: current,
+    calendar,
+    donations: {
+      count: rangeDonations.length,
+      byCurrency: donByCurrency,
+      recent: rangeDonations.slice(0, 20)
+    },
     growth: {
       downloads: previous ? calcGrowth(current.kpi.downloads, previous.kpi.downloads) : null,
       pageViews: previous ? calcGrowth(current.kpi.pageViews, previous.kpi.pageViews) : null,
@@ -521,7 +726,8 @@ export async function clearAllAnalytics(env) {
       await ensureD1Schema(env.JAECOO_DB);
       await env.JAECOO_DB.batch([
         env.JAECOO_DB.prepare("DELETE FROM daily_stats"),
-        env.JAECOO_DB.prepare("DELETE FROM event_logs")
+        env.JAECOO_DB.prepare("DELETE FROM event_logs"),
+        env.JAECOO_DB.prepare("DELETE FROM donations")
       ]);
       cleared.push("d1");
     } catch (err) {
@@ -542,6 +748,7 @@ export async function clearAllAnalytics(env) {
     } catch (_) {}
     await env.JAECOO_KV.delete(KV_INDEX_KEY);
     await env.JAECOO_KV.delete(KV_LOGS_KEY);
+    await env.JAECOO_KV.delete(KV_DONATIONS_KEY);
     cleared.push("kv");
   }
   return { ok: true, cleared };

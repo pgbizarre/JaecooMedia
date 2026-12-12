@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.installer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 9
+        versionName = "1.0.8"
     }
 
     androidResources {
@@ -126,4 +126,5 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.zxing.core)
 }

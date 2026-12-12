@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enlarged touch-friendly Media3 video timeline & scrubber thumb for car head-unit screens -->
+    <dimen name="exo_styled_progress_bar_height">8dp</dimen>
+    <dimen name="exo_styled_progress_enabled_thumb_size">26dp</dimen>
+    <dimen name="exo_styled_progress_dragged_thumb_size">34dp</dimen>
+    <dimen name="exo_styled_progress_layout_height">64dp</dimen>
+    <dimen name="exo_styled_progress_touch_target_height">64dp</dimen>
+    <dimen name="exo_styled_progress_margin_bottom">54dp</dimen>
+</resources>

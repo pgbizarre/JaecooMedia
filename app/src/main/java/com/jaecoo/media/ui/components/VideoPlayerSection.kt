@@ -86,6 +86,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.jaecoo.media.data.ActiveMedia
 import com.jaecoo.media.data.PlayerDisplayMode
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.player.PlayerUiState
 import com.jaecoo.media.ui.theme.AccentBlue
 import com.jaecoo.media.ui.theme.AccentCyan
@@ -229,7 +230,7 @@ fun VideoPlayerSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "กำลังเล่นในหน้าต่างลอย (Popup)",
+                            text = tr("กำลังเล่นในหน้าต่างลอย (Popup)", "Playing in floating window (Popup)"),
                             color = AccentCyan,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -249,7 +250,7 @@ fun VideoPlayerSection(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        Text("ดึงกลับ", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(tr("ดึงกลับ", "Restore"), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     OutlinedButton(
@@ -306,7 +307,7 @@ fun VideoPlayerSection(
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = if (isRewind) "⏪ -10 วิ" else "+10 วิ ⏩",
+                                    text = if (isRewind) tr("⏪ -10 วิ", "⏪ -10s") else tr("+10 วิ ⏩", "+10s ⏩"),
                                     color = AccentCyan,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -337,7 +338,7 @@ fun VideoPlayerSection(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${activeMedia.subtitle} • โหมดย่อจอ",
+                                text = "${activeMedia.subtitle} • " + tr("โหมดย่อจอ", "Mini mode"),
                                 color = AccentCyan,
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -400,7 +401,7 @@ fun VideoPlayerSection(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("จอปกติ", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(tr("จอปกติ", "Normal"), color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
 
                             Button(
@@ -478,7 +479,7 @@ fun VideoPlayerSection(
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = if (isRewind) "⏪ -10 วิ" else "+10 วิ ⏩",
+                                text = if (isRewind) tr("⏪ -10 วิ", "⏪ -10s") else tr("+10 วิ ⏩", "+10s ⏩"),
                                 color = AccentCyan,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
@@ -785,7 +786,7 @@ fun VideoPlayerSection(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("ย่อจอ", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("ย่อจอ", "Mini"), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Button(
@@ -796,12 +797,12 @@ fun VideoPlayerSection(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Fullscreen,
-                                contentDescription = "เต็มจอ",
+                                contentDescription = tr("เต็มจอ", "Fullscreen"),
                                 tint = TextPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("เต็มจอ", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr("เต็มจอ", "Fullscreen"), color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1062,7 +1063,7 @@ private fun FullscreenPlayerDialog(
                         .padding(horizontal = 22.dp, vertical = 14.dp)
                 ) {
                     Text(
-                        text = if (isRewind) "⏪ -10 วิ" else "+10 วิ ⏩",
+                        text = if (isRewind) tr("⏪ -10 วิ", "⏪ -10s") else tr("+10 วิ ⏩", "+10s ⏩"),
                         color = AccentCyan,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -1116,9 +1117,9 @@ private fun FullscreenPlayerDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC1E293B)),
                         contentPadding = PaddingValues(horizontal = 14.dp)
                     ) {
-                        Icon(Icons.Default.FullscreenExit, contentDescription = "ออกเต็มจอ", tint = Color.White)
+                        Icon(Icons.Default.FullscreenExit, contentDescription = tr("ออกเต็มจอ", "Exit fullscreen"), tint = Color.White)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("ย่อจอ", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(tr("ย่อจอ", "Exit"), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
 

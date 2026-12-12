@@ -35,6 +35,8 @@
 
       <div class="nav-actions">
         <span id="backendStatusBadge" class="badge amber">กำลังตรวจสอบ...</span>
+        <button id="toggleEnModeBtn" type="button" class="btn btn-sm" style="display:none;" title="แสดง/ซ่อนช่องแก้ไขคำภาษาอังกฤษ (EN)">🇬🇧 แก้คำ EN</button>
+        <button id="autoTranslateAllBtn" type="button" class="btn btn-cyan btn-sm" style="display:none;" title="แปลข้อความไทยที่ยังว่างเป็นภาษาอังกฤษอัตโนมัติ">✨ แปลไทย → EN</button>
         <button id="saveAllBtn" class="btn btn-mint btn-sm" style="display:none;">💾 บันทึกการเปลี่ยนแปลง</button>
         <button id="themeToggleBtn" class="btn btn-sm">🌓</button>
       </div>
@@ -159,6 +161,37 @@
             </div>
           </div>
 
+          <!-- Calendar Activity Dashboard (Placed before Trend Chart) -->
+          <div class="glass-card dash-card cal-dash-card">
+            <div class="cal-dash-head">
+              <div class="cal-dash-title-wrap">
+                <h3>📅 ปฏิทินสถิติรายวัน (Calendar Activity Overview)</h3>
+                <div class="cal-nav-group">
+                  <button type="button" id="calPrevBtn" class="btn btn-sm" title="เดือนก่อนหน้า">◀</button>
+                  <span id="calMonthLabel" class="cal-month-label">ธันวาคม 2569</span>
+                  <button type="button" id="calNextBtn" class="btn btn-sm" title="เดือนถัดไป">▶</button>
+                  <button type="button" id="calTodayBtn" class="btn btn-sm">เดือนนี้</button>
+                </div>
+              </div>
+              <div class="cal-legend-group">
+                <span class="cal-legend-item"><span class="legend-dot" style="background:#38bdf8;"></span>เข้าชมเว็บ</span>
+                <span class="cal-legend-item"><span class="legend-dot" style="background:#a855f7;"></span>ดาวน์โหลด</span>
+                <span class="cal-legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>Buy Me a Coffee</span>
+                <span id="calSumViews" class="cal-sum-pill is-views">เข้าชม: 0</span>
+                <span id="calSumDownloads" class="cal-sum-pill is-dl">โหลด: 0</span>
+                <span id="calSumCoffee" class="cal-sum-pill is-coffee">Coffee: 0</span>
+                <span id="calSumKofiPaid" class="cal-sum-pill is-donation" style="display:none;">💰 Ko-fi: 0</span>
+                <span id="calSumTotal" class="cal-sum-pill is-total">รวม: 0</span>
+              </div>
+            </div>
+
+            <div class="cal-weekdays">
+              <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+            </div>
+            <div id="calGrid" class="cal-grid"></div>
+            <div id="calDayDetail" class="cal-day-detail" style="display:none;"></div>
+          </div>
+
           <!-- Charts Row -->
           <div class="dash-charts-row">
             <div class="glass-card dash-card">
@@ -185,7 +218,7 @@
           <div class="dash-insights-row">
             <div class="glass-card dash-card coffee-stats-card">
               <div class="dash-card-head">
-                <h3>☕ สถิติ Buy Me a Coffee โดยเฉพาะ</h3>
+                <h3>☕ สถิติ Buy Me a Coffee &amp; ยอด Ko-fi</h3>
                 <span class="badge amber">Support</span>
               </div>
               <div class="coffee-mini-grid">
@@ -195,14 +228,23 @@
                 </div>
                 <div class="coffee-mini-box">
                   <div class="coffee-mini-val" id="coffeeStatClicks">0</div>
-                  <div style="font-size:9.5px;color:var(--muted);">กดปุ่มเมนู</div>
+                  <div style="font-size:9.5px;color:var(--muted);">กดปุ่ม Ko-fi</div>
                 </div>
                 <div class="coffee-mini-box">
                   <div class="coffee-mini-val" id="coffeeStatRate">0%</div>
                   <div style="font-size:9.5px;color:var(--muted);">สัดส่วนผู้ชม</div>
                 </div>
               </div>
-              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:6px;">อุปกรณ์ที่เข้าหน้า Coffee</div>
+              <div class="kofi-revenue-box">
+                <div>
+                  <div style="font-size:10px;font-weight:700;color:#fcd34d;">💰 ยอดโอน Ko-fi ในช่วงนี้</div>
+                  <div id="coffeeKofiTotalText" style="font-size:16px;font-weight:800;color:#fff;margin-top:2px;">-</div>
+                </div>
+                <span id="coffeeKofiCountBadge" class="badge amber">0 รายการ</span>
+              </div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin:10px 0 6px;">ผู้สนับสนุน Ko-fi ล่าสุด</div>
+              <div id="coffeeRecentDonations" class="kofi-recent-list"></div>
+              <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin:10px 0 6px;">อุปกรณ์ที่เข้าหน้า Coffee</div>
               <div id="coffeeDevicesBars"></div>
             </div>
 
@@ -233,6 +275,7 @@
                 <select id="dashLogTypeFilter" class="select" style="width:auto;">
                   <option value="all">ทุกเหตุการณ์</option>
                   <option value="download">📥 เฉพาะการดาวน์โหลด</option>
+                  <option value="kofi_donation">💰 เฉพาะยอดโอน Ko-fi</option>
                   <option value="coffee">☕ เฉพาะ Buy Me a Coffee</option>
                   <option value="page_view">👀 เฉพาะการเข้าชมหน้าเว็บ</option>
                   <option value="howto_tab">📖 เฉพาะแท็บ How-To</option>
@@ -478,6 +521,10 @@
                 <div class="field">
                   <label>ชื่อผู้รับใต้รูป QR (เว้นว่างเพื่อซ่อน)</label>
                   <input id="cfgPromptPayName" class="input" type="text" placeholder="ผู้พัฒนา JaecooMedia" />
+                </div>
+                <div class="field">
+                  <label>🌍 ลิงก์ Ko-fi สำหรับต่างประเทศ / บัตรเครดิต (เว้นว่างเพื่อซ่อนช่องทาง Ko-fi)</label>
+                  <input id="cfgKofiUrl" class="input" type="url" placeholder="https://ko-fi.com/jaecoomedia" />
                 </div>
                 <div class="field">
                   <label>รูป QR Code (ใส่ URL, ./assets/... หรืออัปโหลดรูป)</label>

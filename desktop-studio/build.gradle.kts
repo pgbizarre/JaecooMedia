@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-val studioVersion = "1.0.3"
+val studioVersion = "1.0.6"
 
 group = "com.jaecoo.studio"
 version = studioVersion
@@ -24,6 +24,7 @@ dependencies {
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
     implementation("org.json:json:20240303")
+    implementation(libs.zxing.core)
 }
 
 val generatedBundledDir = layout.buildDirectory.dir("generated-bundled")

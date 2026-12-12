@@ -125,9 +125,9 @@ public class StudioMain {
         File bundledMedia = findBundledApk("JaecooMedia");
         File bundledInstaller = findBundledApk("JaecooInstaller");
         String mediaName = bundledMedia != null ? bundledMedia.getName()
-            : (hasResource("/bundled/jaecoo-media.apk") ? "JaecooMedia-v3.6.5.apk" : "");
+            : (hasResource("/bundled/jaecoo-media.apk") ? "JaecooMedia-v3.7.19.apk" : "");
         String installerName = bundledInstaller != null ? bundledInstaller.getName()
-            : (hasResource("/bundled/jaecoo-installer.apk") ? "JaecooInstaller-v1.0.4.apk" : "");
+            : (hasResource("/bundled/jaecoo-installer.apk") ? "JaecooInstaller-v1.0.8.apk" : "");
 
         String json = "{"
             + "\"ok\":true,"
@@ -288,7 +288,7 @@ public class StudioMain {
             return;
         }
         String res = wantInstaller ? "/bundled/jaecoo-installer.apk" : "/bundled/jaecoo-media.apk";
-        String outName = wantInstaller ? "JaecooInstaller-v1.0.4.apk" : "JaecooMedia-v3.7.15.apk";
+        String outName = wantInstaller ? "JaecooInstaller-v1.0.8.apk" : "JaecooMedia-v3.7.19.apk";
         try (InputStream in = StudioMain.class.getResourceAsStream(res)) {
             if (in == null) {
                 sendJson(ex, 404, "{\"ok\":false,\"error\":\"ไม่พบไฟล์ APK\"}");

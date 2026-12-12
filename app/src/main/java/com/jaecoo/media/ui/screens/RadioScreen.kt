@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.jaecoo.media.data.RadioStation
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.ui.RadioUiState
 import com.jaecoo.media.ui.theme.AccentCyan
 import com.jaecoo.media.ui.theme.BorderSubtle
@@ -95,12 +96,12 @@ fun RadioScreen(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("ค้นหาสถานีวิทยุ / FM / จังหวัด...", color = TextSecondary) },
+                placeholder = { Text(tr("ค้นหาสถานีวิทยุ / FM / จังหวัด...", "Search radio stations / FM / province..."), color = TextSecondary) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "ล้าง", tint = TextSecondary)
+                            Icon(Icons.Default.Close, contentDescription = tr("ล้าง", "Clear"), tint = TextSecondary)
                         }
                     }
                 },
@@ -126,10 +127,10 @@ fun RadioScreen(
                 if (uiState.isRefreshing) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = RadioGreen)
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "อัปเดตสถานี", tint = RadioGreen)
+                    Icon(Icons.Default.Refresh, contentDescription = tr("อัปเดตสถานี", "Refresh stations"), tint = RadioGreen)
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("อัปเดตสถานี", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("อัปเดตสถานี", "Refresh Stations"), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -165,8 +166,16 @@ fun RadioScreen(
                     selected = selected,
                     onClick = { onSelectCategory(category) },
                     label = {
+                        val chipText = when (category) {
+                            "ทั้งหมด" -> tr("ทั้งหมด", "All")
+                            "รายการโปรด" -> tr("รายการโปรด", "Favorites")
+                            "เพลงสากล / ป๊อป" -> tr("เพลงสากล / ป๊อป", "Pop / Inter")
+                            "เพลงไทย / ลูกทุ่ง" -> tr("เพลงไทย / ลูกทุ่ง", "Thai / Lukthung")
+                            "ข่าว / ทอล์ก" -> tr("ข่าว / ทอล์ก", "News / Talk")
+                            else -> category
+                        }
                         Text(
-                            text = category,
+                            text = chipText,
                             fontSize = 14.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -184,7 +193,7 @@ fun RadioScreen(
         if (stations.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "ไม่พบสถานีวิทยุในหมวดนี้",
+                    text = tr("ไม่พบสถานีวิทยุในหมวดนี้", "No radio stations in this category"),
                     color = TextSecondary,
                     fontSize = 16.sp
                 )

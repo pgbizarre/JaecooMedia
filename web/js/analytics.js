@@ -17,6 +17,9 @@ let state = {
   mode: "30d",
   year: new Date().getFullYear(),
   month: new Date().getMonth() + 1,
+  calYear: new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear(),
+  calMonth: new Date(Date.now() + 7 * 3600 * 1000).getUTCMonth() + 1,
+  selectedCalDay: "",
   start: "",
   end: "",
   granularity: "",
@@ -73,6 +76,18 @@ function updateSubcontrolVisibility() {
   customWrap.style.display = state.mode === "custom" ? "inline-flex" : "none";
 }
 
+function formatCurrencyMap(byCurrency = {}) {
+  const entries = Object.entries(byCurrency || {}).filter(([, val]) => Number(val) > 0);
+  if (entries.length === 0) return "";
+  return entries
+    .map(([cur, val]) => {
+      const sym = cur === "USD" ? "$" : cur === "THB" ? "฿" : cur === "EUR" ? "€" : cur === "GBP" ? "£" : `${cur} `;
+      const formatted = Number(val).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      return `${sym}${formatted}`;
+    })
+    .join(" + ");
+}
+
 function renderKpis(payload) {
   const kpi = payload.summary.kpi;
   const g = payload.growth || {};
@@ -95,8 +110,12 @@ function renderKpis(payload) {
   document.getElementById("kpiViews").textContent = formatNum(kpi.pageViews);
   document.getElementById("kpiViewsGrowth").innerHTML = renderGrowthPill(g.pageViews);
 
-  document.getElementById("kpiCoffee").textContent = formatNum(kpi.coffeeViews);
-  document.getElementById("kpiCoffeeMeta").innerHTML = `${renderGrowthPill(g.coffeeViews)} <span>กดปุ่ม ${formatNum(kpi.coffeeClicks)} ครั้ง</span>`;
+  const donSummary = payload.donations || {};
+  const kofiMoney = formatCurrencyMap(donSummary.byCurrency);
+  document.getElementById("kpiCoffee").textContent = kofiMoney || formatNum(kpi.coffeeViews);
+  document.getElementById("kpiCoffeeMeta").innerHTML = kofiMoney
+    ? `<span class="trend-pill trend-up">💰 Ko-fi ${formatNum(donSummary.count)} ครั้ง</span> <span>เข้าชม ${formatNum(kpi.coffeeViews)}</span>`
+    : `${renderGrowthPill(g.coffeeViews)} <span>กดปุ่ม ${formatNum(kpi.coffeeClicks)} ครั้ง</span>`;
 
   document.getElementById("kpiConversion").textContent = `${kpi.conversionRate}%`;
   document.getElementById("kpiConversionMeta").textContent = `เข้า Coffee ${kpi.coffeeRate}% ของผู้ชม`;
@@ -105,6 +124,142 @@ function renderKpis(payload) {
   document.getElementById("kpiTopPlatformMeta").textContent = topMeta
     ? `${formatNum(topVal)} ครั้ง (${topShare}%)`
     : "รอผู้ใช้ดาวน์โหลด";
+}
+
+function renderCalendar(payload) {
+  const cal = payload.calendar || {};
+  const ym = cal.month || `${state.calYear}-${String(state.calMonth).padStart(2, "0")}`;
+  const [yNum, mNum] = ym.split("-").map(Number);
+  const daysMap = cal.days || {};
+  const totals = cal.totals || { pageViews: 0, downloads: 0, coffee: 0, total: 0 };
+
+  const labelEl = document.getElementById("calMonthLabel");
+  if (labelEl) {
+    labelEl.textContent = `${THAI_MONTHS[(mNum - 1 + 12) % 12]} ${yNum + 543}`;
+  }
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  setTxt("calSumViews", `เข้าชม: ${formatNum(totals.pageViews)}`);
+  setTxt("calSumDownloads", `โหลด: ${formatNum(totals.downloads)}`);
+  setTxt("calSumCoffee", `Coffee: ${formatNum(totals.coffee)}`);
+  setTxt("calSumTotal", `รวม: ${formatNum(totals.total)}`);
+
+  const kofiPaidEl = document.getElementById("calSumKofiPaid");
+  const kofiMonthMoney = formatCurrencyMap(totals.donationByCurrency);
+  if (kofiPaidEl) {
+    if (kofiMonthMoney) {
+      kofiPaidEl.textContent = `💰 Ko-fi: ${kofiMonthMoney}`;
+      kofiPaidEl.style.display = "inline-flex";
+    } else {
+      kofiPaidEl.style.display = "none";
+    }
+  }
+
+  const grid = document.getElementById("calGrid");
+  if (!grid) return;
+
+  const firstWeekday = new Date(Date.UTC(yNum, mNum - 1, 1)).getUTCDay(); // 0 = Sun
+  const daysInMonth = new Date(Date.UTC(yNum, mNum, 0)).getUTCDate();
+  const todayBkk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) {
+    cells.push(`<div class="cal-cell is-empty" aria-hidden="true"></div>`);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dayIso = `${yNum}-${String(mNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const stat = daysMap[dayIso] || { pageViews: 0, downloads: 0, coffee: 0, total: 0, donationCount: 0, donationByCurrency: {} };
+    const dayMoney = formatCurrencyMap(stat.donationByCurrency);
+    const hasData = stat.total > 0 || Boolean(dayMoney);
+    const isToday = dayIso === todayBkk;
+    const isSelected = state.selectedCalDay === dayIso;
+
+    let barHtml = "";
+    if (stat.total > 0) {
+      const pPct = ((stat.pageViews / stat.total) * 100).toFixed(1);
+      const dPct = ((stat.downloads / stat.total) * 100).toFixed(1);
+      const cPct = ((stat.coffee / stat.total) * 100).toFixed(1);
+      barHtml = `
+        <div class="cal-cell-bar">
+          ${stat.pageViews > 0 ? `<span style="width:${pPct}%;background:#38bdf8;"></span>` : ""}
+          ${stat.downloads > 0 ? `<span style="width:${dPct}%;background:#a855f7;"></span>` : ""}
+          ${stat.coffee > 0 ? `<span style="width:${cPct}%;background:#f59e0b;"></span>` : ""}
+        </div>
+      `;
+    }
+
+    const tooltip = hasData
+      ? `${d} ${THAI_MONTHS[mNum - 1]} ${yNum + 543} | เข้าชม: ${stat.pageViews} | ดาวน์โหลด: ${stat.downloads} | Buy Me a Coffee: ${stat.coffee}${dayMoney ? ` | โอน Ko-fi: ${dayMoney}` : ""}`
+      : `${d} ${THAI_MONTHS[mNum - 1]} ${yNum + 543} | ไม่มีข้อมูล`;
+
+    cells.push(`
+      <button type="button" class="cal-cell ${hasData ? "has-data" : ""} ${dayMoney ? "has-donation" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}" data-day="${dayIso}" title="${escapeHtml(tooltip)}">
+        <div class="cal-cell-top">
+          <span class="cal-day-num">${d}</span>
+          ${stat.downloads > 0 ? `<span class="cal-day-mini">⬇${formatNum(stat.downloads)}</span>` : ""}
+        </div>
+        <div class="cal-day-total">${dayMoney ? `<span class="cal-day-money">💰${escapeHtml(dayMoney)}</span>` : (stat.total > 0 ? formatNum(stat.total) : "-")}</div>
+        ${barHtml}
+      </button>
+    `);
+  }
+
+  grid.innerHTML = cells.join("");
+
+  const detailEl = document.getElementById("calDayDetail");
+  function updateDetailBox(dayIso) {
+    if (!detailEl) return;
+    if (!dayIso || !dayIso.startsWith(ym)) {
+      detailEl.style.display = "none";
+      return;
+    }
+    const stat = daysMap[dayIso] || { pageViews: 0, downloads: 0, coffee: 0, total: 0, donationCount: 0, donationByCurrency: {} };
+    const dayMoney = formatCurrencyMap(stat.donationByCurrency);
+    const dayNumber = Number(dayIso.slice(8, 10));
+    detailEl.style.display = "flex";
+    detailEl.innerHTML = `
+      <div>
+        <strong>📅 ${dayNumber} ${THAI_MONTHS[mNum - 1]} ${yNum + 543}</strong>
+        <span class="cal-detail-metrics">
+          👀 เข้าชมเว็บ: <strong>${formatNum(stat.pageViews)}</strong> •
+          📥 ดาวน์โหลด: <strong>${formatNum(stat.downloads)}</strong> •
+          ☕ Buy Me a Coffee: <strong>${formatNum(stat.coffee)}</strong>
+          ${dayMoney ? ` • 💰 <strong>ยอดโอน Ko-fi: ${escapeHtml(dayMoney)} (${formatNum(stat.donationCount)} ครั้ง)</strong>` : ""}
+        </span>
+      </div>
+      <button type="button" id="calFilterDayBtn" class="btn btn-sm btn-primary">🔍 กรอง Log เฉพาะวันนี้</button>
+    `;
+    document.getElementById("calFilterDayBtn")?.addEventListener("click", () => {
+      state.mode = "custom";
+      state.start = dayIso;
+      state.end = dayIso;
+      state.logPage = 1;
+      const startIn = document.getElementById("dashStartDate");
+      const endIn = document.getElementById("dashEndDate");
+      if (startIn) startIn.value = dayIso;
+      if (endIn) endIn.value = dayIso;
+      document.querySelectorAll(".dash-preset-btn[data-mode]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.mode === "custom")
+      );
+      updateSubcontrolVisibility();
+      refreshAnalytics();
+    });
+  }
+
+  updateDetailBox(state.selectedCalDay);
+
+  grid.querySelectorAll(".cal-cell[data-day]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const clickedDay = btn.dataset.day;
+      state.selectedCalDay = state.selectedCalDay === clickedDay ? "" : clickedDay;
+      grid.querySelectorAll(".cal-cell.is-selected").forEach((c) => c.classList.remove("is-selected"));
+      if (state.selectedCalDay) btn.classList.add("is-selected");
+      updateDetailBox(state.selectedCalDay);
+    })
+  );
 }
 
 function renderTrendChart(payload) {
@@ -264,9 +419,39 @@ function renderRankedBars(elId, obj, color = "#06b6d4", emptyText = "ยัง�
 
 function renderCoffeeSection(payload) {
   const kpi = payload.summary.kpi;
+  const don = payload.donations || { count: 0, byCurrency: {}, recent: [] };
   document.getElementById("coffeeStatViews").textContent = formatNum(kpi.coffeeViews);
   document.getElementById("coffeeStatClicks").textContent = formatNum(kpi.coffeeClicks);
   document.getElementById("coffeeStatRate").textContent = `${kpi.coffeeRate}%`;
+
+  const totalEl = document.getElementById("coffeeKofiTotalText");
+  const badgeEl = document.getElementById("coffeeKofiCountBadge");
+  const recentEl = document.getElementById("coffeeRecentDonations");
+  if (totalEl) totalEl.textContent = formatCurrencyMap(don.byCurrency) || "ยังไม่มีรายการ";
+  if (badgeEl) badgeEl.textContent = `${formatNum(don.count)} รายการ`;
+
+  if (recentEl) {
+    const recent = don.recent || [];
+    if (recent.length === 0) {
+      recentEl.innerHTML = `<div style="font-size:11px;color:var(--muted);">ยังไม่มีรายการโอนผ่าน Ko-fi ในช่วงเวลานี้</div>`;
+    } else {
+      recentEl.innerHTML = recent
+        .slice(0, 5)
+        .map((d) => {
+          const money = formatCurrencyMap({ [d.currency]: d.amount });
+          return `
+            <div class="kofi-recent-item">
+              <div style="min-width:0;">
+                <strong style="font-size:11.5px;">${escapeHtml(d.from_name || "Supporter")}</strong>
+                ${d.message ? `<div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">“${escapeHtml(d.message)}”</div>` : ""}
+              </div>
+              <span class="badge amber" style="flex-shrink:0;">+${escapeHtml(money)}</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
 
   renderRankedBars(
     "coffeeDevicesBars",
@@ -295,6 +480,7 @@ function renderInsights(payload) {
 
 function eventBadgeHtml(type) {
   if (type === "download") return `<span class="log-badge download">📥 ดาวน์โหลด</span>`;
+  if (type === "kofi_donation") return `<span class="log-badge donation">💰 Ko-fi โอนเข้า</span>`;
   if (type === "coffee_view") return `<span class="log-badge coffee">☕ เข้าหน้า Coffee</span>`;
   if (type === "coffee_click") return `<span class="log-badge coffee">☕ กดปุ่ม Coffee</span>`;
   if (type === "page_view") return `<span class="log-badge page_view">👀 เข้าชมหน้า</span>`;
@@ -458,6 +644,7 @@ export async function refreshAnalytics() {
     if (state.start) qs.set("start", state.start);
     if (state.end) qs.set("end", state.end);
   }
+  qs.set("calMonth", `${state.calYear}-${String(state.calMonth).padStart(2, "0")}`);
   if (state.granularity) qs.set("granularity", state.granularity);
   if (state.logType && state.logType !== "all") qs.set("logType", state.logType);
   if (state.q) qs.set("q", state.q);
@@ -487,6 +674,7 @@ export async function refreshAnalytics() {
 
     populateMonthYearSelectors(payload.availableYears || []);
     renderKpis(payload);
+    renderCalendar(payload);
     renderTrendChart(payload);
     renderPlatformDonut(payload);
     renderInsights(payload);
@@ -536,12 +724,44 @@ export function initAnalyticsDashboard(tokenGetter) {
 
   document.getElementById("dashMonthSelect")?.addEventListener("change", (e) => {
     state.month = Number(e.target.value);
+    state.calMonth = state.month;
+    state.calYear = state.year;
     state.logPage = 1;
     refreshAnalytics();
   });
   document.getElementById("dashYearSelect")?.addEventListener("change", (e) => {
     state.year = Number(e.target.value);
+    if (state.mode === "month") {
+      state.calYear = state.year;
+      state.calMonth = state.month;
+    }
     state.logPage = 1;
+    refreshAnalytics();
+  });
+
+  document.getElementById("calPrevBtn")?.addEventListener("click", () => {
+    state.calMonth -= 1;
+    if (state.calMonth < 1) {
+      state.calMonth = 12;
+      state.calYear -= 1;
+    }
+    state.selectedCalDay = "";
+    refreshAnalytics();
+  });
+  document.getElementById("calNextBtn")?.addEventListener("click", () => {
+    state.calMonth += 1;
+    if (state.calMonth > 12) {
+      state.calMonth = 1;
+      state.calYear += 1;
+    }
+    state.selectedCalDay = "";
+    refreshAnalytics();
+  });
+  document.getElementById("calTodayBtn")?.addEventListener("click", () => {
+    const bkkNow = new Date(Date.now() + 7 * 3600 * 1000);
+    state.calYear = bkkNow.getUTCFullYear();
+    state.calMonth = bkkNow.getUTCMonth() + 1;
+    state.selectedCalDay = "";
     refreshAnalytics();
   });
   document.getElementById("dashApplyCustomBtn")?.addEventListener("click", () => {

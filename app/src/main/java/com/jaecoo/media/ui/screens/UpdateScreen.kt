@@ -109,6 +109,10 @@ import com.jaecoo.media.data.WifiUiState
 import com.jaecoo.media.dhizuku.AppRunState
 import com.jaecoo.media.dhizuku.DhizukuStatus
 import com.jaecoo.media.dhizuku.ManagedAppItem
+import com.jaecoo.media.i18n.AppLang
+import com.jaecoo.media.i18n.AppLangManager
+import com.jaecoo.media.i18n.LocalAppLang
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.player.PlayerManager
 import com.jaecoo.media.player.PlayerUiState
 import com.jaecoo.media.player.YouTubeStartQualityMode
@@ -206,7 +210,7 @@ fun UpdateScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 SubTabPill(
-                    label = "Wi-Fi",
+                    label = tr("Wi-Fi", "Wi-Fi"),
                     icon = Icons.Default.Wifi,
                     selected = selectedSubTab == SettingsSubTab.WIFI,
                     onClick = {
@@ -215,7 +219,7 @@ fun UpdateScreen(
                     }
                 )
                 SubTabPill(
-                    label = "เสียง/บูสต์",
+                    label = tr("เสียง/บูสต์", "Audio / EQ"),
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     selected = selectedSubTab == SettingsSubTab.AUDIO,
                     onClick = {
@@ -224,7 +228,7 @@ fun UpdateScreen(
                     }
                 )
                 SubTabPill(
-                    label = "ซ่อน/ปิดแอป",
+                    label = tr("ซ่อน/ปิดแอป", "Hide / Stop"),
                     icon = Icons.Default.VisibilityOff,
                     selected = selectedSubTab == SettingsSubTab.HIDE_APPS,
                     onClick = {
@@ -233,7 +237,7 @@ fun UpdateScreen(
                     }
                 )
                 SubTabPill(
-                    label = "เข้าศูนย์",
+                    label = tr("เข้าศูนย์", "Service"),
                     icon = Icons.Default.Build,
                     selected = selectedSubTab == SettingsSubTab.SERVICE_CENTER,
                     onClick = {
@@ -243,7 +247,7 @@ fun UpdateScreen(
                     }
                 )
                 SubTabPill(
-                    label = "อัปเดต v${BuildConfig.VERSION_NAME}",
+                    label = tr("อัปเดต v${BuildConfig.VERSION_NAME}", "Update v${BuildConfig.VERSION_NAME}"),
                     icon = Icons.Default.SystemUpdate,
                     selected = selectedSubTab == SettingsSubTab.OTA_UPDATE,
                     onClick = { onSelectSubTab(SettingsSubTab.OTA_UPDATE) }
@@ -251,6 +255,10 @@ fun UpdateScreen(
             }
 
             Spacer(modifier = Modifier.width(8.dp))
+
+            LanguageTogglePill()
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             BuyMeCoffeeTabPill(
                 selected = selectedSubTab == SettingsSubTab.BUY_ME_COFFEE,
@@ -512,9 +520,9 @@ private fun DhizukuHideAppsSection(
                         text = when {
                             isDirectOwner -> "ทำงานเองโดยตรงทั้งเปิด Wi-Fi, ซ่อนแอป และอัปเดตเงียบหลังรีบูต"
                             dhizukuStatus == DhizukuStatus.READY -> "ทำงานถาวรหลังรีบูต (แนะนำโอนสิทธิ์ใน Dhizuku > Activation by Dhizuku ให้ JaecooMedia เพื่อเปิด Wi-Fi อัตโนมัติได้)"
-                            dhizukuStatus == DhizukuStatus.NEED_PERMISSION -> "กดปุ่ม \"ขอสิทธิ์\" เพื่ออนุญาตให้ JaecooMedia ใช้ Dhizuku"
-                            dhizukuStatus == DhizukuStatus.NOT_DEVICE_OWNER -> "เปิดแอป Dhizuku หรือตั้งค่า dpm set-device-owner ผ่าน ADB ครั้งเดียว"
-                            else -> "กรุณาติดตั้ง Dhizuku ก่อนใช้งานฟังก์ชันซ่อนแอป"
+                            dhizukuStatus == DhizukuStatus.NEED_PERMISSION -> tr("กดปุ่ม \"ขอสิทธิ์\" เพื่ออนุญาตให้ JaecooMedia ใช้ Dhizuku", "Tap \"Grant\" to allow JaecooMedia to use Dhizuku")
+                            dhizukuStatus == DhizukuStatus.NOT_DEVICE_OWNER -> tr("เปิดแอป Dhizuku หรือตั้งค่า dpm set-device-owner ผ่าน ADB ครั้งเดียว", "Open Dhizuku or configure dpm set-device-owner once via ADB")
+                            else -> tr("กรุณาติดตั้ง Dhizuku ก่อนใช้งานฟังก์ชันซ่อนแอป", "Please install Dhizuku before using app hiding")
                         },
                         color = TextSecondary,
                         fontSize = 12.sp
@@ -527,7 +535,7 @@ private fun DhizukuHideAppsSection(
                             onClick = onRequestPermission,
                             colors = ButtonDefaults.buttonColors(containerColor = FavoriteGold)
                         ) {
-                            Text("ขอสิทธิ์", color = Color(0xFF1F1600), fontWeight = FontWeight.Bold)
+                            Text(tr("ขอสิทธิ์", "Grant"), color = Color(0xFF1F1600), fontWeight = FontWeight.Bold)
                         }
                     }
                     DhizukuStatus.NOT_DEVICE_OWNER -> {
@@ -535,14 +543,14 @@ private fun DhizukuHideAppsSection(
                             onClick = onOpenDhizuku,
                             colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
                         ) {
-                            Text("เปิด Dhizuku", color = Color.White, fontSize = 12.sp)
+                            Text(tr("เปิด Dhizuku", "Open Dhizuku"), color = Color.White, fontSize = 12.sp)
                         }
                     }
                     else -> Unit
                 }
 
                 IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = "รีเฟรชสถานะ", tint = AccentCyan)
+                    Icon(Icons.Default.Refresh, contentDescription = tr("รีเฟรชสถานะ", "Refresh status"), tint = AccentCyan)
                 }
             }
         }
@@ -560,7 +568,7 @@ private fun DhizukuHideAppsSection(
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "รีเฟรชหน้า Home (ดึงไอคอนกลับ)",
+                        text = tr("รีเฟรชหน้า Home (ดึงไอคอนกลับ)", "Refresh Home Launcher"),
                         color = AccentCyan,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -576,7 +584,7 @@ private fun DhizukuHideAppsSection(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        text = "เปิดสิทธิ์เช็กแอปที่เปิดอยู่",
+                        text = tr("เปิดสิทธิ์เช็กแอปที่เปิดอยู่", "Grant Usage Access"),
                         color = FavoriteGold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -592,7 +600,10 @@ private fun DhizukuHideAppsSection(
         val stoppedCount = appManagerUi.apps.count { it.runState == AppRunState.STOPPED }
         val hiddenCount = appManagerUi.apps.count { it.runState == AppRunState.HIDDEN }
         Text(
-            text = "สถานะแอปทั้งหมด: กำลังเปิด/ใช้งาน $activeCount • เปิดค้าง/พร้อมทำงาน $idleCount • ปิดแล้ว $stoppedCount • ซ่อนอยู่ $hiddenCount",
+            text = tr(
+                "สถานะแอปทั้งหมด: กำลังเปิด/ใช้งาน $activeCount • เปิดค้าง/พร้อมทำงาน $idleCount • ปิดแล้ว $stoppedCount • ซ่อนอยู่ $hiddenCount",
+                "Apps: Active $activeCount • Idle $idleCount • Stopped $stoppedCount • Hidden $hiddenCount"
+            ),
             color = TextSecondary,
             fontSize = 11.sp
         )
@@ -620,7 +631,7 @@ private fun DhizukuHideAppsSection(
         OutlinedTextField(
             value = appManagerUi.searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("ค้นหาชื่อแอป หรือ package...", color = TextSecondary) },
+            placeholder = { Text(tr("ค้นหาชื่อแอป หรือ package...", "Search app name or package..."), color = TextSecondary) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
@@ -1125,7 +1136,7 @@ private fun AudioSettingsSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "บูสต์ / ลดความดังเฉพาะแอป (Pre-Amp)",
+                            text = tr("บูสต์ / ลดความดังเฉพาะแอป (Pre-Amp)", "App Volume Boost / Cut (Pre-Amp)"),
                             color = TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
@@ -1142,7 +1153,7 @@ private fun AudioSettingsSection(
                         )
                     }
                     OutlinedButton(onClick = { onSetAudioGainDb(0) }) {
-                        Text("รีเซ็ต 0 dB", color = TextPrimary, fontSize = 12.sp)
+                        Text(tr("รีเซ็ต 0 dB", "Reset 0 dB"), color = TextPrimary, fontSize = 12.sp)
                     }
                 }
 
@@ -1166,7 +1177,7 @@ private fun AudioSettingsSection(
                             onClick = { onSetAudioGainDb(db) },
                             label = {
                                 Text(
-                                    text = if (db > 0) "+$db dB" else if (db == 0) "0 dB (ปกติ)" else "$db dB",
+                                    text = if (db > 0) "+$db dB" else if (db == 0) tr("0 dB (ปกติ)", "0 dB (Normal)") else "$db dB",
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
@@ -1182,7 +1193,10 @@ private fun AudioSettingsSection(
                 }
 
                 Text(
-                    text = "• ค่าบวก (+1 ถึง +30 dB) ใช้ตัวประมวลผลเสียง PCM Pre-Amp เร่งเสียงในซอฟต์แวร์โดยตรง (พร้อมตัวกันเสียงแตก Soft Limiter) จึงดังขึ้นชัดเจนแม้วิทยุรถบล็อกตัวเร่งเสียงของ Android\n• แนะนำ +12 ถึง +24 dB สำหรับคลิปเสียงเบา (ปรับได้สูงสุดถึง +30 dB)\n• ค่าลบ (-24 ถึง -1 dB) ใช้หรี่เสียงเฉพาะ JaecooMedia ลงโดยไม่กระทบเสียงนำทาง/เสียงเตือนรถ",
+                    text = tr(
+                        "• ค่าบวก (+1 ถึง +30 dB) ใช้ตัวประมวลผลเสียง PCM Pre-Amp เร่งเสียงในซอฟต์แวร์โดยตรง (พร้อมตัวกันเสียงแตก Soft Limiter) จึงดังขึ้นชัดเจนแม้วิทยุรถบล็อกตัวเร่งเสียงของ Android\n• แนะนำ +12 ถึง +24 dB สำหรับคลิปเสียงเบา (ปรับได้สูงสุดถึง +30 dB)\n• ค่าลบ (-24 ถึง -1 dB) ใช้หรี่เสียงเฉพาะ JaecooMedia ลงโดยไม่กระทบเสียงนำทาง/เสียงเตือนรถ",
+                        "• Positive (+1 to +30 dB) applies PCM software pre-amp + soft limiter, louder even when head unit caps Android gain.\n• Recommended +12 to +24 dB for quiet videos (up to +30 dB).\n• Negative (-24 to -1 dB) lowers JaecooMedia only, leaving navigation & alerts untouched."
+                    ),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -1211,16 +1225,16 @@ private fun AudioSettingsSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ระดับเสียงมีเดียของรถ (System Media Volume)",
+                            text = tr("ระดับเสียงมีเดียของรถ (System Media Volume)", "Car System Media Volume"),
                             color = TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (volFixed) {
-                                "ปัจจุบัน: ${playerState.systemVolumePercent}% (ระบบรถล็อกค่านี้ไว้)"
+                                tr("ปัจจุบัน: ${playerState.systemVolumePercent}% (ระบบรถล็อกค่านี้ไว้)", "Current: ${playerState.systemVolumePercent}% (locked by system)")
                             } else {
-                                "ปัจจุบัน: ${playerState.systemVolumePercent}%"
+                                tr("ปัจจุบัน: ${playerState.systemVolumePercent}%", "Current: ${playerState.systemVolumePercent}%")
                             },
                             color = if (volFixed) FavoriteGold else AccentCyan,
                             fontSize = 13.sp,
@@ -1395,11 +1409,11 @@ private fun WifiSettingsSection(
         AlertDialog(
             onDismissRequest = { connectDialogNetwork = null },
             containerColor = SurfaceDark,
-            title = { Text("เชื่อมต่อ Wi-Fi: ${target.ssid}", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("เชื่อมต่อ Wi-Fi: ${target.ssid}", "Connect Wi-Fi: ${target.ssid}"), color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "ความปลอดภัย: ${target.security.uppercase()} • สัญญาณ ${target.rssi} dBm",
+                        text = tr("ความปลอดภัย: ${target.security.uppercase()} • สัญญาณ ${target.rssi} dBm", "Security: ${target.security.uppercase()} • Signal ${target.rssi} dBm"),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -1407,7 +1421,7 @@ private fun WifiSettingsSection(
                         OutlinedTextField(
                             value = dialogPassword,
                             onValueChange = { dialogPassword = it },
-                            label = { Text("รหัสผ่าน Wi-Fi") },
+                            label = { Text(tr("รหัสผ่าน Wi-Fi", "Wi-Fi Password")) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = AccentCyan,
@@ -1418,7 +1432,7 @@ private fun WifiSettingsSection(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        Text("เครือข่ายนี้ไม่มีรหัสผ่าน (Open)", color = AccentCyan, fontSize = 13.sp)
+                        Text(tr("เครือข่ายนี้ไม่มีรหัสผ่าน (Open)", "Open network (no password)"), color = AccentCyan, fontSize = 13.sp)
                     }
                 }
             },
@@ -1432,12 +1446,12 @@ private fun WifiSettingsSection(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                 ) {
-                    Text("เชื่อมต่อ", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                    Text(tr("เชื่อมต่อ", "Connect"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { connectDialogNetwork = null }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -1505,16 +1519,16 @@ private fun WifiSettingsSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "สถานะ Wi-Fi ของจอรถ",
+                            text = tr("สถานะ Wi-Fi ของจอรถ", "Car Head-Unit Wi-Fi Status"),
                             color = TextPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         val statusText = when {
-                            !wifiState.isWifiEnabled -> "ปิดอยู่"
-                            wifiState.connectedSsid != null -> "เชื่อมต่อแล้ว: ${wifiState.connectedSsid}"
-                            wifiState.isConnected -> "เชื่อมต่อ Wi-Fi แล้ว"
-                            else -> "เปิดอยู่ (ยังไม่เชื่อมต่อเครือข่าย)"
+                            !wifiState.isWifiEnabled -> tr("ปิดอยู่", "Off")
+                            wifiState.connectedSsid != null -> tr("เชื่อมต่อแล้ว: ${wifiState.connectedSsid}", "Connected: ${wifiState.connectedSsid}")
+                            wifiState.isConnected -> tr("เชื่อมต่อ Wi-Fi แล้ว", "Wi-Fi Connected")
+                            else -> tr("เปิดอยู่ (ยังไม่เชื่อมต่อเครือข่าย)", "On (Not connected)")
                         }
                         Text(
                             text = statusText,
@@ -1555,7 +1569,7 @@ private fun WifiSettingsSection(
                 ) {
                     Icon(Icons.Default.Settings, contentDescription = null, tint = AccentCyan)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("เปิดหน้าตั้งค่า Wi-Fi ของตัวรถ (System Wi-Fi)", color = AccentCyan, fontSize = 13.sp)
+                    Text(tr("เปิดหน้าตั้งค่า Wi-Fi ของตัวรถ (System Wi-Fi)", "Open System Wi-Fi Settings"), color = AccentCyan, fontSize = 13.sp)
                 }
             }
         }
@@ -1908,11 +1922,14 @@ private fun OtaUpdateSection(
             onDismissRequest = { showRebootConfirmDialog = false },
             containerColor = SurfaceDark,
             title = {
-                Text("รีสตาร์ทจอรถทันที?", color = FavoriteGold, fontWeight = FontWeight.Bold)
+                Text(tr("รีสตาร์ทจอรถทันที?", "Reboot Head Unit Now?"), color = FavoriteGold, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "จอรถ Jaecoo J5 จะรีบูตใหม่ 1 รอบเพื่อให้หน้า Home โหลดไอคอน JaecooMedia เวอร์ชันใหม่กลับมาแสดงตามปกติ",
+                    tr(
+                        "จอรถ Jaecoo J5 จะรีบูตใหม่ 1 รอบเพื่อให้หน้า Home โหลดไอคอน JaecooMedia เวอร์ชันใหม่กลับมาแสดงตามปกติ",
+                        "Your Jaecoo J5 head unit will reboot once so the Home launcher reloads the updated JaecooMedia icon."
+                    ),
                     color = TextSecondary,
                     fontSize = 14.sp
                 )
@@ -1925,12 +1942,12 @@ private fun OtaUpdateSection(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YouTubeRed)
                 ) {
-                    Text("ยืนยันรีสตาร์ทจอรถ", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(tr("ยืนยันรีสตาร์ทจอรถ", "Confirm Reboot"), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRebootConfirmDialog = false }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -1941,11 +1958,14 @@ private fun OtaUpdateSection(
             onDismissRequest = { showInstallPermissionDialog = false },
             containerColor = SurfaceDark,
             title = {
-                Text("อนุญาตติดตั้งแอปอัปเดต", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(tr("อนุญาตติดตั้งแอปอัปเดต", "Allow App Update Install"), color = TextPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "กรุณาเปิดสิทธิ์ \"อนุญาตจากแหล่งนี้ (Allow from this source)\" ให้กับ JaecooMedia ก่อน จากนั้นกลับมากดติดตั้งได้เลยครับ",
+                    tr(
+                        "กรุณาเปิดสิทธิ์ \"อนุญาตจากแหล่งนี้ (Allow from this source)\" ให้กับ JaecooMedia ก่อน จากนั้นกลับมากดติดตั้งได้เลยครับ",
+                        "Please enable \"Allow from this source\" for JaecooMedia, then return and tap install."
+                    ),
                     color = TextSecondary,
                     fontSize = 14.sp
                 )
@@ -1962,12 +1982,12 @@ private fun OtaUpdateSection(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                 ) {
-                    Text("ไปหน้าตั้งค่า", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                    Text(tr("ไปหน้าตั้งค่า", "Open Settings"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showInstallPermissionDialog = false }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -2006,7 +2026,7 @@ private fun OtaUpdateSection(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "JaecooMedia เวอร์ชันปัจจุบัน",
+                            text = tr("JaecooMedia เวอร์ชันปัจจุบัน", "Current JaecooMedia Version"),
                             color = TextSecondary,
                             fontSize = 13.sp
                         )
@@ -2021,7 +2041,10 @@ private fun OtaUpdateSection(
 
                 if (dhizukuReady) {
                     Text(
-                        text = "Dhizuku (Device Owner) พร้อมใช้งาน: อัปเดตจาก GitHub จะติดตั้งเงียบให้อัตโนมัติและเปิดแอปกลับขึ้นมาเอง",
+                        text = tr(
+                            "Dhizuku (Device Owner) พร้อมใช้งาน: อัปเดตจาก GitHub จะติดตั้งเงียบให้อัตโนมัติและเปิดแอปกลับขึ้นมาเอง",
+                            "Dhizuku (Device Owner) ready: GitHub updates install silently and relaunch automatically."
+                        ),
                         color = Color(0xFF22C55E),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
@@ -2034,7 +2057,7 @@ private fun OtaUpdateSection(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentCyan)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("รีเฟรชหน้า Home (ดึงไอคอนกลับ)", color = AccentCyan, fontSize = 13.sp)
+                        Text(tr("รีเฟรชหน้า Home (ดึงไอคอนกลับ)", "Refresh Home Launcher"), color = AccentCyan, fontSize = 13.sp)
                     }
 
                     if (isDirectOwner) {
@@ -2045,7 +2068,7 @@ private fun OtaUpdateSection(
                         ) {
                             Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = FavoriteGold)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("รีสตาร์ทจอรถ (กรณีหน้า Home ยังไม่โชว์ไอคอน)", color = FavoriteGold, fontSize = 12.sp)
+                            Text(tr("รีสตาร์ทจอรถ (กรณีหน้า Home ยังไม่โชว์ไอคอน)", "Reboot Head Unit (if Home icon missing)"), color = FavoriteGold, fontSize = 12.sp)
                         }
                     }
                 } else {
@@ -2063,7 +2086,10 @@ private fun OtaUpdateSection(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Dhizuku ยังไม่พร้อม/ไม่ได้อนุญาตสิทธิ์: แนะนำกดขอสิทธิ์ Dhizuku ในแท็บ ซ่อน/ปิดแอป ก่อน เพื่ออัปเดตเงียบผ่าน GitHub ได้ทันที",
+                                text = tr(
+                                    "Dhizuku ยังไม่พร้อม/ไม่ได้อนุญาตสิทธิ์: แนะนำกดขอสิทธิ์ Dhizuku ในแท็บ ซ่อน/ปิดแอป ก่อน เพื่ออัปเดตเงียบผ่าน GitHub ได้ทันที",
+                                    "Dhizuku not ready: grant Dhizuku permission in the Hide / Stop tab to enable silent OTA updates."
+                                ),
                                 color = Color.White,
                                 fontSize = 12.sp
                             )
@@ -2072,10 +2098,10 @@ private fun OtaUpdateSection(
                                     onClick = onOpenDhizuku,
                                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
                                 ) {
-                                    Text("เปิด Dhizuku", color = Color.White, fontSize = 12.sp)
+                                    Text(tr("เปิด Dhizuku", "Open Dhizuku"), color = Color.White, fontSize = 12.sp)
                                 }
                                 OutlinedButton(onClick = onRefreshDhizuku) {
-                                    Text("เช็กสถานะใหม่", color = AccentCyan, fontSize = 12.sp)
+                                    Text(tr("เช็กสถานะใหม่", "Re-check"), color = AccentCyan, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -2098,16 +2124,16 @@ private fun OtaUpdateSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "ลิงก์สำหรับอัปเดตเวอร์ชันใหม่ (OTA)",
+                    text = tr("ลิงก์สำหรับอัปเดตเวอร์ชันใหม่ (OTA)", "OTA Update Source URL"),
                     color = TextPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "ใส่ลิงก์ได้ 3 แบบ:\n" +
-                        "1. ลิงก์ GitHub Repo หรือ Releases API\n" +
-                        "2. ลิงก์ไฟล์ .apk โดยตรง\n" +
-                        "3. ลิงก์ไฟล์ version.json",
+                    text = tr(
+                        "ใส่ลิงก์ได้ 3 แบบ:\n1. ลิงก์ GitHub Repo หรือ Releases API\n2. ลิงก์ไฟล์ .apk โดยตรง\n3. ลิงก์ไฟล์ version.json",
+                        "Supports 3 URL types:\n1. GitHub Repo or Releases API URL\n2. Direct .apk download link\n3. version.json link"
+                    ),
                     color = TextSecondary,
                     fontSize = 13.sp
                 )
@@ -2115,7 +2141,7 @@ private fun OtaUpdateSection(
                 OutlinedTextField(
                     value = uiState.urlInput,
                     onValueChange = onUrlChange,
-                    label = { Text("URL ตรวจสอบอัปเดต / ลิงก์ APK") },
+                    label = { Text(tr("URL ตรวจสอบอัปเดต / ลิงก์ APK", "Update Check / APK URL")) },
                     placeholder = { Text("https://github.com/pgbizarre/JaecooMedia") },
                     maxLines = 3,
                     shape = RoundedCornerShape(12.dp),
@@ -2142,11 +2168,11 @@ private fun OtaUpdateSection(
                     if (uiState.isChecking) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("กำลังตรวจสอบ...", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(tr("กำลังตรวจสอบ...", "Checking..."), color = Color.White, fontWeight = FontWeight.Bold)
                     } else {
                         Icon(Icons.Default.Search, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("ตรวจสอบ / เตรียมอัปเดต", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(tr("ตรวจสอบ / เตรียมอัปเดต", "Check / Prepare Update"), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -2198,9 +2224,9 @@ private fun OtaUpdateSection(
                 ) {
                     Text(
                         text = if (info.isDirectApk) {
-                            "พร้อมดาวน์โหลดและติดตั้ง"
+                            tr("พร้อมดาวน์โหลดและติดตั้ง", "Ready to Download & Install")
                         } else {
-                            "เวอร์ชันบนเซิร์ฟเวอร์: ${info.versionName}"
+                            tr("เวอร์ชันบนเซิร์ฟเวอร์: ${info.versionName}", "Server Version: ${info.versionName}")
                         },
                         color = AccentCyan,
                         fontSize = 16.sp,
@@ -2226,7 +2252,7 @@ private fun OtaUpdateSection(
                                 trackColor = SurfaceElevated
                             )
                             Text(
-                                text = "กำลังดาวน์โหลด... ${uiState.downloadProgress}%",
+                                text = tr("กำลังดาวน์โหลด... ${uiState.downloadProgress}%", "Downloading... ${uiState.downloadProgress}%"),
                                 color = TextPrimary,
                                 fontSize = 13.sp
                             )
@@ -2250,7 +2276,7 @@ private fun OtaUpdateSection(
                             Icon(Icons.Default.CloudDownload, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ดาวน์โหลดและติดตั้งอัปเดตทันที",
+                                text = tr("ดาวน์โหลดและติดตั้งอัปเดตทันที", "Download & Install Update Now"),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -2266,14 +2292,14 @@ private fun OtaUpdateSection(
                         ) {
                             Icon(Icons.Default.InstallMobile, contentDescription = null, tint = AccentCyan)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("กดติดตั้งไฟล์ที่โหลดไว้ซ้ำ", color = AccentCyan)
+                            Text(tr("กดติดตั้งไฟล์ที่โหลดไว้ซ้ำ", "Re-install Downloaded APK"), color = AccentCyan)
                         }
                         OutlinedButton(
                             onClick = { onSaveToDownloads(apkToInstall) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("บันทึกไฟล์ไปโฟลเดอร์ Download", color = TextSecondary)
+                            Text(tr("บันทึกไฟล์ไปโฟลเดอร์ Download", "Save APK to Download Folder"), color = TextSecondary)
                         }
                     }
                 }
@@ -2606,7 +2632,7 @@ private fun ServiceCenterSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "สแกน QR Code / เข้าผ่าน IP บนคอมพิวเตอร์",
+                        text = tr("สแกน QR Code / เข้าผ่าน IP บนคอมพิวเตอร์", "Scan QR Code / Open IP on Computer"),
                         color = AccentCyan,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
@@ -2643,21 +2669,24 @@ private fun ServiceCenterSection(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = primaryUrl ?: "กรุณาต่อ Wi-Fi และเปิดรีโมต iPhone ก่อน",
+                            text = primaryUrl ?: tr("กรุณาต่อ Wi-Fi และเปิดรีโมต iPhone ก่อน", "Connect Wi-Fi and start Web Remote first"),
                             color = AccentCyan,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "สแกน QR Code ด้วยมือถือ หรือพิมพ์ IP ด้านบนในเบราว์เซอร์คอมพิวเตอร์ (Wi-Fi วงเดียวกัน) แล้วเข้าแท็บ \"🔧 เข้าศูนย์\" เพื่อเลือกแอป ดาวน์โหลด .zip เก็บลงคอมพ์ หรืออัปโหลดคืนค่าได้เลย",
+                            text = tr(
+                                "สแกน QR Code ด้วยมือถือ หรือพิมพ์ IP ด้านบนในเบราว์เซอร์คอมพิวเตอร์ (Wi-Fi วงเดียวกัน) แล้วเข้าแท็บ \"🔧 เข้าศูนย์\" เพื่อเลือกแอป ดาวน์โหลด .zip เก็บลงคอมพ์ หรืออัปโหลดคืนค่าได้เลย",
+                                "Scan QR on phone or open IP in your PC browser (same Wi-Fi), then open the Service tab to download or restore .zip backups."
+                            ),
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
                         Text(
                             text = if (isDirectOwner) {
-                                "✓ JaecooMedia เป็น Device Owner โดยตรง: ลบและติดตั้งคืนอัตโนมัติได้ทุกแอป"
+                                tr("✓ JaecooMedia เป็น Device Owner โดยตรง: ลบและติดตั้งคืนอัตโนมัติได้ทุกแอป", "✓ Direct Device Owner active: silent uninstall & restore ready")
                             } else {
-                                "⚠ ยังไม่ได้เป็น Device Owner โดยตรง: แนะนำใช้โหมด \"ซ่อนแอปทั้งหมด\""
+                                tr("⚠ ยังไม่ได้เป็น Device Owner โดยตรง: แนะนำใช้โหมด \"ซ่อนแอปทั้งหมด\"", "⚠ Not direct Device Owner: \"Hide Selected Apps\" mode recommended")
                             },
                             color = if (isDirectOwner) Color(0xFF22C55E) else FavoriteGold,
                             fontSize = 12.sp,
@@ -2683,20 +2712,26 @@ private fun ServiceCenterSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "ขั้นตอนที่ 1: เลือกแอปและสำรองข้อมูล (.zip)",
+                    text = tr("ขั้นตอนที่ 1: เลือกแอปและสำรองข้อมูล (.zip)", "Step 1: Select Apps & Backup (.zip)"),
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "เลือกไว้ ${selectedPackages.size}/${serviceState.userApps.size} แอป (ค่าเริ่มต้นเลือกทั้งหมด) • แอปที่ซ่อนอยู่ ${serviceState.hiddenAppsCount} แอป\n(สำรองไฟล์ APK ตัวติดตั้งของแอปที่เลือก + ข้อมูล M3U, Radio, YouTube, Wi-Fi และตั้งค่าของ JaecooMedia ลงไฟล์ .zip และเซฟลง Download)",
+                    text = tr(
+                        "เลือกไว้ ${selectedPackages.size}/${serviceState.userApps.size} แอป (ค่าเริ่มต้นเลือกทั้งหมด) • แอปที่ซ่อนอยู่ ${serviceState.hiddenAppsCount} แอป\n(สำรองไฟล์ APK ตัวติดตั้งของแอปที่เลือก + ข้อมูล M3U, Radio, YouTube, Wi-Fi และตั้งค่าของ JaecooMedia ลงไฟล์ .zip และเซฟลง Download)",
+                        "Selected ${selectedPackages.size}/${serviceState.userApps.size} apps • ${serviceState.hiddenAppsCount} hidden\n(Backs up selected APKs + JaecooMedia M3U, Radio, YouTube, Wi-Fi & prefs to Download as .zip)"
+                    ),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
                 if (!serviceState.latestBackupName.isNullOrBlank()) {
                     val sizeMb = String.format(java.util.Locale.US, "%.1f MB", serviceState.latestBackupSizeBytes / (1024.0 * 1024.0))
                     Text(
-                        text = "ไฟล์สำรองล่าสุดบนเครื่อง: ${serviceState.latestBackupName} (${serviceState.latestBackupAppCount} แอป • $sizeMb)",
+                        text = tr(
+                            "ไฟล์สำรองล่าสุดบนเครื่อง: ${serviceState.latestBackupName} (${serviceState.latestBackupAppCount} แอป • $sizeMb)",
+                            "Latest local backup: ${serviceState.latestBackupName} (${serviceState.latestBackupAppCount} apps • $sizeMb)"
+                        ),
                         color = Color(0xFF22C55E),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
@@ -2714,7 +2749,10 @@ private fun ServiceCenterSection(
                     Icon(Icons.Default.Backup, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "เลือกแอปที่จะสำรองและสร้างไฟล์ .zip (${selectedPackages.size} แอป)",
+                        text = tr(
+                            "เลือกแอปที่จะสำรองและสร้างไฟล์ .zip (${selectedPackages.size} แอป)",
+                            "Select Apps & Create Backup .zip (${selectedPackages.size} apps)"
+                        ),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -2737,7 +2775,10 @@ private fun ServiceCenterSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "ขั้นตอนที่ 2: เตรียมรถเข้าศูนย์ (ตามแอปที่เลือกไว้ ${selectedPackages.size} แอป)",
+                    text = tr(
+                        "ขั้นตอนที่ 2: เตรียมรถเข้าศูนย์ (ตามแอปที่เลือกไว้ ${selectedPackages.size} แอป)",
+                        "Step 2: Prepare Car for Service (${selectedPackages.size} apps)"
+                    ),
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -2748,7 +2789,7 @@ private fun ServiceCenterSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "สำรองไฟล์ .zip ให้อัตโนมัติก่อนลบ/ซ่อน",
+                        text = tr("สำรองไฟล์ .zip ให้อัตโนมัติก่อนลบ/ซ่อน", "Auto-backup .zip before hiding/uninstalling"),
                         color = TextSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f)
@@ -2774,7 +2815,7 @@ private fun ServiceCenterSection(
                     ) {
                         Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("ซ่อนที่เลือก (${selectedPackages.size})", color = AccentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("ซ่อนที่เลือก (${selectedPackages.size})", "Hide Selected (${selectedPackages.size})"), color = AccentCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = { pendingConfirmMode = ServiceCleanMode.UNINSTALL_USER_APPS },
@@ -2787,7 +2828,7 @@ private fun ServiceCenterSection(
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("ลบที่เลือก (${selectedPackages.size})", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("ลบที่เลือก (${selectedPackages.size})", "Uninstall (${selectedPackages.size})"), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 OutlinedButton(
@@ -2801,7 +2842,7 @@ private fun ServiceCenterSection(
                     Icon(Icons.Default.Restore, contentDescription = null, tint = YouTubeRed, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "คืนรถเดิม 100% (ลบทุกแอป + JaecooMedia + Dhizuku)",
+                        text = tr("คืนรถเดิม 100% (ลบทุกแอป + JaecooMedia + Dhizuku)", "Restore 100% Factory Stock (Remove Apps + Media + Dhizuku)"),
                         color = YouTubeRed,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -2825,7 +2866,7 @@ private fun ServiceCenterSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "ขั้นตอนที่ 3: คืนค่ากลับเหมือนเดิมหลังกลับจากศูนย์",
+                    text = tr("ขั้นตอนที่ 3: คืนค่ากลับเหมือนเดิมหลังกลับจากศูนย์", "Step 3: Restore After Service"),
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -2845,7 +2886,7 @@ private fun ServiceCenterSection(
                     ) {
                         Icon(Icons.Default.Restore, contentDescription = null, tint = Color(0xFF22C55E), modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("เลิกซ่อนแอปที่ซ่อนไว้", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("เลิกซ่อนแอปที่ซ่อนไว้", "Unhide Hidden Apps"), color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = onRestoreFromLatest,
@@ -2861,11 +2902,14 @@ private fun ServiceCenterSection(
                     ) {
                         Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("ติดตั้งคืนจากไฟล์ล่าสุด", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(tr("ติดตั้งคืนจากไฟล์ล่าสุด", "Restore from Latest .zip"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Text(
-                    text = "• หมายเหตุ: Android ไม่อนุญาตให้สำรองรหัสผ่าน/ข้อมูลภายในของแอปอื่น หากใช้โหมด \"ลบแอป\" หลังคืนค่าจะต้องล็อกอินในแอปอื่นใหม่ (ส่วน M3U, วิทยุ, YouTube ใน JaecooMedia กลับมาครบ 100%)",
+                    text = tr(
+                        "• หมายเหตุ: Android ไม่อนุญาตให้สำรองรหัสผ่าน/ข้อมูลภายในของแอปอื่น หากใช้โหมด \"ลบแอป\" หลังคืนค่าจะต้องล็อกอินในแอปอื่นใหม่ (ส่วน M3U, วิทยุ, YouTube ใน JaecooMedia กลับมาครบ 100%)",
+                        "• Note: Android blocks third-party app passwords/private data. Uninstalled apps will need re-login after restore, while JaecooMedia M3U/Radio/YouTube restore 100%."
+                    ),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -2972,7 +3016,54 @@ private fun ServiceCenterSection(
 private val CoffeeGold = Color(0xFFFFDD00)
 private val CoffeeGoldSoft = Color(0xFFFDE68A)
 private val CoffeeEspresso = Color(0xFF1F1400)
-private const val DEFAULT_COFFEE_URL = "https://buymeacoffee.com/pgbizarre"
+
+@Composable
+private fun LanguageTogglePill() {
+    val context = LocalContext.current
+    val currentLang = LocalAppLang.current
+    val isEn = currentLang == AppLang.EN
+    Surface(
+        modifier = Modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .border(
+                width = 1.5.dp,
+                color = AccentCyan,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .clickable { AppLangManager.toggle(context) },
+        color = SurfaceElevated
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = if (isEn) "🌐 TH / EN" else "🌐 TH / EN",
+                color = AccentCyan,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = AccentCyan
+            ) {
+                Text(
+                    text = currentLang.label,
+                    color = Color(0xFF031525),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun BuyMeCoffeeTabPill(
@@ -3019,24 +3110,24 @@ private fun BuyMeCoffeeTabPill(
 @Composable
 private fun BuyMeCoffeeSection() {
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    val coffeePrefs = remember { context.getSharedPreferences("coffee_prefs", Context.MODE_PRIVATE) }
-
-    var customSupportUrl by remember {
-        mutableStateOf(
-            coffeePrefs.getString("support_url", null)?.takeIf { it.isNotBlank() }
-        )
+    val currentLang = LocalAppLang.current
+    val kofiUrl = "https://ko-fi.com/jaecoomedia"
+    val kofiQrBitmap = remember {
+        QrCodeHelper.generateQrBitmap(kofiUrl, 420)?.asImageBitmap()
     }
-    var isEditingUrl by remember { mutableStateOf(false) }
-    var draftUrl by remember { mutableStateOf(customSupportUrl ?: "") }
-    var feedbackMsg by remember { mutableStateOf<String?>(null) }
+    var payMode by remember { mutableStateOf(if (currentLang == AppLang.EN) "kofi" else "promptpay") }
+    var copiedNotice by remember { mutableStateOf(false) }
 
-    val qrBitmap = remember(customSupportUrl) {
-        val url = customSupportUrl
-        if (url != null) {
-            QrCodeHelper.generateQrBitmap(url, 480)?.asImageBitmap()
-        } else {
-            null
+    LaunchedEffect(currentLang) {
+        payMode = if (currentLang == AppLang.EN) "kofi" else "promptpay"
+    }
+
+    LaunchedEffect(copiedNotice) {
+        if (copiedNotice) {
+            kotlinx.coroutines.delay(2500L)
+            copiedNotice = false
         }
     }
 
@@ -3101,13 +3192,16 @@ private fun BuyMeCoffeeSection() {
                         )
                     }
                     Text(
-                        text = "เลี้ยงกาแฟสนับสนุนผู้พัฒนา JaecooMedia",
+                        text = tr("เลี้ยงกาแฟสนับสนุนผู้พัฒนา JaecooMedia", "Buy the JaecooMedia developer a coffee"),
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "หากถูกใจ YouTube ไร้โฆษณา, TV/Radio, รีโมต iPhone และโหมดเข้าศูนย์ สามารถสแกน QR ด้านล่างเลี้ยงกาแฟเป็นกำลังใจได้ครับ",
+                        text = tr(
+                            "หากถูกใจ YouTube ไร้โฆษณา, TV/Radio, รีโมต iPhone และโหมดเข้าศูนย์ สามารถสแกน PromptPay หรือ Ko-fi ด้านล่างเป็นกำลังใจได้ครับ",
+                            "Enjoying ad-free YouTube, TV/Radio, iPhone Remote & Service mode? Support via Ko-fi or PromptPay QR below."
+                        ),
                         color = CoffeeGoldSoft,
                         fontSize = 12.sp
                     )
@@ -3115,7 +3209,44 @@ private fun BuyMeCoffeeSection() {
             }
         }
 
-        // QR Code & Action Card
+        // Method Switcher: PromptPay (TH) vs Ko-fi (Card / Global)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(SurfaceDark)
+                .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp))
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "promptpay" to tr("🇹🇭 PromptPay QR (ธนาคารไทย)", "🇹🇭 PromptPay (Thai Bank)"),
+                "kofi" to tr("☕ Ko-fi (บัตรเครดิต / ต่างชาติ)", "☕ Ko-fi (Card / Apple Pay)")
+            ).forEach { (key, label) ->
+                val selected = payMode == key
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { payMode = key },
+                    color = if (selected) CoffeeGold else Color.Transparent
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(
+                            text = label,
+                            color = if (selected) CoffeeEspresso else TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // QR Code Card (Switches cleanly between PromptPay and Ko-fi)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3130,33 +3261,20 @@ private fun BuyMeCoffeeSection() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = if (customSupportUrl == null) {
-                        "PromptPay QR • สแกนผ่านแอปธนาคารได้เลย"
-                    } else {
-                        "สแกน QR Code ด้วยกล้องมือถือได้เลย"
-                    },
-                    color = CoffeeGold,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
+                if (payMode == "promptpay") {
+                    Text(
+                        text = tr("PromptPay QR • สแกนผ่านแอปธนาคารได้เลย", "PromptPay QR • Scan with Thai Banking App"),
+                        color = CoffeeGold,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    modifier = Modifier.border(3.dp, CoffeeGold, RoundedCornerShape(16.dp))
-                ) {
-                    if (qrBitmap != null) {
-                        Image(
-                            bitmap = qrBitmap,
-                            contentDescription = "QR Code Buy Me a Coffee",
-                            filterQuality = FilterQuality.None,
-                            modifier = Modifier
-                                .size(220.dp)
-                                .padding(12.dp)
-                        )
-                    } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        modifier = Modifier.border(3.dp, CoffeeGold, RoundedCornerShape(16.dp))
+                    ) {
                         Image(
                             painter = painterResource(id = R.drawable.qr_promptpay),
                             contentDescription = "PromptPay QR Code",
@@ -3165,175 +3283,147 @@ private fun BuyMeCoffeeSection() {
                                 .padding(12.dp)
                         )
                     }
-                }
 
-                val activeUrl = customSupportUrl
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp)),
-                    shape = RoundedCornerShape(10.dp),
-                    color = SurfaceElevated
-                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp)),
+                        shape = RoundedCornerShape(10.dp),
+                        color = SurfaceElevated
+                    ) {
+                        Text(
+                            text = tr(
+                                "สแกน QR PromptPay ด้วยแอปธนาคารบนมือถือ เพื่อเลี้ยงกาแฟผู้พัฒนา",
+                                "Scan this PromptPay QR with your banking app to support the developer."
+                            ),
+                            color = CoffeeGoldSoft,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                } else {
                     Text(
-                        text = activeUrl ?: "สแกน QR PromptPay ด้วยแอปธนาคารบนมือถือ เพื่อเลี้ยงกาแฟผู้พัฒนา",
-                        color = CoffeeGoldSoft,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        text = tr("Ko-fi QR • สแกนด้วยกล้องมือถือ (บัตร / Apple Pay)", "Ko-fi QR • Scan to Pay with Card / Apple Pay"),
+                        color = CoffeeGold,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (activeUrl != null) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        modifier = Modifier.border(3.dp, CoffeeGold, RoundedCornerShape(16.dp))
+                    ) {
+                        if (kofiQrBitmap != null) {
+                            Image(
+                                bitmap = kofiQrBitmap,
+                                contentDescription = "Ko-fi QR Code",
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(12.dp)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier.size(220.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.QrCode2,
+                                    contentDescription = "Ko-fi",
+                                    tint = CoffeeEspresso,
+                                    modifier = Modifier.size(96.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, BorderSubtle, RoundedCornerShape(10.dp)),
+                        shape = RoundedCornerShape(10.dp),
+                        color = SurfaceElevated
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = kofiUrl,
+                                color = AccentCyan,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = tr(
+                                    "สแกน QR ด้วยมือถือ รองรับ Visa / Mastercard / Apple Pay / Google Pay (กำหนดยอดเองได้)",
+                                    "Scan QR with your phone — supports Visa, Mastercard, Apple Pay & Google Pay (any amount)"
+                                ),
+                                color = CoffeeGoldSoft,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Button(
                             onClick = {
                                 runCatching {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(activeUrl)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(intent)
-                                }.onFailure {
-                                    clipboard.setText(AnnotatedString(activeUrl))
-                                    feedbackMsg = "ไม่พบเบราว์เซอร์บนจอรถ คัดลอกลิงก์ให้แล้วครับ"
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(kofiUrl)).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    )
                                 }
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = CoffeeGold,
                                 contentColor = CoffeeEspresso
                             ),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.weight(1f).height(44.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("เปิดหน้าสนับสนุน", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Text(tr("เปิดหน้า Ko-fi", "Open Ko-fi"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
-
                         OutlinedButton(
                             onClick = {
-                                clipboard.setText(AnnotatedString(activeUrl))
-                                feedbackMsg = "คัดลอกลิงก์สนับสนุนเรียบร้อยแล้วครับ"
+                                clipboard.setText(AnnotatedString(kofiUrl))
+                                copiedNotice = true
                             },
-                            modifier = Modifier.height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.weight(1f).height(44.dp)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = CoffeeGold, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("คัดลอก", color = CoffeeGold, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                draftUrl = customSupportUrl ?: ""
-                                isEditingUrl = !isEditingUrl
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, tint = CoffeeGold, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("กำหนดลิงก์ / QR เอง", color = CoffeeGold, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (copiedNotice) tr("✓ คัดลอกแล้ว", "✓ Copied!") else tr("คัดลอกลิงก์", "Copy Link"),
+                                color = AccentCyan,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
-
-                    if (activeUrl != null) {
-                        OutlinedButton(
-                            onClick = {
-                                draftUrl = customSupportUrl ?: ""
-                                isEditingUrl = !isEditingUrl
-                            },
-                            modifier = Modifier.height(48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                if (isEditingUrl) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = draftUrl,
-                            onValueChange = { draftUrl = it },
-                            label = { Text("ลิงก์ Buy Me a Coffee / PromptPay / สนับสนุน") },
-                            placeholder = { Text(DEFAULT_COFFEE_URL) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CoffeeGold,
-                                unfocusedBorderColor = BorderSubtle,
-                                focusedContainerColor = SurfaceElevated,
-                                unfocusedContainerColor = SurfaceElevated,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    customSupportUrl = null
-                                    draftUrl = ""
-                                    coffeePrefs.edit().remove("support_url").apply()
-                                    isEditingUrl = false
-                                    feedbackMsg = "ใช้ PromptPay QR เริ่มต้นแล้ว"
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("ใช้ PromptPay", color = TextSecondary)
-                            }
-                            Button(
-                                onClick = {
-                                    val clean = draftUrl.trim()
-                                    if (clean.isNotBlank()) {
-                                        customSupportUrl = clean
-                                        coffeePrefs.edit().putString("support_url", clean).apply()
-                                        isEditingUrl = false
-                                        feedbackMsg = "บันทึกลิงก์และสร้าง QR Code ใหม่แล้ว"
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = CoffeeGold,
-                                    contentColor = CoffeeEspresso
-                                )
-                            ) {
-                                Text("บันทึก QR", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-
-                feedbackMsg?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = Color(0xFF22C55E),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
             }
         }
 
         Text(
-            text = "JaecooMedia v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • ขอบคุณทุกการสนับสนุนครับ",
+            text = tr(
+                "JaecooMedia v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • ขอบคุณทุกการสนับสนุนครับ",
+                "JaecooMedia v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Thank you for your support!"
+            ),
             color = TextSecondary,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,

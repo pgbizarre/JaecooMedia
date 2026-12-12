@@ -71,6 +71,9 @@ import com.jaecoo.media.data.InstallEventBus
 import com.jaecoo.media.data.InstallSessionEvent
 import com.jaecoo.media.data.OtaPostUpdateHelper
 import com.jaecoo.media.data.PlayerDisplayMode
+import com.jaecoo.media.i18n.AppLangManager
+import com.jaecoo.media.i18n.LocalAppLang
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.player.PopupPlayerService
 import com.jaecoo.media.ui.MainTab
 import com.jaecoo.media.ui.MainViewModel
@@ -111,15 +114,19 @@ class MainActivity : ComponentActivity() {
         }
 
         val initialPostUpdate = OtaPostUpdateHelper.consumeShouldOpenOtaTab(this, intent)
+        AppLangManager.init(this)
 
         setContent {
-            JaecooMediaTheme {
-                JaecooMediaRoot(
-                    viewModel = viewModel,
-                    initialPostUpdate = initialPostUpdate,
-                    onRequestPopup = { startPopupOrAskPermission() },
-                    onReturnFromPopup = { PopupPlayerService.stop(this) }
-                )
+            val appLang by AppLangManager.lang.collectAsState()
+            CompositionLocalProvider(LocalAppLang provides appLang) {
+                JaecooMediaTheme {
+                    JaecooMediaRoot(
+                        viewModel = viewModel,
+                        initialPostUpdate = initialPostUpdate,
+                        onRequestPopup = { startPopupOrAskPermission() },
+                        onReturnFromPopup = { PopupPlayerService.stop(this) }
+                    )
+                }
             }
         }
     }
@@ -225,7 +232,10 @@ private fun MainActivity.JaecooMediaRoot(
                     startActivity(launchIntent)
                 }.onFailure { err ->
                     viewModel.reportInstallError(
-                        "จอรถไม่มีหน้าต่างติดตั้ง APK (${err.javaClass.simpleName}) กรุณาอนุญาตสิทธิ์ Dhizuku ก่อนแล้วกดติดตั้งใหม่ หรือใช้ไฟล์จาก Download / adb install"
+                        AppLangManager.pick(
+                            "จอรถไม่มีหน้าต่างติดตั้ง APK (${err.javaClass.simpleName}) กรุณาอนุญาตสิทธิ์ Dhizuku ก่อนแล้วกดติดตั้งใหม่ หรือใช้ไฟล์จาก Download / adb install",
+                            "Head unit lacks APK installer UI (${err.javaClass.simpleName}). Please grant Dhizuku permission and retry, or install via Download / adb install."
+                        )
                     )
                 }
             }
@@ -244,11 +254,14 @@ private fun MainActivity.JaecooMediaRoot(
             onDismissRequest = { showOverlayPermissionDialog = false },
             containerColor = SurfaceDark,
             title = {
-                Text("อนุญาตแสดงหน้าต่างลอย (Overlay)", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(tr("อนุญาตแสดงหน้าต่างลอย (Overlay)", "Allow Floating Window (Overlay)"), color = TextPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "เพื่อให้วิดีโอลอยทับหน้าหลักหรือแผนที่บนจอ Jaecoo J5 ได้ กรุณาเปิดสิทธิ์ \"แสดงทับแอปอื่น (Display over other apps)\" ให้กับ JaecooMedia ก่อนครับ",
+                    tr(
+                        "เพื่อให้วิดีโอลอยทับหน้าหลักหรือแผนที่บนจอ Jaecoo J5 ได้ กรุณาเปิดสิทธิ์ \"แสดงทับแอปอื่น (Display over other apps)\" ให้กับ JaecooMedia ก่อนครับ",
+                        "To float video over the home screen or maps on your Jaecoo J5, please grant \"Display over other apps\" permission to JaecooMedia."
+                    ),
                     color = TextSecondary,
                     fontSize = 14.sp
                 )
@@ -261,12 +274,12 @@ private fun MainActivity.JaecooMediaRoot(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
                 ) {
-                    Text("ไปหน้าตั้งค่า", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                    Text(tr("ไปหน้าตั้งค่า", "Open Settings"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showOverlayPermissionDialog = false }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -302,7 +315,7 @@ private fun MainActivity.JaecooMediaRoot(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "รีโมต iPhone (Safari)",
+                            text = tr("รีโมต iPhone (Safari)", "iPhone Remote (Safari)"),
                             color = TextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -311,7 +324,7 @@ private fun MainActivity.JaecooMediaRoot(
                         IconButton(onClick = { showRemoteDialog = false }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "ปิด",
+                                contentDescription = tr("ปิด", "Close"),
                                 tint = TextSecondary
                             )
                         }

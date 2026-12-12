@@ -78,6 +78,21 @@ data class AdbFactoryResetResult(
     val jaecooRemoved: Boolean
 )
 
+data class MobileM3uProfileItem(
+    val id: String,
+    val name: String,
+    val location: String,
+    val isLocalFile: Boolean,
+    val channelCount: Int,
+    val updatedAt: Long
+)
+
+data class MobileMediaDeckState(
+    val nowTitle: String,
+    val nowSubtitle: String,
+    val m3uProfiles: List<MobileM3uProfileItem>
+)
+
 class CarProvisionClient(private val context: Context) {
 
     private val httpClient = OkHttpClient.Builder()
@@ -545,6 +560,113 @@ class CarProvisionClient(private val context: Context) {
             dhizukuRemoved = dhizukuRemoved,
             jaecooRemoved = jaecooRemoved
         )
+    }
+
+    // --- M3U & Media Deck Operations ---
+
+    suspend fun fetchMediaState(ip: String): Result<MobileMediaDeckState> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            val req = Request.Builder().url("http://$cleanIp:8088/api/state").get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                val txt = resp.body?.string().orEmpty()
+                val json = JSONObject(txt.ifBlank { "{}" })
+                val media = json.optJSONObject("activeMedia")
+                val title = media?.optString("title")?.takeIf { it.isNotBlank() } ?: "ยังไม่ได้เล่นสื่อ"
+                val sub = media?.optString("subtitle")?.takeIf { it.isNotBlank() } ?: "เชื่อมต่อ WIFI :8088 แล้ว"
+                val profArr = json.optJSONArray("profiles") ?: JSONArray()
+                val profiles = buildList {
+                    for (i in 0 until profArr.length()) {
+                        val o = profArr.optJSONObject(i) ?: continue
+                        add(
+                            MobileM3uProfileItem(
+                                id = o.optString("id"),
+                                name = o.optString("name"),
+                                location = o.optString("location"),
+                                isLocalFile = o.optBoolean("isLocalFile", false),
+                                channelCount = o.optInt("channelCount", 0),
+                                updatedAt = o.optLong("updatedAt", 0L)
+                            )
+                        )
+                    }
+                }
+                MobileMediaDeckState(title, sub, profiles)
+            }
+        }
+    }
+
+    suspend fun postMediaPlayerAction(ip: String, path: String, jsonBody: JSONObject = JSONObject()): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            val bodyStr = jsonBody.toString()
+            val reqBody = if (bodyStr == "{}") emptyJsonBody else bodyStr.toRequestBody("application/json".toMediaType())
+            val req = Request.Builder()
+                .url("http://$cleanIp:8088$path")
+                .post(reqBody)
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                val txt = resp.body?.string().orEmpty()
+                val j = JSONObject(txt.ifBlank { "{}" })
+                if (!resp.isSuccessful || (j.has("ok") && !j.optBoolean("ok", false))) {
+                    error(j.optString("error").ifBlank { "HTTP ${resp.code}" })
+                }
+            }
+        }
+    }
+
+    suspend fun pushM3uProfile(ip: String, name: String, url: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("name", name.trim()).put("url", url.trim())
+        postServiceJson(ip, "/api/m3u/profile/add", body)
+    }
+
+    suspend fun importM3uFromUri(ip: String, name: String, uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("เปิดไฟล์ .m3u ไม่ได้")
+            if (content.isBlank()) error("ไฟล์ M3U ว่างเปล่า")
+            val displayName = queryDisplayName(uri).substringBeforeLast('.')
+            val finalName = name.trim().ifBlank { displayName.ifBlank { "Imported M3U" } }
+            val body = JSONObject().put("name", finalName).put("content", content)
+            postServiceJson(ip, "/api/m3u/profile/importText", body).getOrThrow()
+            finalName
+        }
+    }
+
+    suspend fun updateM3uProfile(ip: String, profileId: String, name: String, location: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("profileId", profileId)
+            .put("name", name.trim())
+            .put("location", location.trim())
+        postServiceJson(ip, "/api/m3u/profile/update", body)
+    }
+
+    suspend fun refreshM3uProfile(ip: String, profileId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("profileId", profileId)
+        postServiceJson(ip, "/api/m3u/profile/refresh", body)
+    }
+
+    suspend fun deleteM3uProfile(ip: String, profileId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            val req = Request.Builder()
+                .url("http://$cleanIp:8088/api/m3u/profile/delete")
+                .post(JSONObject().put("profileId", profileId).toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            }
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) return c.getString(idx).orEmpty()
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/').orEmpty()
     }
 
     private fun postServiceJson(ip: String, path: String, jsonBody: JSONObject): Result<Unit> = runCatching {

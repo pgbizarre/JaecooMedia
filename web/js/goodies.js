@@ -2,11 +2,13 @@ import {
   applySharedChrome,
   bindCoffeeClickTracking,
   escapeHtml,
+  getLocalizedSiteData,
   initThemeToggle,
   loadSiteData,
   showToast,
   trackEvent
 } from "./store.js";
+import { getActiveLang, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -204,8 +206,9 @@ function renderCategoryTabs() {
     activeCategory = "all";
   }
 
+  const lang = getActiveLang();
   wrap.innerHTML = [
-    `<button type="button" class="tab-pill ${activeCategory === "all" ? "active" : ""}" data-cat="all">⚡ ทั้งหมด <span class="tip-pill-count">${visibleItems.length}</span></button>`,
+    `<button type="button" class="tab-pill ${activeCategory === "all" ? "active" : ""}" data-cat="all">${escapeHtml(t("goodies.all", lang))} <span class="tip-pill-count">${visibleItems.length}</span></button>`,
     ...cats.map(
       (c) =>
         `<button type="button" class="tab-pill ${activeCategory === c.id ? "active" : ""}" data-cat="${escapeHtml(c.id)}">${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.name)} <span class="tip-pill-count">${c.count}</span></button>`
@@ -231,12 +234,13 @@ function buildCardMediaHtml(images, title, catIcon, cardIdx) {
     `;
   }
 
+  const lang = getActiveLang();
   const isMulti = images.length > 1;
   const slidesHtml = images
     .map(
       (url, i) => `
         <div class="goodie-media-slide">
-          <img src="${escapeHtml(url)}" alt="${escapeHtml(title)} — รูปที่ ${i + 1}" loading="lazy" data-goodie-img="${i}" />
+          <img src="${escapeHtml(url)}" alt="${escapeHtml(title)} — #${i + 1}" loading="lazy" data-goodie-img="${i}" />
         </div>
       `
     )
@@ -245,13 +249,13 @@ function buildCardMediaHtml(images, title, catIcon, cardIdx) {
   const controlsHtml = isMulti
     ? `
       <div class="carousel-counter">1 / ${images.length}</div>
-      <button type="button" class="carousel-nav prev goodie-nav-prev" aria-label="รูปก่อนหน้า" disabled>‹</button>
-      <button type="button" class="carousel-nav next goodie-nav-next" aria-label="รูปถัดไป">›</button>
+      <button type="button" class="carousel-nav prev goodie-nav-prev" aria-label="${escapeHtml(t("howto.prevImg", lang))}" disabled>‹</button>
+      <button type="button" class="carousel-nav next goodie-nav-next" aria-label="${escapeHtml(t("howto.nextImg", lang))}">›</button>
       <div class="goodie-media-dots">
         ${images
           .map(
             (_, i) =>
-              `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-goodie-dot="${i}" aria-label="รูปที่ ${i + 1}"></button>`
+              `<button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-goodie-dot="${i}" aria-label="#${i + 1}"></button>`
           )
           .join("")}
       </div>
@@ -262,7 +266,7 @@ function buildCardMediaHtml(images, title, catIcon, cardIdx) {
     <div class="goodie-media-stage" data-goodie-carousel="${cardIdx}">
       <div class="goodie-media-track">${slidesHtml}</div>
       ${controlsHtml}
-      <div class="carousel-zoom-hint">🔍 แตะเพื่อขยาย</div>
+      <div class="carousel-zoom-hint">${escapeHtml(t("feat.zoomHint", lang))}</div>
     </div>
   `;
 }
@@ -289,19 +293,20 @@ function renderGoodiesGrid() {
     return hay.includes(q);
   });
 
+  const lang = getActiveLang();
   if (statusEl) {
     if (activeCategory !== "all" || q) {
       const catObj = catMap.get(activeCategory);
       const parts = [
-        catObj ? `หมวดหมู่: ${catObj.icon || "⚡"} ${catObj.name}` : "",
-        q ? `คำค้นหา: "${searchQuery.trim()}"` : ""
+        catObj ? `${catObj.icon || "⚡"} ${catObj.name}` : "",
+        q ? `"${searchQuery.trim()}"` : ""
       ]
         .filter(Boolean)
         .join(" • ");
       statusEl.classList.remove("hidden");
       statusEl.innerHTML = `
-        <span>แสดง <strong>${filtered.length}</strong> จาก ${visibleItems.length} รายการ${parts ? ` (${escapeHtml(parts)})` : ""}</span>
-        <button type="button" id="clearGoodiesFilterBtn" class="btn btn-sm">✕ แสดงทั้งหมด</button>
+        <span><strong>${filtered.length}</strong> / ${visibleItems.length}${parts ? ` (${escapeHtml(parts)})` : ""}</span>
+        <button type="button" id="clearGoodiesFilterBtn" class="btn btn-sm">${escapeHtml(t("goodies.showAll", lang))}</button>
       `;
       document.getElementById("clearGoodiesFilterBtn")?.addEventListener("click", () => {
         activeCategory = "all";
@@ -322,8 +327,7 @@ function renderGoodiesGrid() {
     grid.innerHTML = `
       <div class="glass-card goodie-empty-card">
         <div style="font-size:32px;margin-bottom:8px;">⚡</div>
-        <h2 style="font-size:16px;margin-bottom:6px;">กำลังคัดสรรของดีมาบอกต่อเร็วๆ นี้</h2>
-        <p style="font-size:12px;color:var(--muted);">แอดมินสามารถเข้าไปเพิ่มแอปและเครื่องมือน่าใช้ได้จากหน้า Admin แท็บ "⚡ ของดีบอกต่อ"</p>
+        <h2 style="font-size:16px;margin-bottom:6px;">${escapeHtml(t("goodies.empty", lang))}</h2>
       </div>
     `;
     return;
@@ -332,7 +336,7 @@ function renderGoodiesGrid() {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="glass-card goodie-empty-card">
-        <p style="font-size:12.5px;color:var(--muted);">ไม่พบแอปหรือของดีที่ตรงกับหมวดหมู่หรือคำค้นหา</p>
+        <p style="font-size:12.5px;color:var(--muted);">${escapeHtml(t("goodies.noMatch", lang))}</p>
       </div>
     `;
     return;
@@ -349,7 +353,7 @@ function renderGoodiesGrid() {
         .filter(Boolean);
 
       const badgesHtml = [
-        item.featured ? `<span class="badge amber">⭐ แนะนำ</span>` : "",
+        item.featured ? `<span class="badge amber">${escapeHtml(t("goodies.featured", lang))}</span>` : "",
         cat
           ? `<button type="button" class="tip-chip tip-chip-btn goodie-cat-chip" data-cat="${escapeHtml(cat.id)}">${escapeHtml(cat.icon || "⚡")} ${escapeHtml(cat.name)}</button>`
           : "",
@@ -373,7 +377,7 @@ function renderGoodiesGrid() {
               .map((l, li) => {
                 const href = normalizeUrl(l.url);
                 const btnClass = l.style === "primary" && li === 0 ? "btn btn-cyan" : l.style === "primary" ? "btn btn-primary" : "btn";
-                return `<a class="${btnClass} goodie-ext-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" data-goodie-id="${escapeHtml(item.id || String(idx))}" data-goodie-name="${escapeHtml(item.name || "")}" data-link-label="${escapeHtml(l.label || href)}">${escapeHtml(l.label || "🔗 เปิดลิงก์")} <span aria-hidden="true">↗</span></a>`;
+                return `<a class="${btnClass} goodie-ext-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" data-goodie-id="${escapeHtml(item.id || String(idx))}" data-goodie-name="${escapeHtml(item.name || "")}" data-link-label="${escapeHtml(l.label || href)}">${escapeHtml(l.label || t("goodies.openLink", lang))} <span aria-hidden="true">↗</span></a>`;
               })
               .join("")}
           </div>
@@ -389,7 +393,7 @@ function renderGoodiesGrid() {
       const creditUrl = normalizeUrl(item.creditUrl || "");
       const creditHtml =
         creditName || creditUrl
-          ? `<div class="goodie-credit"><span>🙏 Credit / แหล่งที่มา:</span> ${
+          ? `<div class="goodie-credit"><span>${escapeHtml(t("goodies.creditPrefix", lang))}</span> ${
               creditUrl
                 ? `<a href="${escapeHtml(creditUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(creditName || creditUrl)} ↗</a>`
                 : `<strong>${escapeHtml(creditName)}</strong>`
@@ -475,19 +479,32 @@ function renderGoodiesGrid() {
   });
 }
 
-async function main() {
-  const { data, source } = await loadSiteData();
-  siteData = data;
-  applySharedChrome(data.site);
-  bindCoffeeClickTracking("ของดีบอกต่อ");
+async function renderPage(rawData, lang) {
+  siteData = await getLocalizedSiteData(rawData, lang);
+  applySharedChrome(siteData.site, lang);
 
-  const sec = data.goodies?.section || {};
+  const sec = siteData.goodies?.section || {};
   if (sec.badge) document.getElementById("goodiesBadge").textContent = sec.badge;
   if (sec.title) document.getElementById("goodiesTitle").textContent = sec.title;
   if (sec.subtitle) document.getElementById("goodiesSubtitle").textContent = sec.subtitle;
+  const searchIn = document.getElementById("goodiesSearch");
+  if (searchIn) searchIn.placeholder = t("goodies.searchPlaceholder", lang);
 
+  renderCategoryTabs();
+  renderGoodiesGrid();
+}
+
+async function main() {
+  const { data: rawData, source, localeMeta } = await loadSiteData();
   const urlCat = new URLSearchParams(window.location.search).get("cat");
   if (urlCat) activeCategory = urlCat;
+
+  const initialLang = initLangToggle(localeMeta, async (nextLang) => {
+    await renderPage(rawData, nextLang);
+  });
+
+  await renderPage(rawData, initialLang);
+  bindCoffeeClickTracking("ของดีบอกต่อ");
 
   if (source === "api") {
     trackEvent("page_view", "/goodies.html", { label: "ของดีบอกต่อ⚡" });
@@ -500,9 +517,6 @@ async function main() {
       renderGoodiesGrid();
     });
   }
-
-  renderCategoryTabs();
-  renderGoodiesGrid();
 }
 
 main().catch((err) => {

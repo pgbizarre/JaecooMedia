@@ -1,12 +1,15 @@
 package com.jaecoo.installer
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +58,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,15 +82,30 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.Locale
 
+enum class InstallerLang(val code: String, val label: String) {
+    TH("th", "TH"),
+    EN("en", "EN")
+}
+
+val LocalInstallerLang = compositionLocalOf { InstallerLang.TH }
+
+@Composable
+@ReadOnlyComposable
+fun tr(th: String, en: String): String =
+    if (LocalInstallerLang.current == InstallerLang.EN) en else th
+
 enum class MobileInstallerTab(val label: String) {
-    INSTALLER("🚀 ติดตั้ง / จัดการ"),
-    SERVICE("🔧 เข้าศูนย์")
+    INSTALLER("🚀 ติดตั้ง"),
+    SERVICE("🔧 เข้าศูนย์"),
+    MEDIA("📺 M3U / Media")
 }
 
 data class InstallerUiState(
     val activeTab: MobileInstallerTab = MobileInstallerTab.INSTALLER,
+    val lang: InstallerLang = InstallerLang.TH,
     val ipInput: String = "",
     val isScanning: Boolean = false,
     val isBusy: Boolean = false,
@@ -99,7 +127,13 @@ data class InstallerUiState(
     val svcLatestBackupSizeBytes: Long = 0L,
     val svcLatestBackupCount: Int = 0,
     val transferPercent: Int? = null,
-    val transferText: String? = null
+    val transferText: String? = null,
+    // Media & M3U Deck state
+    val nowTitle: String = "ยังไม่ได้เล่นสื่อ",
+    val nowSubtitle: String = "เชื่อมต่อ WIFI :8088 เพื่อควบคุมการเล่น",
+    val m3uProfiles: List<MobileM3uProfileItem> = emptyList(),
+    val mediaStatusMsg: String? = null,
+    val mediaErrorMsg: String? = null
 )
 
 class InstallerViewModel(private val context: Context) : ViewModel() {
@@ -107,15 +141,49 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
     private val client = CarProvisionClient(context.applicationContext)
     private var svcPollJob: Job? = null
 
+    private val initialLang = if (prefs.getString("app_lang", "th") == "en") InstallerLang.EN else InstallerLang.TH
+
     private val _ui = MutableStateFlow(
-        InstallerUiState(ipInput = prefs.getString("last_ip", "").orEmpty())
+        InstallerUiState(
+            lang = initialLang,
+            ipInput = prefs.getString("last_ip", "").orEmpty(),
+            statusText = if (initialLang == InstallerLang.EN) "Ready to connect car via Hotspot / Wi-Fi" else "พร้อมเชื่อมต่อจอรถผ่าน Hotspot / Wi-Fi",
+            nowTitle = if (initialLang == InstallerLang.EN) "No media playing" else "ยังไม่ได้เล่นสื่อ",
+            nowSubtitle = if (initialLang == InstallerLang.EN) "Connect WIFI :8088 to control playback" else "เชื่อมต่อ WIFI :8088 เพื่อควบคุมการเล่น"
+        )
     )
     val ui: StateFlow<InstallerUiState> = _ui.asStateFlow()
 
+    fun toggleLang() {
+        val next = if (_ui.value.lang == InstallerLang.TH) InstallerLang.EN else InstallerLang.TH
+        prefs.edit().putString("app_lang", next.code).apply()
+        _ui.update {
+            it.copy(
+                lang = next,
+                statusText = when (it.statusText) {
+                    "พร้อมเชื่อมต่อจอรถผ่าน Hotspot / Wi-Fi", "Ready to connect car via Hotspot / Wi-Fi" ->
+                        if (next == InstallerLang.EN) "Ready to connect car via Hotspot / Wi-Fi" else "พร้อมเชื่อมต่อจอรถผ่าน Hotspot / Wi-Fi"
+                    else -> it.statusText
+                },
+                nowTitle = when (it.nowTitle) {
+                    "ยังไม่ได้เล่นสื่อ", "No media playing" ->
+                        if (next == InstallerLang.EN) "No media playing" else "ยังไม่ได้เล่นสื่อ"
+                    else -> it.nowTitle
+                },
+                nowSubtitle = when (it.nowSubtitle) {
+                    "เชื่อมต่อ WIFI :8088 เพื่อควบคุมการเล่น", "Connect WIFI :8088 to control playback" ->
+                        if (next == InstallerLang.EN) "Connect WIFI :8088 to control playback" else "เชื่อมต่อ WIFI :8088 เพื่อควบคุมการเล่น"
+                    else -> it.nowSubtitle
+                }
+            )
+        }
+    }
+
     fun selectTab(tab: MobileInstallerTab) {
         _ui.update { it.copy(activeTab = tab) }
-        if (tab == MobileInstallerTab.SERVICE && _ui.value.telemetry?.httpOpen == true) {
-            refreshServiceStatus()
+        if (_ui.value.telemetry?.httpOpen == true) {
+            if (tab == MobileInstallerTab.SERVICE) refreshServiceStatus()
+            if (tab == MobileInstallerTab.MEDIA) refreshMediaState()
         }
     }
 
@@ -162,6 +230,7 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
             val probe = client.quickProbe(ip)
             if (probe.httpOpen) {
                 refreshServiceStatus()
+                refreshMediaState()
             }
             val tel = client.inspectCar(ip)
             _ui.update {
@@ -174,6 +243,7 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
             log("TEL", "IP=$ip ADB=${if (tel.adbAuthorized) "device" else if (tel.adbOpen) "open" else "closed"} HTTP=${tel.httpOpen} Ver=${tel.jaecooVersion.ifBlank { "-" }} Owner=${tel.isDirectOwner}")
             if (tel.httpOpen) {
                 refreshServiceStatus()
+                refreshMediaState()
             }
         }
     }
@@ -769,6 +839,137 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
         }
     }
 
+    // --- Media & M3U Deck Operations ---
+
+    fun refreshMediaState() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            client.fetchMediaState(ip).onSuccess { st ->
+                _ui.update {
+                    it.copy(
+                        telemetry = it.telemetry?.copy(httpOpen = true),
+                        nowTitle = st.nowTitle,
+                        nowSubtitle = st.nowSubtitle,
+                        m3uProfiles = st.m3uProfiles
+                    )
+                }
+            }
+        }
+    }
+
+    fun carMediaPost(path: String, jsonBody: JSONObject = JSONObject()) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(mediaErrorMsg = null) }
+            client.postMediaPlayerAction(ip, path, jsonBody)
+                .onSuccess { refreshMediaState() }
+                .onFailure { err ->
+                    _ui.update { it.copy(mediaErrorMsg = err.message) }
+                    log("ERR", err.message ?: "Media command failed")
+                }
+        }
+    }
+
+    fun pushM3uProfile(name: String, url: String) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        if (url.isBlank()) {
+            _ui.update { it.copy(mediaErrorMsg = "กรุณาใส่ลิงก์ .m3u / .m3u8") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, mediaErrorMsg = null, mediaStatusMsg = "กำลังส่งลิงก์ M3U เข้ารถ...") }
+            client.pushM3uProfile(ip, name, url)
+                .onSuccess {
+                    log("M3U", "Added profile: ${name.ifBlank { url }}")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = "เพิ่มโปรไฟล์ M3U สำเร็จ!") }
+                    refreshMediaState()
+                }
+                .onFailure { err ->
+                    log("ERR", err.message ?: "Add M3U failed")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = null, mediaErrorMsg = "เพิ่ม M3U ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun importM3uFile(name: String, uri: Uri) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, mediaErrorMsg = null, mediaStatusMsg = "กำลังนำเข้าไฟล์ M3U เข้ารถ...") }
+            client.importM3uFromUri(ip, name, uri)
+                .onSuccess { finalName ->
+                    log("M3U", "Imported file profile: $finalName")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = "นำเข้าโปรไฟล์ $finalName สำเร็จ!") }
+                    refreshMediaState()
+                }
+                .onFailure { err ->
+                    log("ERR", err.message ?: "Import M3U failed")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = null, mediaErrorMsg = "นำเข้าไฟล์ M3U ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun updateM3uProfile(profileId: String, name: String, location: String) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        if (name.isBlank()) {
+            _ui.update { it.copy(mediaErrorMsg = "กรุณากรอกชื่อโปรไฟล์") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, mediaErrorMsg = null, mediaStatusMsg = "กำลังบันทึกการแก้ไขโปรไฟล์ M3U...") }
+            client.updateM3uProfile(ip, profileId, name, location)
+                .onSuccess {
+                    log("M3U", "Updated profile: $name")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = "บันทึกการแก้ไขโปรไฟล์ M3U สำเร็จ!") }
+                    refreshMediaState()
+                }
+                .onFailure { err ->
+                    log("ERR", err.message ?: "Update M3U failed")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = null, mediaErrorMsg = "แก้ไขโปรไฟล์ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun refreshM3uProfile(profileId: String) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, mediaErrorMsg = null, mediaStatusMsg = "กำลังอัปเดตรายการช่อง M3U...") }
+            client.refreshM3uProfile(ip, profileId)
+                .onSuccess {
+                    log("M3U", "Refreshed profile $profileId")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = "อัปเดตโปรไฟล์ M3U แล้ว!") }
+                    refreshMediaState()
+                }
+                .onFailure { err ->
+                    log("ERR", err.message ?: "Refresh M3U failed")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = null, mediaErrorMsg = "อัปเดตไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun deleteM3uProfile(profileId: String) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, mediaErrorMsg = null) }
+            client.deleteM3uProfile(ip, profileId)
+                .onSuccess {
+                    log("M3U", "Deleted profile $profileId")
+                    _ui.update { it.copy(isBusy = false, mediaStatusMsg = "ลบโปรไฟล์ M3U แล้ว") }
+                    refreshMediaState()
+                }
+                .onFailure { err ->
+                    log("ERR", err.message ?: "Delete M3U failed")
+                    _ui.update { it.copy(isBusy = false, mediaErrorMsg = "ลบโปรไฟล์ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
     private suspend fun waitUntilCarServiceIdle(ip: String, maxWaitSeconds: Int) {
         for (i in 0 until maxWaitSeconds) {
             delay(1_200L)
@@ -828,6 +1029,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun InstallerScreen(vm: InstallerViewModel) {
     val ui by vm.ui.collectAsState()
+    CompositionLocalProvider(LocalInstallerLang provides ui.lang) {
+        InstallerScreenBody(vm = vm, ui = ui)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.installPickedApk(uri)
@@ -838,19 +1047,158 @@ fun InstallerScreen(vm: InstallerViewModel) {
     val fullRestoreZipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.fullRestoreFromZipAfterService(uri)
     }
+    var pendingM3uImportName by remember { mutableStateOf("") }
+    val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importM3uFile(pendingM3uImportName, uri)
+    }
 
     var showConfirmUninstallSelected by remember { mutableStateOf(false) }
     var showConfirmFactoryReset by remember { mutableStateOf(false) }
+    var showCoffeeDialog by remember { mutableStateOf(false) }
     var pendingUninstallApp by remember { mutableStateOf<MobileSvcAppItem?>(null) }
+
+    val ctx = LocalContext.current
+    val kofiUrl = "https://ko-fi.com/jaecoomedia"
+    val kofiQrBitmap = remember { generateInstallerQrBitmap(kofiUrl, 380)?.asImageBitmap() }
+    var coffeePayMode by remember(ui.lang, showCoffeeDialog) {
+        mutableStateOf(if (ui.lang == InstallerLang.EN) "kofi" else "promptpay")
+    }
+
+    if (showCoffeeDialog) {
+        AlertDialog(
+            onDismissRequest = { showCoffeeDialog = false },
+            containerColor = Color(0xFF0F172A),
+            title = {
+                Text("☕ Buy Me a Coffee", color = Color(0xFFFFDD00), fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        tr(
+                            "เลี้ยงกาแฟสนับสนุนผู้พัฒนา JaecooStudio Mobile & JaecooMedia",
+                            "Support the JaecooStudio Mobile & JaecooMedia developer"
+                        ),
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF162038))
+                            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(10.dp))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            "promptpay" to tr("🇹🇭 PromptPay", "🇹🇭 PromptPay"),
+                            "kofi" to tr("☕ Ko-fi (บัตร/สากล)", "☕ Ko-fi (Card)")
+                        ).forEach { (key, label) ->
+                            val selected = coffeePayMode == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) Color(0xFFFFDD00) else Color.Transparent)
+                                    .clickable { coffeePayMode = key }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) Color(0xFF1F1400) else Color(0xFF94A3B8),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(2.dp, Color(0xFFFFDD00), RoundedCornerShape(16.dp))
+                            .padding(10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (coffeePayMode == "promptpay") {
+                            Image(
+                                painter = painterResource(id = R.drawable.qr_promptpay),
+                                contentDescription = "PromptPay QR",
+                                modifier = Modifier.size(180.dp)
+                            )
+                        } else if (kofiQrBitmap != null) {
+                            Image(
+                                bitmap = kofiQrBitmap,
+                                contentDescription = "Ko-fi QR",
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier.size(180.dp)
+                            )
+                        }
+                    }
+
+                    if (coffeePayMode == "promptpay") {
+                        Text(
+                            tr("สแกน PromptPay QR ด้วยแอปธนาคารในไทยได้เลยครับ", "Scan PromptPay QR with any Thai banking app"),
+                            color = Color(0xFFFDE68A),
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(kofiUrl)))
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFDD00),
+                                contentColor = Color(0xFF1F1400)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                tr("☕ เปิดหน้า Ko-fi (jaecoomedia)", "☕ Open Ko-fi (jaecoomedia)"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp
+                            )
+                        }
+                        Text(
+                            tr("รองรับ Visa / Mastercard / Apple Pay / Google Pay • กำหนดยอดเองได้", "Supports Visa / Mastercard / Apple Pay / Google Pay"),
+                            color = Color(0xFFFDE68A),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCoffeeDialog = false }) {
+                    Text(tr("ปิด", "Close"), color = Color(0xFF67E8F9), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
 
     if (showConfirmUninstallSelected) {
         AlertDialog(
             onDismissRequest = { showConfirmUninstallSelected = false },
             containerColor = Color(0xFF0F172A),
-            title = { Text("ยืนยันลบแอปเสริมที่เลือก?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("ยืนยันลบแอปเสริมที่เลือก?", "Uninstall Selected Apps?"), color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "ระบบจะสำรองไฟล์ .zip ลงบนรถก่อน (ถ้าเปิด Auto-Backup) แล้วถอนการติดตั้งแอปที่เลือก ${ui.svcSelectedPkgs.size} แอป",
+                    tr(
+                        "ระบบจะสำรองไฟล์ .zip ลงบนรถก่อน (ถ้าเปิด Auto-Backup) แล้วถอนการติดตั้งแอปที่เลือก ${ui.svcSelectedPkgs.size} แอป",
+                        "Backup .zip on head unit first (if enabled), then uninstall ${ui.svcSelectedPkgs.size} selected apps."
+                    ),
                     color = Color(0xFFCBD5E1),
                     fontSize = 13.sp
                 )
@@ -862,11 +1210,11 @@ fun InstallerScreen(vm: InstallerViewModel) {
                         vm.cleanForService("uninstall")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E))
-                ) { Text("ยืนยันลบแอป", fontWeight = FontWeight.Bold) }
+                ) { Text(tr("ยืนยันลบแอป", "Confirm Uninstall"), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmUninstallSelected = false }) {
-                    Text("ยกเลิก", color = Color(0xFF94A3B8))
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
                 }
             }
         )
@@ -876,10 +1224,13 @@ fun InstallerScreen(vm: InstallerViewModel) {
         AlertDialog(
             onDismissRequest = { pendingUninstallApp = null },
             containerColor = Color(0xFF0F172A),
-            title = { Text("ยืนยันลบแอปนี้?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("ยืนยันลบแอปนี้?", "Uninstall This App?"), color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "ต้องการถอนการติดตั้ง ${targetApp.label}\n(${targetApp.packageName}) ออกจากจอรถหรือไม่?",
+                    tr(
+                        "ต้องการถอนการติดตั้ง ${targetApp.label}\n(${targetApp.packageName}) ออกจากจอรถหรือไม่?",
+                        "Uninstall ${targetApp.label}\n(${targetApp.packageName}) from head unit?"
+                    ),
                     color = Color(0xFFCBD5E1),
                     fontSize = 13.sp
                 )
@@ -892,11 +1243,11 @@ fun InstallerScreen(vm: InstallerViewModel) {
                         vm.uninstallSingleCarApp(a)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E))
-                ) { Text("ลบแอปนี้", fontWeight = FontWeight.Bold) }
+                ) { Text(tr("ลบแอปนี้", "Uninstall"), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingUninstallApp = null }) {
-                    Text("ยกเลิก", color = Color(0xFF94A3B8))
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
                 }
             }
         )
@@ -906,15 +1257,23 @@ fun InstallerScreen(vm: InstallerViewModel) {
         AlertDialog(
             onDismissRequest = { showConfirmFactoryReset = false },
             containerColor = Color(0xFF0F172A),
-            title = { Text("ยืนยันคืนรถเดิม 100% ก่อนเข้าศูนย์?", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("ยืนยันคืนรถเดิม 100% ก่อนเข้าศูนย์?", "Restore 100% Factory Stock?"), color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "ระบบจะดำเนินการตามลำดับ:\n" +
-                        "1. สำรองแอปที่เลือก + ตั้งค่าทั้งหมด แล้วโหลดไฟล์ .zip เก็บลงมือถือ (โฟลเดอร์ Downloads)\n" +
-                        "2. เปิดแสดงแอปที่เคยซ่อนไว้ทั้งหมด (รวมถึงแอประบบเดิม)\n" +
-                        "3. ลบเฉพาะแอปเสริมที่ติดตั้งเพิ่ม + ล้างสิทธิ์ Device Owner\n" +
-                        "4. สั่งลบ Dhizuku และ JaecooMedia ออกจากจอรถอัตโนมัติ 100%\n\n" +
-                        "หลังรับรถจากศูนย์ กด \"🚀 คืนค่าครบชุดจาก .zip\" เพื่อติดตั้งทุกอย่างกลับมาได้ในปุ่มเดียวครับ",
+                    tr(
+                        "ระบบจะดำเนินการตามลำดับ:\n" +
+                            "1. สำรองแอปที่เลือก + ตั้งค่าทั้งหมด แล้วโหลดไฟล์ .zip เก็บลงมือถือ (โฟลเดอร์ Downloads)\n" +
+                            "2. เปิดแสดงแอปที่เคยซ่อนไว้ทั้งหมด (รวมถึงแอประบบเดิม)\n" +
+                            "3. ลบเฉพาะแอปเสริมที่ติดตั้งเพิ่ม + ล้างสิทธิ์ Device Owner\n" +
+                            "4. สั่งลบ Dhizuku และ JaecooMedia ออกจากจอรถอัตโนมัติ 100%\n\n" +
+                            "หลังรับรถจากศูนย์ กด \"🚀 คืนค่าครบชุดจาก .zip\" เพื่อติดตั้งทุกอย่างกลับมาได้ในปุ่มเดียวครับ",
+                        "Steps performed:\n" +
+                            "1. Back up selected apps + settings & save .zip to phone Downloads\n" +
+                            "2. Unhide all hidden system/user apps\n" +
+                            "3. Uninstall third-party apps + clear Device Owner\n" +
+                            "4. Cleanly remove Dhizuku & JaecooMedia (100% stock)\n\n" +
+                            "After service, tap \"🚀 Full Restore from .zip\" to restore everything in one click."
+                    ),
                     color = Color(0xFFCBD5E1),
                     fontSize = 13.sp
                 )
@@ -926,11 +1285,11 @@ fun InstallerScreen(vm: InstallerViewModel) {
                         vm.factoryResetCarToStock()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E))
-                ) { Text("ยืนยันคืนรถเดิม", fontWeight = FontWeight.Bold) }
+                ) { Text(tr("ยืนยันคืนรถเดิม", "Confirm Factory Reset"), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmFactoryReset = false }) {
-                    Text("ยกเลิก", color = Color(0xFF94A3B8))
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
                 }
             }
         )
@@ -953,22 +1312,61 @@ fun InstallerScreen(vm: InstallerViewModel) {
                 .padding(16.dp)
         ) {
             Column {
-                Text(
-                    "JAECOO STUDIO MOBILE v${BuildConfig.VERSION_NAME}",
-                    color = Color(0xFF22D3EE),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "JAECOO STUDIO MOBILE v${BuildConfig.VERSION_NAME}",
+                        color = Color(0xFF22D3EE),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, Color(0xFFFFDD00), RoundedCornerShape(8.dp))
+                                .clickable { showCoffeeDialog = true },
+                            color = Color(0x33F59E0B)
+                        ) {
+                            Text(
+                                text = "☕",
+                                color = Color(0xFFFFDD00),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(8.dp))
+                                .clickable { vm.toggleLang() },
+                            color = Color(0x3306B6D4)
+                        ) {
+                            Text(
+                                text = "🌐 ${ui.lang.label}",
+                                color = Color(0xFF67E8F9),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "ติดตั้ง จัดการ และสำรองรถเข้าศูนย์จากมือถือ",
+                    tr("ติดตั้ง จัดการ และสำรองรถเข้าศูนย์จากมือถือ", "Install, Manage & Service Backup from Mobile"),
                     color = Color.White,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    "ต่อ Hotspot / Wi-Fi วงเดียวกับรถ ไม่ต้องใช้คอมพิวเตอร์หรือสาย USB",
+                    tr("ต่อ Hotspot / Wi-Fi วงเดียวกับรถ ไม่ต้องใช้คอมพิวเตอร์หรือสาย USB", "Connect over Hotspot / same Wi-Fi — no PC or USB cable required."),
                     color = Color(0xFFCBD5E1),
                     fontSize = 12.sp
                 )
@@ -988,7 +1386,7 @@ fun InstallerScreen(vm: InstallerViewModel) {
             OutlinedTextField(
                 value = ui.ipInput,
                 onValueChange = vm::updateIp,
-                label = { Text("IP ของจอรถ (เช่น 192.168.43.100)") },
+                label = { Text(tr("IP ของจอรถ (เช่น 192.168.43.100)", "Car Screen IP (e.g. 192.168.43.100)")) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF06B6D4),
@@ -1004,7 +1402,7 @@ fun InstallerScreen(vm: InstallerViewModel) {
                     enabled = !ui.isScanning && !ui.isBusy,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (ui.isScanning) "กำลังสแกน..." else "สแกนหาจอรถ")
+                    Text(if (ui.isScanning) tr("กำลังสแกน...", "Scanning...") else tr("สแกนหาจอรถ", "Scan Car"))
                 }
                 Button(
                     onClick = vm::inspectCar,
@@ -1012,7 +1410,7 @@ fun InstallerScreen(vm: InstallerViewModel) {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("เชื่อมต่อ")
+                    Text(tr("เชื่อมต่อ", "Connect"))
                 }
             }
 
@@ -1074,7 +1472,7 @@ fun InstallerScreen(vm: InstallerViewModel) {
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            MobileInstallerTab.entries.forEach { tab ->
+                MobileInstallerTab.entries.forEach { tab ->
                 val selected = ui.activeTab == tab
                 Box(
                     modifier = Modifier
@@ -1085,82 +1483,102 @@ fun InstallerScreen(vm: InstallerViewModel) {
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val tabLabel = when (tab) {
+                        MobileInstallerTab.INSTALLER -> tr("🚀 ติดตั้ง", "🚀 Install")
+                        MobileInstallerTab.SERVICE -> tr("🔧 เข้าศูนย์", "🔧 Service")
+                        MobileInstallerTab.MEDIA -> "📺 M3U / Media"
+                    }
                     Text(
-                        tab.label,
+                        tabLabel,
                         color = if (selected) Color.White else Color(0xFF94A3B8),
-                        fontSize = 13.sp,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
 
-        if (ui.activeTab == MobileInstallerTab.INSTALLER) {
-            // --- Tab 1: Installer & Provisioner ---
-            Button(
-                onClick = vm::installAllInOne,
-                enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("ติดตั้ง JaecooMedia + ตั้ง Device Owner ครบชุด", fontWeight = FontWeight.Bold)
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        when (ui.activeTab) {
+            MobileInstallerTab.INSTALLER -> {
+                // --- Tab 1: Installer & Provisioner ---
                 Button(
-                    onClick = vm::installBundledOnly,
+                    onClick = vm::installAllInOne,
                     enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
-                    modifier = Modifier.weight(1f)
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("ลง JaecooMedia", fontSize = 12.sp)
+                    Text(tr("ติดตั้ง JaecooMedia + ตั้ง Device Owner ครบชุด", "Install JaecooMedia + Set Device Owner"), fontWeight = FontWeight.Bold)
                 }
-                Button(
-                    onClick = vm::setDeviceOwnerOnly,
-                    enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("ตั้ง Device Owner", fontSize = 12.sp)
-                }
-            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "*/*")) },
-                    enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("เลือกไฟล์ .apk อื่น", fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = vm::installBundledOnly,
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(tr("ลง JaecooMedia", "Install Media"), fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = vm::setDeviceOwnerOnly,
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(tr("ตั้ง Device Owner", "Set Owner"), fontSize = 12.sp)
+                    }
                 }
-                OutlinedButton(
-                    onClick = vm::downloadBackupToPhone,
-                    enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("โหลด .zip ลงมือถือ", fontSize = 12.sp)
-                }
-            }
 
-            OutlinedButton(
-                onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("อัปโหลดไฟล์สำรอง .zip จากมือถือคืนค่ารถ")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive", "*/*")) },
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(tr("เลือกไฟล์ .apk อื่น", "Pick Other .apk"), fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = vm::downloadBackupToPhone,
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(tr("โหลด .zip ลงมือถือ", "Save .zip to Phone"), fontSize = 12.sp)
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr("อัปโหลดไฟล์สำรอง .zip จากมือถือคืนค่ารถ", "Upload Backup .zip to Restore Car"))
+                }
             }
-        } else {
-            // --- Tab 2: Service Center (เข้าศูนย์) ---
-            ServiceCenterTabContent(
-                ui = ui,
-                vm = vm,
-                onPickFullRestoreZip = { fullRestoreZipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                onPickUploadZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                onAskUninstallSelected = { showConfirmUninstallSelected = true },
-                onAskFactoryReset = { showConfirmFactoryReset = true },
-                onAskUninstallSingle = { pendingUninstallApp = it }
-            )
+            MobileInstallerTab.SERVICE -> {
+                // --- Tab 2: Service Center (เข้าศูนย์) ---
+                ServiceCenterTabContent(
+                    ui = ui,
+                    vm = vm,
+                    onPickFullRestoreZip = { fullRestoreZipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    onPickUploadZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    onAskUninstallSelected = { showConfirmUninstallSelected = true },
+                    onAskFactoryReset = { showConfirmFactoryReset = true },
+                    onAskUninstallSingle = { pendingUninstallApp = it }
+                )
+            }
+            MobileInstallerTab.MEDIA -> {
+                // --- Tab 3: M3U / Media Deck ---
+                MediaDeckTabContent(
+                    ui = ui,
+                    vm = vm,
+                    onPickM3uFile = { name ->
+                        pendingM3uImportName = name
+                        m3uFilePicker.launch(arrayOf("*/*"))
+                    }
+                )
+            }
         }
 
         // Execution Logs
@@ -1206,14 +1624,14 @@ private fun ServiceCenterTabContent(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Service Center Vault", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-            Text("สำรอง .zip ลงมือถือ ซ่อน/ลบก่อนเข้าศูนย์ และคืนค่า 100%", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+            Text(tr("สำรอง .zip ลงมือถือ ซ่อน/ลบก่อนเข้าศูนย์ และคืนค่า 100%", "Back up .zip to phone, hide/remove for service & restore 100%"), color = Color(0xFF94A3B8), fontSize = 11.5.sp)
         }
         OutlinedButton(
             onClick = vm::refreshServiceStatus,
             enabled = ipOk && !ui.svcBusy,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            Text("🔄 รีเฟรช", fontSize = 12.sp)
+            Text(tr("🔄 รีเฟรช", "🔄 Refresh"), fontSize = 12.sp)
         }
     }
 
@@ -1266,12 +1684,12 @@ private fun ServiceCenterTabContent(
     }
 
     // Card 1: Export Backup
-    ServiceSectionCard(title = "1. สำรองแอปที่เลือก (.zip)", kicker = "EXPORT BACKUP") {
+    ServiceSectionCard(title = tr("1. สำรองแอปที่เลือก (.zip)", "1. Back Up Selected Apps (.zip)"), kicker = "EXPORT BACKUP") {
         val latestDesc = if (ui.svcLatestBackupName.isNotBlank()) {
             val mb = String.format(Locale.US, "%.1f", ui.svcLatestBackupSizeBytes / (1024.0 * 1024.0))
-            "ล่าสุดบนรถ: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} แอป • $mb MB)"
+            tr("ล่าสุดบนรถ: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} แอป • $mb MB)", "Latest on car: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} apps • $mb MB)")
         } else {
-            "ยังไม่มีไฟล์สำรองบนรถ (หรือยังไม่เชื่อมต่อ :8088)"
+            tr("ยังไม่มีไฟล์สำรองบนรถ (หรือยังไม่เชื่อมต่อ :8088)", "No backup file on car yet (or :8088 offline)")
         }
         Text(latestDesc, color = Color(0xFF94A3B8), fontSize = 11.5.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1280,18 +1698,18 @@ private fun ServiceCenterTabContent(
                 enabled = httpOk && !ui.svcBusy && !ui.isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                 modifier = Modifier.weight(1f)
-            ) { Text("📦 สำรองบนรถ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("📦 สำรองบนรถ", "📦 Backup on Car"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             Button(
                 onClick = vm::downloadBackupToPhone,
                 enabled = httpOk && ui.svcLatestBackupName.isNotBlank() && !ui.isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
                 modifier = Modifier.weight(1f)
-            ) { Text("⬇ โหลด .zip ลงมือถือ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("⬇ โหลด .zip ลงมือถือ", "⬇ Save .zip to Phone"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
     }
 
     // Card 2: Clean / Factory Reset before Dealer Service
-    ServiceSectionCard(title = "2. เตรียมรถเข้าศูนย์", kicker = "CLEAN BEFORE SERVICE") {
+    ServiceSectionCard(title = tr("2. เตรียมรถเข้าศูนย์", "2. Prepare Car for Service"), kicker = "CLEAN BEFORE SERVICE") {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -1303,20 +1721,20 @@ private fun ServiceCenterTabContent(
                 onCheckedChange = vm::setSvcAutoBackup,
                 colors = CheckboxDefaults.colors(checkedColor = Color(0xFF06B6D4))
             )
-            Text("สำรองไฟล์ .zip อัตโนมัติก่อนซ่อน/ลบ/คืนรถเดิม", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Text(tr("สำรองไฟล์ .zip อัตโนมัติก่อนซ่อน/ลบ/คืนรถเดิม", "Auto-backup .zip before hiding/removing/resetting"), color = Color(0xFFCBD5E1), fontSize = 12.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { vm.cleanForService("hide") },
                 enabled = httpOk && !ui.svcBusy && !ui.isBusy,
                 modifier = Modifier.weight(1f)
-            ) { Text("👁 ซ่อนแอป (${ui.svcSelectedPkgs.size})", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("👁 ซ่อนแอป (${ui.svcSelectedPkgs.size})", "👁 Hide (${ui.svcSelectedPkgs.size})"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             Button(
                 onClick = onAskUninstallSelected,
                 enabled = httpOk && !ui.svcBusy && !ui.isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
                 modifier = Modifier.weight(1f)
-            ) { Text("🗑 ลบแอป (${ui.svcSelectedPkgs.size})", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("🗑 ลบแอป (${ui.svcSelectedPkgs.size})", "🗑 Uninstall (${ui.svcSelectedPkgs.size})"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
         Button(
             onClick = onAskFactoryReset,
@@ -1331,7 +1749,10 @@ private fun ServiceCenterTabContent(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Text(
-                "🔄 คืนรถเดิม 100% (โหลด .zip + ลบทุกแอปเสริม + JaecooMedia + Dhizuku)",
+                tr(
+                    "🔄 คืนรถเดิม 100% (โหลด .zip + ลบทุกแอปเสริม + JaecooMedia + Dhizuku)",
+                    "🔄 Restore 100% Factory Stock (Save .zip + Remove Apps + JaecooMedia + Dhizuku)"
+                ),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -1341,7 +1762,7 @@ private fun ServiceCenterTabContent(
     }
 
     // Card 3: Restore After Service
-    ServiceSectionCard(title = "3. คืนค่ากลับหลังรับรถจากศูนย์", kicker = "RESTORE AFTER SERVICE") {
+    ServiceSectionCard(title = tr("3. คืนค่ากลับหลังรับรถจากศูนย์", "3. Restore All After Service"), kicker = "RESTORE AFTER SERVICE") {
         Button(
             onClick = onPickFullRestoreZip,
             enabled = ipOk && !ui.svcBusy && !ui.isBusy,
@@ -1350,7 +1771,10 @@ private fun ServiceCenterTabContent(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Text(
-                "🚀 คืนค่าครบชุดจาก .zip (ลง JaecooMedia + ตั้ง Owner + กู้ทุกแอป)",
+                tr(
+                    "🚀 คืนค่าครบชุดจาก .zip (ลง JaecooMedia + ตั้ง Owner + กู้ทุกแอป)",
+                    "🚀 Full Restore from .zip (Install JaecooMedia + Set Owner + Restore Apps)"
+                ),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -1362,22 +1786,22 @@ private fun ServiceCenterTabContent(
                 onClick = vm::restoreHiddenApps,
                 enabled = httpOk && !ui.svcBusy && !ui.isBusy,
                 modifier = Modifier.weight(1f)
-            ) { Text("👁 เลิกซ่อนแอป", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("👁 เลิกซ่อนแอป", "👁 Unhide Apps"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = vm::restoreLocalBackup,
                 enabled = httpOk && !ui.svcBusy && !ui.isBusy,
                 modifier = Modifier.weight(1f)
-            ) { Text("♻ กู้จากไฟล์ในรถ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("♻ กู้จากไฟล์ในรถ", "♻ Restore Latest"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
         OutlinedButton(
             onClick = onPickUploadZip,
             enabled = httpOk && !ui.svcBusy && !ui.isBusy,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("📤 อัปโหลดไฟล์ .zip จากมือถือ (กรณีมี JaecooMedia อยู่แล้ว)", fontSize = 12.sp) }
+        ) { Text(tr("📤 อัปโหลดไฟล์ .zip จากมือถือ (กรณีมี JaecooMedia อยู่แล้ว)", "📤 Upload .zip from Phone (if JaecooMedia already installed)"), fontSize = 12.sp) }
     }
 
     // Card 4: Installed User Apps Checklist
-    ServiceSectionCard(title = "รายการแอปเสริมบนจอรถ (${ui.svcApps.size})", kicker = "INSTALLED APPS") {
+    ServiceSectionCard(title = tr("รายการแอปเสริมบนจอรถ (${ui.svcApps.size})", "Installed Apps on Head Unit (${ui.svcApps.size})"), kicker = "INSTALLED APPS") {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1386,17 +1810,17 @@ private fun ServiceCenterTabContent(
                 onClick = { vm.selectAllSvc(true) },
                 enabled = ui.svcApps.isNotEmpty(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) { Text("เลือกทั้งหมด", fontSize = 11.5.sp) }
+            ) { Text(tr("เลือกทั้งหมด", "Select All"), fontSize = 11.5.sp) }
             OutlinedButton(
                 onClick = { vm.selectAllSvc(false) },
                 enabled = ui.svcApps.isNotEmpty(),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) { Text("ล้างที่เลือก", fontSize = 11.5.sp) }
+            ) { Text(tr("ล้างที่เลือก", "Clear"), fontSize = 11.5.sp) }
         }
 
         if (ui.svcApps.isEmpty()) {
             Text(
-                if (httpOk) "ไม่พบรายชื่อแอป หรือกำลังโหลด..." else "กรุณาเชื่อมต่อจอรถ (WIFI :8088) ก่อนเพื่อดูรายการแอป",
+                if (httpOk) tr("ไม่พบรายชื่อแอป หรือกำลังโหลด...", "No apps found or loading...") else tr("กรุณาเชื่อมต่อจอรถ (WIFI :8088) ก่อนเพื่อดูรายการแอป", "Connect to car (WIFI :8088) first to load app list."),
                 color = Color(0xFF94A3B8),
                 fontSize = 12.sp
             )
@@ -1435,7 +1859,7 @@ private fun ServiceCenterTabContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (app.isHidden) {
-                                    Text("ซ่อนอยู่", color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(tr("ซ่อนอยู่", "Hidden"), color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Text(
@@ -1452,13 +1876,13 @@ private fun ServiceCenterTabContent(
                                 onClick = { vm.forceStopCarApp(app) },
                                 enabled = !ui.svcBusy,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) { Text("ปิด", fontSize = 11.sp) }
+                            ) { Text(tr("ปิด", "Stop"), fontSize = 11.sp) }
                             Spacer(Modifier.width(4.dp))
                             OutlinedButton(
                                 onClick = { onAskUninstallSingle(app) },
                                 enabled = !ui.svcBusy,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) { Text("ลบ", color = Color(0xFFFDA4AF), fontSize = 11.sp) }
+                            ) { Text(tr("ลบ", "Del"), color = Color(0xFFFDA4AF), fontSize = 11.sp) }
                         }
                     }
                 }
@@ -1485,5 +1909,354 @@ private fun ServiceSectionCard(
         Text(kicker, color = Color(0xFF06B6D4), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Text(title, color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
         content()
+    }
+}
+
+private fun generateInstallerQrBitmap(content: String, sizePx: Int = 380): Bitmap? {
+    return runCatching {
+        val hints = mapOf(EncodeHintType.MARGIN to 1)
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+        val pixels = IntArray(sizePx * sizePx)
+        for (y in 0 until sizePx) {
+            val offset = y * sizePx
+            for (x in 0 until sizePx) {
+                pixels[offset + x] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+            }
+        }
+        Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
+        }
+    }.getOrNull()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MediaDeckTabContent(
+    ui: InstallerUiState,
+    vm: InstallerViewModel,
+    onPickM3uFile: (String) -> Unit
+) {
+    val httpOk = ui.telemetry?.httpOpen == true
+    val ipOk = ui.ipInput.isNotBlank()
+
+    var m3uName by remember { mutableStateOf("") }
+    var m3uUrl by remember { mutableStateOf("") }
+    var editingProfile by remember { mutableStateOf<MobileM3uProfileItem?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editLocation by remember { mutableStateOf("") }
+    var pendingDeleteProfile by remember { mutableStateOf<MobileM3uProfileItem?>(null) }
+
+    editingProfile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingProfile = null },
+            containerColor = Color(0xFF0F172A),
+            title = { Text(tr("แก้ไขโปรไฟล์ M3U", "Edit M3U Profile"), color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text(tr("ชื่อโปรไฟล์", "Profile Name")) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF06B6D4),
+                            unfocusedBorderColor = Color(0x33FFFFFF),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!target.isLocalFile) {
+                        OutlinedTextField(
+                            value = editLocation,
+                            onValueChange = { editLocation = it },
+                            label = { Text(tr("ลิงก์ .m3u / .m3u8", ".m3u / .m3u8 URL")) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF06B6D4),
+                                unfocusedBorderColor = Color(0x33FFFFFF),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            tr(
+                                "หากเปลี่ยนลิงก์ URL ระบบจะดาวน์โหลดรายการช่องใหม่ให้อัตโนมัติ",
+                                "Changing URL automatically reloads the playlist channels."
+                            ),
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.5.sp
+                        )
+                    } else if (target.location.isNotBlank()) {
+                        Text(
+                            tr("โปรไฟล์ไฟล์ในเครื่อง: ${target.location}", "Local file: ${target.location}"),
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nextLoc = if (target.isLocalFile) target.location else editLocation
+                        editingProfile = null
+                        vm.updateM3uProfile(target.id, editName, nextLoc)
+                    },
+                    enabled = editName.isNotBlank() && (target.isLocalFile || editLocation.isNotBlank()),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4))
+                ) { Text(tr("บันทึกการแก้ไข", "Save Changes"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingProfile = null }) {
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
+                }
+            }
+        )
+    }
+
+    pendingDeleteProfile?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProfile = null },
+            containerColor = Color(0xFF0F172A),
+            title = { Text(tr("ลบโปรไฟล์ M3U?", "Delete M3U Profile?"), color = Color.White, fontWeight = FontWeight.Bold) },
+            text = { Text(tr("ต้องการลบโปรไฟล์ \"${target.name}\" ออกจากรถหรือไม่?", "Delete profile \"${target.name}\" from car?"), color = Color(0xFFCBD5E1), fontSize = 13.sp) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteProfile = null
+                        vm.deleteM3uProfile(target.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E))
+                ) { Text(tr("ยืนยันลบ", "Delete"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteProfile = null }) {
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
+                }
+            }
+        )
+    }
+
+    // Header + Refresh
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Media & M3U Deck", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text(tr("ควบคุมการเล่นและจัดการ M3U บนจอรถผ่าน Wi-Fi", "Control car playback & M3U playlists over Wi-Fi"), color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+        }
+        OutlinedButton(
+            onClick = vm::refreshMediaState,
+            enabled = ipOk && !ui.isBusy,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Text(tr("🔄 รีเฟรช", "🔄 Refresh"), fontSize = 12.sp)
+        }
+    }
+
+    // Status or Error Banner
+    if (ui.mediaErrorMsg != null || ui.mediaStatusMsg != null) {
+        val isErr = ui.mediaErrorMsg != null
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (isErr) Color(0xFF3B0D18) else Color(0xFF0E3A24))
+                .border(1.dp, if (isErr) Color(0xFFF43F5E) else Color(0xFF10B981), RoundedCornerShape(14.dp))
+                .padding(12.dp)
+        ) {
+            Text(
+                ui.mediaErrorMsg ?: ui.mediaStatusMsg.orEmpty(),
+                color = if (isErr) Color(0xFFFDA4AF) else Color(0xFF86EFAC),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+
+    // Card 1: Playback Controls
+    ServiceSectionCard(title = ui.nowTitle, kicker = "PLAYBACK CONTROLS") {
+        Text(ui.nowSubtitle, color = Color(0xFF94A3B8), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { vm.carMediaPost("/api/player/seek", JSONObject().put("deltaMs", -10000)) },
+                enabled = httpOk,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text(tr("-10วิ", "-10s"), fontSize = 12.sp) }
+            Button(
+                onClick = { vm.carMediaPost("/api/player/toggle") },
+                enabled = httpOk,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+            ) { Text(tr("⏯ เล่น/หยุด", "⏯ Play/Pause"), fontSize = 12.sp) }
+            OutlinedButton(
+                onClick = { vm.carMediaPost("/api/player/seek", JSONObject().put("deltaMs", 10000)) },
+                enabled = httpOk,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text(tr("+10วิ", "+10s"), fontSize = 12.sp) }
+            Button(
+                onClick = { vm.carMediaPost("/api/player/popup") },
+                enabled = httpOk,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text("Popup", fontSize = 12.sp) }
+            Button(
+                onClick = { vm.carMediaPost("/api/player/stop") },
+                enabled = httpOk,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) { Text(tr("ปิด", "Stop"), fontSize = 12.sp) }
+        }
+    }
+
+    // Card 2: M3U Playlist Injector
+    ServiceSectionCard(title = tr("เพิ่มลิงก์หรือไฟล์ M3U ให้รถ", "Add M3U URL or File to Car"), kicker = "M3U PLAYLIST INJECTOR") {
+        OutlinedTextField(
+            value = m3uName,
+            onValueChange = { m3uName = it },
+            enabled = httpOk && !ui.isBusy,
+            label = { Text(tr("ชื่อโปรไฟล์ (เช่น ทีวีไทย)", "Profile Name (e.g. Live TV)")) },
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF06B6D4),
+                unfocusedBorderColor = Color(0x33FFFFFF),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = m3uUrl,
+            onValueChange = { m3uUrl = it },
+            enabled = httpOk && !ui.isBusy,
+            label = { Text(tr("ลิงก์ .m3u / .m3u8", ".m3u / .m3u8 URL")) },
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF06B6D4),
+                unfocusedBorderColor = Color(0x33FFFFFF),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { vm.pushM3uProfile(m3uName, m3uUrl) },
+                enabled = httpOk && !ui.isBusy,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
+                modifier = Modifier.weight(1f)
+            ) { Text(tr("+ เพิ่มลิงก์ M3U", "+ Add M3U URL"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = { onPickM3uFile(m3uName) },
+                enabled = httpOk && !ui.isBusy,
+                modifier = Modifier.weight(1f)
+            ) { Text(tr("📂 นำเข้าไฟล์ .m3u", "📂 Import .m3u"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        }
+    }
+
+    // Card 3: Existing M3U Profiles on Car
+    ServiceSectionCard(
+        title = tr("โปรไฟล์ M3U ที่มีอยู่บนรถ (${ui.m3uProfiles.size} โปรไฟล์)", "Saved M3U Profiles on Car (${ui.m3uProfiles.size})"),
+        kicker = "EXISTING M3U PROFILES ON CAR"
+    ) {
+        when {
+            !httpOk -> {
+                Text(
+                    tr("กรุณาเชื่อมต่อจอรถ (WIFI :8088) ก่อนเพื่อดูและจัดการโปรไฟล์ M3U", "Connect to car (WIFI :8088) first to manage M3U profiles."),
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp
+                )
+            }
+            ui.m3uProfiles.isEmpty() -> {
+                Text(
+                    tr("ยังไม่มีโปรไฟล์ M3U ใน JaecooMedia บนรถ", "No M3U profiles saved in JaecooMedia yet."),
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp
+                )
+            }
+            else -> {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ui.m3uProfiles.forEach { prof ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF162038))
+                                .border(1.dp, Color(0x1EFFFFFF), RoundedCornerShape(12.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "📺 ${prof.name}",
+                                    color = Color.White,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    tr("${prof.channelCount} ช่อง", "${prof.channelCount} ch"),
+                                    color = Color(0xFF67E8F9),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    if (prof.isLocalFile) tr("ไฟล์", "File") else "URL",
+                                    color = Color(0xFFC4B5FD),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (prof.location.isNotBlank()) {
+                                Text(
+                                    prof.location,
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        editName = prof.name
+                                        editLocation = prof.location
+                                        editingProfile = prof
+                                    },
+                                    enabled = !ui.isBusy,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(tr("✏ แก้ไข", "✏ Edit"), color = Color(0xFF67E8F9), fontSize = 11.5.sp) }
+                                if (!prof.isLocalFile) {
+                                    OutlinedButton(
+                                        onClick = { vm.refreshM3uProfile(prof.id) },
+                                        enabled = !ui.isBusy,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(tr("🔄 อัปเดต", "🔄 Refresh"), fontSize = 11.5.sp) }
+                                }
+                                OutlinedButton(
+                                    onClick = { pendingDeleteProfile = prof },
+                                    enabled = !ui.isBusy,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text(tr("🗑 ลบ", "🗑 Del"), color = Color(0xFFFDA4AF), fontSize = 11.5.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

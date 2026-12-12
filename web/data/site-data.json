@@ -109,6 +109,7 @@
       "qrSubtitle": "รองรับทุกแอปธนาคารในประเทศไทย",
       "promptPayName": "ผู้พัฒนา JaecooMedia",
       "qrImage": "./assets/qr-promptpay.png",
+      "kofiUrl": "https://ko-fi.com/jaecoomedia",
       "contactText": "GitHub: pgbizarre/JaecooMedia",
       "contactUrl": "https://github.com/pgbizarre/JaecooMedia",
       "thankYouNote": "ขอบคุณทุกกำลังใจครับ! เงินสนับสนุนจะนำไปช่วยเป็นค่าเวลาพัฒนา ทดสอบอัปเดต และดูแลระบบเว็บให้ใช้งานฟรีต่อไปครับ"

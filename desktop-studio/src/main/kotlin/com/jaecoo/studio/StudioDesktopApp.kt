@@ -74,10 +74,18 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import org.json.JSONObject
+import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URI
+import javax.imageio.ImageIO
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -150,7 +158,8 @@ fun main() = application {
         }
         val baseDensity = LocalDensity.current
         CompositionLocalProvider(
-            LocalDensity provides Density(baseDensity.density * 0.80f, baseDensity.fontScale)
+            LocalDensity provides Density(baseDensity.density * 0.80f, baseDensity.fontScale),
+            LocalStudioLang provides ui.lang
         ) {
             MaterialTheme(colorScheme = scheme) {
                 StudioRootScreen(vm, ui, appIconPainter)
@@ -175,6 +184,25 @@ private fun loadPromptPayQrPainter(): BitmapPainter? {
                 filterQuality = FilterQuality.None
             )
         }
+    }.getOrNull()
+}
+
+private fun generateDesktopQrPainter(content: String, sizePx: Int = 260): BitmapPainter? {
+    return runCatching {
+        val hints = mapOf(EncodeHintType.MARGIN to 1)
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
+        val img = BufferedImage(sizePx, sizePx, BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until sizePx) {
+            for (y in 0 until sizePx) {
+                img.setRGB(x, y, if (matrix.get(x, y)) 0x000000 else 0xFFFFFF)
+            }
+        }
+        val baos = ByteArrayOutputStream()
+        ImageIO.write(img, "png", baos)
+        BitmapPainter(
+            image = org.jetbrains.skia.Image.makeFromEncoded(baos.toByteArray()).toComposeImageBitmap(),
+            filterQuality = FilterQuality.None
+        )
     }.getOrNull()
 }
 
@@ -300,7 +328,7 @@ private fun StudioTopBar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     value = ui.ipInput,
                     onValueChange = vm::updateIp,
                     readOnly = ui.isConnected,
-                    placeholder = { Text("ระบุ IP รถ เช่น 192.168.43.1 (วง Wi-Fi / Hotspot เดียวกัน)", fontSize = 13.sp, color = p.muted) },
+                    placeholder = { Text(tr("ระบุ IP รถ เช่น 192.168.43.1 (วง Wi-Fi / Hotspot เดียวกัน)", "Enter Car IP e.g. 192.168.43.1 (same Wi-Fi / Hotspot)"), fontSize = 13.sp, color = p.muted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.Transparent,
@@ -315,14 +343,14 @@ private fun StudioTopBar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                         onClick = vm::scanWifiDevices,
                         enabled = !ui.isScanning && !ui.isBusy
                     ) {
-                        Text(if (ui.isScanning) "กำลังสแกน..." else "🔍 สแกนหารถ", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        Text(if (ui.isScanning) tr("กำลังสแกน...", "Scanning...") else tr("🔍 สแกนหารถ", "🔍 Scan Car"), fontSize = 12.sp, maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = vm::connectBothChannels,
                         enabled = !ui.isBusy,
                         colors = ButtonDefaults.buttonColors(containerColor = VioletAccent)
                     ) {
-                        Text("เชื่อมต่อ", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(tr("เชื่อมต่อ", "Connect"), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 } else {
                     Box(
@@ -332,26 +360,32 @@ private fun StudioTopBar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                             .border(1.dp, MintAccent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("● เชื่อมต่อแล้ว", color = MintAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(tr("● เชื่อมต่อแล้ว", "● Connected"), color = MintAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = vm::disconnectCar,
                         enabled = !ui.isBusy
                     ) {
-                        Text("เลิกเชื่อมต่อ", color = RoseAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(tr("เลิกเชื่อมต่อ", "Disconnect"), color = RoseAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
 
-            // Status Badges + Theme Toggle
+            // Status Badges + Language Toggle + Theme Toggle
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val adbLabel = when {
                     ui.adbOnline -> "ADB :5555"
-                    ui.isConnected && ui.adbState == "unauthorized" -> "ADB รออนุญาต"
+                    ui.isConnected && ui.adbState == "unauthorized" -> tr("ADB รออนุญาต", "ADB Unauth")
                     else -> "ADB :5555"
                 }
                 StatusPill(adbLabel, ui.adbOnline, p)
                 StatusPill("WIFI : 8088", ui.httpOnline, p)
+                OutlinedButton(
+                    onClick = vm::toggleLang,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text("🌐 ${ui.lang.label}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanAccent, maxLines = 1, softWrap = false)
+                }
                 OutlinedButton(onClick = vm::toggleTheme) {
                     Text(if (ui.isDark) "☀" else "🌙", fontSize = 13.sp)
                 }
@@ -384,6 +418,11 @@ private fun StatusPill(label: String, online: Boolean, p: StudioPalette) {
 private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
     var showCoffeeDialog by remember { mutableStateOf(false) }
     val qrPainter = remember { loadPromptPayQrPainter() }
+    val kofiUrl = "https://ko-fi.com/jaecoomedia"
+    val kofiQrPainter = remember { generateDesktopQrPainter(kofiUrl, 260) }
+    var coffeePayMode by remember(ui.lang, showCoffeeDialog) {
+        mutableStateOf(if (ui.lang == StudioLang.EN) "kofi" else "promptpay")
+    }
 
     if (showCoffeeDialog) {
         androidx.compose.material3.AlertDialog(
@@ -416,11 +455,46 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                         }
                         Column {
                             Text("Buy Me a Coffee", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("เลี้ยงกาแฟผู้พัฒนา Jaecoo Studio", color = p.muted, fontSize = 11.5.sp)
+                            Text(tr("เลี้ยงกาแฟผู้พัฒนา Jaecoo Studio", "Support the Jaecoo Studio developer"), color = p.muted, fontSize = 11.5.sp)
                         }
                     }
 
-                    // Minimal Crisp PromptPay QR Frame
+                    // Payment Mode Toggle (PromptPay vs Ko-fi)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(p.surfaceStrong)
+                            .border(1.dp, p.border, RoundedCornerShape(10.dp))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            "promptpay" to tr("🇹🇭 PromptPay", "🇹🇭 PromptPay"),
+                            "kofi" to tr("☕ Ko-fi (บัตร/สากล)", "☕ Ko-fi (Card/Global)")
+                        ).forEach { (key, label) ->
+                            val selected = coffeePayMode == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) AmberAccent else Color.Transparent)
+                                    .clickable { coffeePayMode = key }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) Color(0xFF1F1400) else p.muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // QR Frame
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(18.dp))
@@ -429,34 +503,66 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                             .padding(14.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (qrPainter != null) {
-                            Image(
-                                painter = qrPainter,
-                                contentDescription = "PromptPay QR Code",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(185.dp)
-                            )
+                        if (coffeePayMode == "promptpay") {
+                            if (qrPainter != null) {
+                                Image(
+                                    painter = qrPainter,
+                                    contentDescription = "PromptPay QR Code",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(185.dp)
+                                )
+                            } else {
+                                Text(tr("ไม่พบไฟล์ QR PromptPay", "PromptPay QR not found"), color = Color(0xFF0F172A), fontSize = 12.sp)
+                            }
                         } else {
-                            Text("ไม่พบไฟล์ QR PromptPay", color = Color(0xFF0F172A), fontSize = 12.sp)
+                            if (kofiQrPainter != null) {
+                                Image(
+                                    painter = kofiQrPainter,
+                                    contentDescription = "Ko-fi QR Code",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(185.dp)
+                                )
+                            } else {
+                                Text("ko-fi.com/jaecoomedia", color = Color(0xFF0F172A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0xFF0EA5E9).copy(alpha = 0.14f))
-                            .border(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
+                    if (coffeePayMode == "promptpay") {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF0EA5E9).copy(alpha = 0.14f))
+                                .border(1.dp, Color(0xFF0EA5E9).copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                tr("PromptPay QR • สแกนผ่านแอปธนาคาร", "PromptPay QR • Scan with Thai Banking App"),
+                                color = if (ui.isDark) Color(0xFF7DD3FC) else Color(0xFF0369A1),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                runCatching { Desktop.getDesktop().browse(URI(kofiUrl)) }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberAccent, contentColor = Color(0xFF1F1400)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(tr("☕ เปิดหน้า Ko-fi (jaecoomedia)", "☕ Open Ko-fi (jaecoomedia)"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                         Text(
-                            "PromptPay QR • สแกนผ่านแอปธนาคาร",
-                            color = if (ui.isDark) Color(0xFF7DD3FC) else Color(0xFF0369A1),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            tr("รองรับ Visa / Mastercard / Apple Pay / Google Pay • กำหนดยอดเองได้", "Visa / Mastercard / Apple Pay / Google Pay • Any amount"),
+                            color = p.muted,
+                            fontSize = 10.5.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
+
                     Text(
-                        "ขอบคุณทุกการสนับสนุนครับ ♥",
+                        tr("ขอบคุณทุกการสนับสนุนครับ ♥", "Thank you for your support ♥"),
                         color = p.muted,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center
@@ -468,7 +574,7 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                     onClick = { showCoffeeDialog = false },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("ปิด", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("ปิด", "Close"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -504,8 +610,15 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(pane.iconLabel, fontSize = 14.sp)
+                val paneLabel = when (pane) {
+                    StudioPane.OVERVIEW -> "Studio Canvas"
+                    StudioPane.SERVICE -> "Backup & Service"
+                    StudioPane.MEDIA -> "M3U / Media Deck"
+                    StudioPane.ANDROID -> tr("มือถือ Android", "Android Phone")
+                    StudioPane.TERMINAL -> "ADB Shell"
+                }
                 Text(
-                    pane.title,
+                    paneLabel,
                     color = if (active) p.text else p.muted,
                     fontSize = 13.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
@@ -522,10 +635,13 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                 .border(1.dp, p.border, RoundedCornerShape(14.dp))
                 .padding(11.dp)
         ) {
-            Text("ไม่ต้องใช้สาย USB", color = p.text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text(tr("ไม่ต้องใช้สาย USB", "No USB Cable Needed"), color = p.text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(3.dp))
             Text(
-                "ต่อคอมพ์และจอรถใน Wi-Fi / Hotspot วงเดียวกัน แล้วกดสแกนหารถได้ทันที",
+                tr(
+                    "ต่อคอมพ์และจอรถใน Wi-Fi / Hotspot วงเดียวกัน แล้วกดสแกนหารถได้ทันที",
+                    "Connect your computer and car screen to the same Wi-Fi / Hotspot and tap Scan Car."
+                ),
                 color = p.muted,
                 fontSize = 10.5.sp,
                 lineHeight = 14.sp
@@ -574,7 +690,7 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                     maxLines = 1
                 )
                 Text(
-                    "เลี้ยงกาแฟ",
+                    tr("เลี้ยงกาแฟ", "Buy coffee"),
                     color = p.muted,
                     fontSize = 10.sp,
                     maxLines = 1
@@ -648,7 +764,10 @@ private fun StudioCenterCanvas(
                 ) {
                     Text("⚠", fontSize = 16.sp)
                     Text(
-                        "ยังไม่ได้เชื่อมต่อรถ — กรุณากด \"สแกนหารถ\" หรือระบุ IP แล้วกด \"เชื่อมต่อ\" ด้านบนก่อน จึงจะสั่งงานปุ่มต่างๆ ได้ (สามารถเลื่อนดูแท็บด้านซ้ายได้)",
+                        tr(
+                            "ยังไม่ได้เชื่อมต่อรถ — กรุณากด \"สแกนหารถ\" หรือระบุ IP แล้วกด \"เชื่อมต่อ\" ด้านบนก่อน จึงจะสั่งงานปุ่มต่างๆ ได้ (สามารถเลื่อนดูแท็บด้านซ้ายได้)",
+                            "Not connected to car — click \"Scan Car\" or enter IP and click \"Connect\" above to run actions (you can browse tabs freely)."
+                        ),
                         color = if (ui.isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
@@ -673,7 +792,14 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Wireless Head-Unit Studio", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลเข้าศูนย์ผ่าน Wi-Fi ในหน้าเดียว", color = p.muted, fontSize = 13.sp)
+                Text(
+                    tr(
+                        "ติดตั้งแอป ตั้งสิทธิ์ Device Owner และสำรองข้อมูลเข้าศูนย์ผ่าน Wi-Fi ในหน้าเดียว",
+                        "Install apps, grant Device Owner & manage service backups over Wi-Fi in one workspace."
+                    ),
+                    color = p.muted,
+                    fontSize = 13.sp
+                )
             }
             Spacer(Modifier.width(12.dp))
             Button(
@@ -681,11 +807,14 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                 enabled = ui.isConnected && !ui.isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = CyanAccent)
             ) {
-                Text("🚀 ติดตั้งครบชุดอัตโนมัติ*", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(tr("🚀 ติดตั้งครบชุดอัตโนมัติ*", "🚀 One-Click Full Setup*"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         Text(
-            "* ติดตั้งครบชุดอัตโนมัติ: (1) เชื่อม Wi-Fi ADB :5555  •  (2) ติดตั้ง JaecooMedia APK ล่าสุด  •  (3) ตั้งสิทธิ์ Device Owner + Overlay + Usage Stats + Battery Whitelist  •  (4) เปิดแอป JaecooMedia บนจอรถ (ไม่แก้ไขหรือลบแอปเดิมของรถ)",
+            tr(
+                "* ติดตั้งครบชุดอัตโนมัติ: (1) เชื่อม Wi-Fi ADB :5555  •  (2) ติดตั้ง JaecooMedia APK ล่าสุด  •  (3) ตั้งสิทธิ์ Device Owner + Overlay + Usage Stats + Battery Whitelist  •  (4) เปิดแอป JaecooMedia บนจอรถ (ไม่แก้ไขหรือลบแอปเดิมของรถ)",
+                "* One-Click Setup: (1) Connect Wi-Fi ADB :5555  •  (2) Install latest JaecooMedia APK  •  (3) Grant Device Owner + Overlay + Usage Stats + Battery Whitelist  •  (4) Launch JaecooMedia (stock apps untouched)"
+            ),
             color = p.muted,
             fontSize = 11.5.sp,
             lineHeight = 16.sp
@@ -696,8 +825,8 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
 
     // Connected 5-step pipeline
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PipelineNode("STEP 01", "Wi-Fi Discovery", if (ui.isConnected) ui.ipInput else "รอเชื่อมต่อ", ui.isConnected, p, Modifier.weight(1f))
-        PipelineNode("STEP 02", "ADB Over TCP", if (ui.adbOnline) "Connected" else "พอร์ต 5555", ui.adbOnline, p, Modifier.weight(1f))
+        PipelineNode("STEP 01", "Wi-Fi Discovery", if (ui.isConnected) ui.ipInput else tr("รอเชื่อมต่อ", "Waiting"), ui.isConnected, p, Modifier.weight(1f))
+        PipelineNode("STEP 02", "ADB Over TCP", if (ui.adbOnline) "Connected" else tr("พอร์ต 5555", "Port 5555"), ui.adbOnline, p, Modifier.weight(1f))
         PipelineNode("STEP 03", "Deploy APK", ui.jaecooVersion.ifBlank { if (ui.httpOnline) "Online" else "JaecooMedia" }, ui.jaecooVersion.isNotBlank() || ui.httpOnline, p, Modifier.weight(1f))
         PipelineNode("STEP 04", "Device Owner", if (ui.isDirectOwner) "Direct ✓" else "dpm & Grants", ui.isDirectOwner, p, Modifier.weight(1f))
         PipelineNode("STEP 05", "Live Control", if (ui.httpOnline) "Online :8088" else "API :8088", ui.httpOnline, p, Modifier.weight(1f))
@@ -722,7 +851,7 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("JAECOO J5 • LIVE", color = Color(0xFF94A3B8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        if (ui.isConnected) "● ONLINE • เชื่อมต่อแล้ว" else "● OFFLINE",
+                        if (ui.isConnected) tr("● ONLINE • เชื่อมต่อแล้ว", "● ONLINE • Connected") else "● OFFLINE",
                         color = if (ui.isConnected) MintAccent else Color(0xFF64748B),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -741,16 +870,16 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (ui.isConnected) ui.carModel.ifBlank { "Jaecoo Head Unit (${ui.ipInput})" } else "ยังไม่ได้เชื่อมต่อรถ",
+                        if (ui.isConnected) ui.carModel.ifBlank { "Jaecoo Head Unit (${ui.ipInput})" } else tr("ยังไม่ได้เชื่อมต่อรถ", "Not Connected"),
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         when {
-                            !ui.isConnected -> "ใส่ IP ด้านบนหรือกด สแกนหารถ"
-                            ui.carSdk.isNotBlank() -> "Android SDK ${ui.carSdk} • ${ui.ipInput} • เชื่อมต่อแล้ว"
-                            else -> "${ui.ipInput} • เชื่อมต่อผ่าน WIFI : 8088 แล้ว"
+                            !ui.isConnected -> tr("ใส่ IP ด้านบนหรือกด สแกนหารถ", "Enter IP above or click Scan Car")
+                            ui.carSdk.isNotBlank() -> tr("Android SDK ${ui.carSdk} • ${ui.ipInput} • เชื่อมต่อแล้ว", "Android SDK ${ui.carSdk} • ${ui.ipInput} • Connected")
+                            else -> tr("${ui.ipInput} • เชื่อมต่อผ่าน WIFI : 8088 แล้ว", "${ui.ipInput} • Connected via WIFI : 8088")
                         },
                         color = if (ui.isConnected) MintAccent else Color(0xFF94A3B8),
                         fontSize = 11.sp
@@ -781,8 +910,8 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
             GlassCard(p, Modifier.fillMaxWidth()) {
                 Text("UTILITY", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text("สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("สั่งเปิดแอป JaecooMedia กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถทันที", color = p.muted, fontSize = 11.5.sp)
+                Text(tr("สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ", "Launch App / Car Home / Wi-Fi"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(tr("สั่งเปิดแอป JaecooMedia กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถทันที", "Open JaecooMedia, return Home, or open Wi-Fi picker on car screen"), color = p.muted, fontSize = 11.5.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -790,13 +919,13 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                         enabled = ui.isConnected && !ui.isBusy,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
-                    ) { Text("▶ เปิดแอป", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    ) { Text(tr("▶ เปิดแอป", "▶ Open App"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     OutlinedButton(
                         onClick = { vm.runShell("input keyevent 3") },
                         enabled = ui.isConnected && !ui.isBusy,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f)
-                    ) { Text("🏠 โฮมรถ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    ) { Text(tr("🏠 โฮมรถ", "🏠 Home"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -805,7 +934,7 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("📶 เปิดหน้าเลือก Wi-Fi บนรถ", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                ) { Text(tr("📶 เปิดหน้าเลือก Wi-Fi บนรถ", "📶 Open Car Wi-Fi Settings"), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             }
         }
 
@@ -815,47 +944,47 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                 GlassCard(p, Modifier.weight(1f)) {
                     Text("CHANNEL A • ADB :5555", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
-                    Text("ลง JaecooMedia ทันที", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("ส่ง APK ที่ฝังในตัวแอปติดตั้งเข้าจอรถผ่าน Wi-Fi ADB", color = p.muted, fontSize = 12.sp)
+                    Text(tr("ลง JaecooMedia ทันที", "Install JaecooMedia"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("ส่ง APK ที่ฝังในตัวแอปติดตั้งเข้าจอรถผ่าน Wi-Fi ADB", "Push bundled APK to car head unit over Wi-Fi ADB"), color = p.muted, fontSize = 12.sp)
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { vm.installBundled("media") },
                         enabled = ui.isConnected && !ui.isBusy,
                         colors = ButtonDefaults.buttonColors(containerColor = VioletAccent),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("📦 ติดตั้ง JaecooMedia", maxLines = 1, softWrap = false) }
+                    ) { Text(tr("📦 ติดตั้ง JaecooMedia", "📦 Install JaecooMedia"), maxLines = 1, softWrap = false) }
                 }
 
                 GlassCard(p, Modifier.weight(1f)) {
                     Text("ADMIN • DEVICE OWNER", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
-                    Text("ตั้ง Device Owner & สิทธิ์", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("รัน dpm set-device-owner + Overlay + Usage Stats", color = p.muted, fontSize = 12.sp)
+                    Text(tr("ตั้ง Device Owner & สิทธิ์", "Set Device Owner & Grants"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("รัน dpm set-device-owner + Overlay + Usage Stats", "Run dpm set-device-owner + Overlay + Usage Stats"), color = p.muted, fontSize = 12.sp)
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = vm::provisionDeviceOwner,
                         enabled = ui.isConnected && !ui.isBusy,
                         colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("🛡 ตั้ง Device Owner", maxLines = 1, softWrap = false) }
+                    ) { Text(tr("🛡 ตั้ง Device Owner", "🛡 Set Device Owner"), maxLines = 1, softWrap = false) }
                 }
             }
 
             GlassCard(p, Modifier.fillMaxWidth()) {
                 Text("CUSTOM APK DEPLOY", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                Text("ติดตั้งไฟล์ .APK อื่นๆ บนคอมพ์ผ่าน Wi-Fi", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("เลือกไฟล์ .apk จากเครื่อง Mac / Windows เพื่อติดตั้งลงจอรถอัตโนมัติ (adb install -r -g)", color = p.muted, fontSize = 12.sp)
+                Text(tr("ติดตั้งไฟล์ .APK อื่นๆ บนคอมพ์ผ่าน Wi-Fi", "Install Any Local .APK Over Wi-Fi"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(tr("เลือกไฟล์ .apk จากเครื่อง Mac / Windows เพื่อติดตั้งลงจอรถอัตโนมัติ (adb install -r -g)", "Pick any .apk from Mac / Windows to install silently (adb install -r -g)"), color = p.muted, fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
-                        val file = pickLocalFile("เลือกไฟล์ .apk ที่ต้องการติดตั้ง", ".apk")
+                        val file = pickLocalFile("Select .apk file", ".apk")
                         if (file != null) vm.installCustomApk(file)
                     },
                     enabled = ui.isConnected && !ui.isBusy,
                     colors = ButtonDefaults.buttonColors(containerColor = IndigoAccent),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("📂 เลือกไฟล์ .apk จากเครื่องเพื่อติดตั้ง", maxLines = 1, softWrap = false) }
+                ) { Text(tr("📂 เลือกไฟล์ .apk จากเครื่องเพื่อติดตั้ง", "📂 Choose Local .apk to Install"), maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -1029,9 +1158,9 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text("Service Center Vault", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("สำรองแอป & ตั้งค่าเป็น .zip ซ่อน/ลบก่อนเข้าศูนย์ และกู้คืนกลับ 100%", color = p.muted, fontSize = 13.sp)
+            Text(tr("สำรองแอป & ตั้งค่าเป็น .zip ซ่อน/ลบก่อนเข้าศูนย์ และกู้คืนกลับ 100%", "Back up apps & settings to .zip, hide/remove for dealer service & restore 100%."), color = p.muted, fontSize = 13.sp)
         }
-        OutlinedButton(onClick = vm::refreshServiceStatus, enabled = ui.isConnected && !ui.svcBusy) { Text("🔄 รีเฟรชสถานะ", maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::refreshServiceStatus, enabled = ui.isConnected && !ui.svcBusy) { Text(tr("🔄 รีเฟรชสถานะ", "🔄 Refresh Status"), maxLines = 1, softWrap = false) }
     }
 
     // Progress Banner (Transfer % OR Car Service busy progress)
@@ -1065,12 +1194,12 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         GlassCard(p, Modifier.weight(1f)) {
             Text("1. EXPORT BACKUP", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("สำรองแอปที่เลือก (.zip)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(tr("สำรองแอปที่เลือก (.zip)", "Export App & Data Backup (.zip)"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             val latestDesc = if (ui.svcLatestBackupName.isNotBlank()) {
                 val mb = String.format(Locale.US, "%.1f", ui.svcLatestBackupSizeBytes / (1024.0 * 1024.0))
-                "ล่าสุด: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} แอป • $mb MB)"
+                tr("ล่าสุด: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} แอป • $mb MB)", "Latest: ${ui.svcLatestBackupName} (${ui.svcLatestBackupCount} apps • $mb MB)")
             } else {
-                "ยังไม่มีไฟล์สำรองบนรถ"
+                tr("ยังไม่มีไฟล์สำรองบนรถ", "No backup file on head unit yet")
             }
             Text(latestDesc, color = p.muted, fontSize = 12.sp)
             Spacer(Modifier.height(10.dp))
@@ -1081,27 +1210,27 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("📦 สำรองไฟล์", fontSize = 11.5.sp, maxLines = 1, softWrap = false)
+                    Text(tr("📦 สำรองไฟล์", "📦 Create Backup"), fontSize = 11.5.sp, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = {
-                        val dir = pickLocalDirectory("เลือกโฟลเดอร์สำหรับบันทึกไฟล์สำรอง .zip")
+                        val dir = pickLocalDirectory("Select folder to save backup .zip")
                         if (dir != null) vm.downloadLatestBackupToComputer(dir)
                     },
                     enabled = ui.isConnected && ui.svcLatestBackupName.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
-                ) { Text("⬇ โหลด .zip ลงคอมพ์", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                ) { Text(tr("⬇ โหลด .zip ลงคอมพ์", "⬇ Download .zip"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
             }
         }
 
         GlassCard(p, Modifier.weight(1f)) {
             Text("2. CLEAN BEFORE SERVICE", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("เตรียมรถเข้าศูนย์", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(tr("เตรียมรถเข้าศูนย์", "Prepare Car for Service"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = ui.isConnected) { vm.setSvcAutoBackup(!ui.svcAutoBackup) }) {
                 Checkbox(checked = ui.svcAutoBackup, onCheckedChange = vm::setSvcAutoBackup, enabled = ui.isConnected)
-                Text("สำรอง .zip อัตโนมัติก่อนซ่อน/ลบ", color = p.muted, fontSize = 12.sp)
+                Text(tr("สำรอง .zip อัตโนมัติก่อนซ่อน/ลบ", "Auto-backup .zip before hiding/removing"), color = p.muted, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -1110,7 +1239,7 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("👁 ซ่อนแอป", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    Text(tr("👁 ซ่อนแอป", "👁 Hide Apps"), fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
                 Button(
                     onClick = { vm.cleanForService("uninstall") },
@@ -1118,7 +1247,7 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
                     colors = ButtonDefaults.buttonColors(containerColor = RoseAccent),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
-                ) { Text("🗑 ลบแอปเสริม", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                ) { Text(tr("🗑 ลบแอปเสริม", "🗑 Uninstall Apps"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
             Spacer(Modifier.height(8.dp))
             Button(
@@ -1134,7 +1263,10 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "🔄 คืนรถเดิม 100%\n(ลบทุกแอปเสริม + JaecooMedia + Dhizuku)",
+                    tr(
+                        "🔄 คืนรถเดิม 100%\n(ลบทุกแอปเสริม + JaecooMedia + Dhizuku)",
+                        "🔄 Restore 100% Factory Stock\n(Remove 3rd-party Apps + JaecooMedia + Dhizuku)"
+                    ),
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -1147,11 +1279,11 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Text("3. RESTORE AFTER SERVICE", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text("คืนค่ากลับหลังรับรถจากศูนย์", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(tr("คืนค่ากลับหลังรับรถจากศูนย์", "Restore All After Service"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = {
-                val file = pickLocalFile("เลือกไฟล์สำรอง .zip เพื่อคืนค่ารถกลับครบชุด", ".zip")
+                val file = pickLocalFile("Select backup .zip to restore", ".zip")
                 if (file != null) vm.fullRestoreFromZipAfterService(file)
             },
             enabled = ui.isConnected && ui.adbOnline && !ui.isBusy && !ui.isUploadingZip,
@@ -1160,7 +1292,10 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                "🚀 คืนค่าครบชุดจาก .zip (หลังรับรถเดิม: ลง JaecooMedia + ตั้ง Owner + กู้ทุกแอป)",
+                tr(
+                    "🚀 คืนค่าครบชุดจาก .zip (หลังรับรถเดิม: ลง JaecooMedia + ตั้ง Owner + กู้ทุกแอป)",
+                    "🚀 Full Restore from .zip (Install JaecooMedia + Set Owner + Restore Apps)"
+                ),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -1171,14 +1306,14 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    val file = pickLocalFile("เลือกไฟล์สำรอง .zip จากคอมพิวเตอร์", ".zip")
+                    val file = pickLocalFile("Select backup .zip", ".zip")
                     if (file != null) vm.uploadBackupZip(file)
                 },
                 enabled = ui.isConnected && ui.httpOnline && !ui.isUploadingZip,
                 colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("📤 อัปโหลด .zip คืนค่า (%)", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("📤 อัปโหลด .zip คืนค่า (%)", "📤 Upload .zip Restore (%)"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
 
             Button(
                 onClick = vm::restoreHiddenApps,
@@ -1186,28 +1321,28 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
                 colors = ButtonDefaults.buttonColors(containerColor = MintAccent),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("🔓 เลิกซ่อนทั้งหมด", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("🔓 เลิกซ่อนทั้งหมด", "🔓 Unhide All Apps"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
 
             OutlinedButton(
                 onClick = vm::restoreLocalBackup,
                 enabled = ui.isConnected && !ui.svcBusy,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
-            ) { Text("📲 คืนจากไฟล์ล่าสุดบนรถ", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("📲 คืนจากไฟล์ล่าสุดบนรถ", "📲 Restore Latest on Car"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
         }
     }
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("เลือกแอปที่จะสำรอง / จัดการ (${ui.svcSelectedPkgs.size}/${ui.svcApps.size})", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(tr("เลือกแอปที่จะสำรอง / จัดการ (${ui.svcSelectedPkgs.size}/${ui.svcApps.size})", "Select Apps to Backup / Manage (${ui.svcSelectedPkgs.size}/${ui.svcApps.size})"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.selectAllSvc(true) }, enabled = ui.isConnected) { Text("เลือกทั้งหมด", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                OutlinedButton(onClick = { vm.selectAllSvc(false) }, enabled = ui.isConnected) { Text("ล้างทั้งหมด", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                OutlinedButton(onClick = { vm.selectAllSvc(true) }, enabled = ui.isConnected) { Text(tr("เลือกทั้งหมด", "Select All"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                OutlinedButton(onClick = { vm.selectAllSvc(false) }, enabled = ui.isConnected) { Text(tr("ล้างทั้งหมด", "Clear"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
         }
         Spacer(Modifier.height(10.dp))
         if (ui.svcApps.isEmpty()) {
-            Text("เชื่อมต่อรถผ่าน WIFI : 8088 ก่อนเพื่อดึงรายชื่อแอป", color = p.muted, fontSize = 12.sp)
+            Text(tr("เชื่อมต่อรถผ่าน WIFI : 8088 ก่อนเพื่อดึงรายชื่อแอป", "Connect via WIFI : 8088 first to load app list."), color = p.muted, fontSize = 12.sp)
         } else {
             ui.svcApps.forEach { app ->
                 val checked = app.packageName in ui.svcSelectedPkgs
@@ -1406,10 +1541,10 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text("Media & M3U Deck", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-            Text("ควบคุมการเล่น เพิ่มลิงก์/ไฟล์ M3U และดูรายการโปรไฟล์ที่มีอยู่บนรถ", color = p.muted, fontSize = 13.sp)
+            Text(tr("ควบคุมการเล่น เพิ่มลิงก์/ไฟล์ M3U และดูรายการโปรไฟล์ที่มีอยู่บนรถ", "Control playback, push M3U playlists/files & manage saved car profiles."), color = p.muted, fontSize = 13.sp)
         }
         OutlinedButton(onClick = vm::refreshMediaState, enabled = ui.isConnected) {
-            Text("🔄 รีเฟรช", maxLines = 1, softWrap = false)
+            Text(tr("🔄 รีเฟรช", "🔄 Refresh"), maxLines = 1, softWrap = false)
         }
     }
 
@@ -1425,17 +1560,17 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                     onClick = { vm.carMediaPost("/api/player/seek", JSONObject().put("deltaMs", -10000)) },
                     enabled = ui.isConnected,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) { Text("-10วิ", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("-10วิ", "-10s"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
                 Button(
                     onClick = { vm.carMediaPost("/api/player/toggle") },
                     enabled = ui.isConnected,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) { Text("⏯ เล่น/หยุด", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("⏯ เล่น/หยุด", "⏯ Play/Pause"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
                 OutlinedButton(
                     onClick = { vm.carMediaPost("/api/player/seek", JSONObject().put("deltaMs", 10000)) },
                     enabled = ui.isConnected,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) { Text("+10วิ", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("+10วิ", "+10s"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
                 Button(
                     onClick = { vm.carMediaPost("/api/player/popup") },
                     enabled = ui.isConnected,
@@ -1447,19 +1582,19 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                     enabled = ui.isConnected,
                     colors = ButtonDefaults.buttonColors(containerColor = RoseAccent),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) { Text("ปิด", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("ปิด", "Stop"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
             }
         }
 
         GlassCard(p, Modifier.weight(1f)) {
             Text("M3U PLAYLIST INJECTOR", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("เพิ่มลิงก์หรือไฟล์ M3U ให้รถ", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(tr("เพิ่มลิงก์หรือไฟล์ M3U ให้รถ", "Add M3U Link or File to Car"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = m3uName,
                 onValueChange = { m3uName = it },
                 enabled = ui.isConnected,
-                label = { Text("ชื่อโปรไฟล์ (เช่น ทีวีไทย)") },
+                label = { Text(tr("ชื่อโปรไฟล์ (เช่น ทีวีไทย)", "Profile Name (e.g. Live TV)")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1468,7 +1603,7 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                 value = m3uUrl,
                 onValueChange = { m3uUrl = it },
                 enabled = ui.isConnected,
-                label = { Text("ลิงก์ .m3u / .m3u8") },
+                label = { Text(tr("ลิงก์ .m3u / .m3u8", ".m3u / .m3u8 URL")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1479,15 +1614,15 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                     enabled = ui.isConnected,
                     colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
                     modifier = Modifier.weight(1f)
-                ) { Text("+ เพิ่มลิงก์ M3U", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("+ เพิ่มลิงก์ M3U", "+ Add M3U URL"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
                 OutlinedButton(
                     onClick = {
-                        val file = pickLocalFile("เลือกไฟล์ .m3u / .m3u8", ".m3u", ".m3u8")
+                        val file = pickLocalFile("Select .m3u / .m3u8 file", ".m3u", ".m3u8")
                             ?: return@OutlinedButton
                         vm.importM3uFile(m3uName, file)
                     },
                     enabled = ui.isConnected
-                ) { Text("📂 นำเข้าไฟล์", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                ) { Text(tr("📂 นำเข้าไฟล์", "📂 Import File"), maxLines = 1, softWrap = false, fontSize = 12.sp) }
             }
         }
     }
@@ -1497,19 +1632,19 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("EXISTING M3U PROFILES ON CAR", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("โปรไฟล์ M3U ที่มีอยู่บนรถ (${ui.m3uProfiles.size} โปรไฟล์)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(tr("โปรไฟล์ M3U ที่มีอยู่บนรถ (${ui.m3uProfiles.size} โปรไฟล์)", "Saved M3U Profiles on Car (${ui.m3uProfiles.size})"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(onClick = vm::refreshMediaState, enabled = ui.isConnected) {
-                Text("🔄 ดึงรายชื่อล่าสุด", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                Text(tr("🔄 ดึงรายชื่อล่าสุด", "🔄 Refresh List"), fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         }
         Spacer(Modifier.height(10.dp))
         when {
             !ui.isConnected -> {
-                Text("ยังไม่ได้เชื่อมต่อรถ — กดเชื่อมต่อรถก่อนเพื่อดูรายชื่อโปรไฟล์ M3U บนรถ", color = p.muted, fontSize = 12.5.sp)
+                Text(tr("ยังไม่ได้เชื่อมต่อรถ — กดเชื่อมต่อรถก่อนเพื่อดูรายชื่อโปรไฟล์ M3U บนรถ", "Not connected — connect to car first to view saved M3U profiles."), color = p.muted, fontSize = 12.5.sp)
             }
             ui.m3uProfiles.isEmpty() -> {
-                Text("ยังไม่มีโปรไฟล์ M3U ใน JaecooMedia บนรถ", color = p.muted, fontSize = 12.5.sp)
+                Text(tr("ยังไม่มีโปรไฟล์ M3U ใน JaecooMedia บนรถ", "No M3U profiles in JaecooMedia on car yet."), color = p.muted, fontSize = 12.5.sp)
             }
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1561,17 +1696,17 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
                                     editingProfile = prof
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("✏ แก้ไข", color = CyanAccent, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                            ) { Text(tr("✏ แก้ไข", "✏ Edit"), color = CyanAccent, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                             if (!prof.isLocalFile) {
                                 OutlinedButton(
                                     onClick = { vm.refreshM3uProfile(prof.id) },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) { Text("🔄 อัปเดต", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                                ) { Text(tr("🔄 อัปเดต", "🔄 Refresh"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                             }
                             OutlinedButton(
                                 onClick = { vm.deleteM3uProfile(prof.id) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("🗑 ลบ", color = RoseAccent, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                            ) { Text(tr("🗑 ลบ", "🗑 Delete"), color = RoseAccent, fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -1582,17 +1717,22 @@ private fun MediaPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) 
 
 @Composable
 private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
-    Text("ติดตั้งจากโทรศัพท์ Android", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-    Text("ใช้แอป JaecooInstaller บนมือถือ Android ต่อ Hotspot กับรถเพื่อลงแอปและตั้ง Device Owner โดยไม่ต้องมีคอมพ์", color = p.muted, fontSize = 13.sp)
+    Text(tr("ติดตั้งจากโทรศัพท์ Android", "Install from Android Phone"), color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+    Text(tr("ใช้แอป JaecooInstaller บนมือถือ Android ต่อ Hotspot กับรถเพื่อลงแอปและตั้ง Device Owner โดยไม่ต้องมีคอมพ์", "Use JaecooInstaller on an Android phone over Hotspot to install & provision without a PC."), color = p.muted, fontSize = 13.sp)
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Text("ANDROID COMPANION APK", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text("JaecooInstaller-v1.0.4.apk (ฝัง JaecooMedia ไว้ในตัวแล้ว)", color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(tr("JaecooInstaller-v1.0.8.apk (ฝัง JaecooMedia v3.7.19 ไว้ในตัวแล้ว)", "JaecooInstaller-v1.0.8.apk (bundles JaecooMedia v3.7.19)"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "1. กดบันทึกไฟล์ JaecooInstaller.apk ลงคอมพ์แล้วส่งเข้ามือถือ Android (หรือส่งเข้าอุปกรณ์ผ่าน Wi-Fi ADB)\n" +
-                "2. เปิด Hotspot จากมือถือ Android ให้จอรถเชื่อมต่อ\n" +
-                "3. เปิดแอป Jaecoo Installer → สแกนหาจอรถ → กดติดตั้งครบชุดอัตโนมัติ",
+            tr(
+                "1. กดบันทึกไฟล์ JaecooInstaller.apk ลงคอมพ์แล้วส่งเข้ามือถือ Android (หรือส่งเข้าอุปกรณ์ผ่าน Wi-Fi ADB)\n" +
+                    "2. เปิด Hotspot จากมือถือ Android ให้จอรถเชื่อมต่อ\n" +
+                    "3. เปิดแอป Jaecoo Installer → สแกนหาจอรถ → กดติดตั้งครบชุดอัตโนมัติ",
+                "1. Save JaecooInstaller.apk to your computer and transfer to your Android phone (or push via ADB)\n" +
+                    "2. Enable Hotspot on your Android phone and connect the car head unit\n" +
+                    "3. Open JaecooInstaller → Scan Car → One-Click Full Setup"
+            ),
             color = p.muted,
             fontSize = 12.sp,
             lineHeight = 18.sp
@@ -1601,16 +1741,16 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
                 onClick = {
-                    val dir = pickLocalDirectory("เลือกโฟลเดอร์สำหรับบันทึก JaecooInstaller.apk")
-                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.4.apk"))
+                    val dir = pickLocalDirectory("Select folder to save JaecooInstaller.apk")
+                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.8.apk"))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = VioletAccent)
-            ) { Text("💾 บันทึก JaecooInstaller.apk ลงเครื่อง") }
+            ) { Text(tr("💾 บันทึก JaecooInstaller.apk ลงเครื่อง", "💾 Save JaecooInstaller.apk")) }
             Button(
                 onClick = { vm.installBundled("installer") },
                 enabled = ui.isConnected && !ui.isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = CyanAccent)
-            ) { Text("📲 ส่งเข้าอุปกรณ์ที่เชื่อมอยู่ (:5555)", maxLines = 1, softWrap = false) }
+            ) { Text(tr("📲 ส่งเข้าอุปกรณ์ที่เชื่อมอยู่ (:5555)", "📲 Push to Connected Device (:5555)"), maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -1619,7 +1759,7 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
 private fun TerminalPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
     var cmdInput by remember { mutableStateOf("") }
     Text("Wireless ADB Shell", color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-    Text("ส่งคำสั่ง shell ไปยังจอรถผ่าน Wi-Fi ADB (:5555)", color = p.muted, fontSize = 13.sp)
+    Text(tr("ส่งคำสั่ง shell ไปยังจอรถผ่าน Wi-Fi ADB (:5555)", "Send shell commands to the head unit over Wi-Fi ADB (:5555)."), color = p.muted, fontSize = 13.sp)
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1627,7 +1767,7 @@ private fun TerminalPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                 value = cmdInput,
                 onValueChange = { cmdInput = it },
                 enabled = ui.isConnected,
-                placeholder = { Text("เช่น pm list packages -3 หรือ dpm set-device-owner ...") },
+                placeholder = { Text(tr("เช่น pm list packages -3 หรือ dpm set-device-owner ...", "e.g. pm list packages -3 or dpm set-device-owner ...")) },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -1635,10 +1775,10 @@ private fun TerminalPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.runShell("pm list packages -3") }, enabled = ui.isConnected && !ui.isBusy) { Text("แพ็กเกจแอปเสริม", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.runShell("dumpsys device_policy") }, enabled = ui.isConnected && !ui.isBusy) { Text("เช็ก Device Owner", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.runShell("getprop ro.product.model") }, enabled = ui.isConnected && !ui.isBusy) { Text("รุ่นจอรถ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.runShell("am start -n com.jaecoo.media/.MainActivity") }, enabled = ui.isConnected && !ui.isBusy) { Text("เปิด JaecooMedia", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = { vm.runShell("pm list packages -3") }, enabled = ui.isConnected && !ui.isBusy) { Text(tr("แพ็กเกจแอปเสริม", "3rd-Party Packages"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = { vm.runShell("dumpsys device_policy") }, enabled = ui.isConnected && !ui.isBusy) { Text(tr("เช็ก Device Owner", "Check Device Owner"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = { vm.runShell("getprop ro.product.model") }, enabled = ui.isConnected && !ui.isBusy) { Text(tr("รุ่นจอรถ", "Device Model"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = { vm.runShell("am start -n com.jaecoo.media/.MainActivity") }, enabled = ui.isConnected && !ui.isBusy) { Text(tr("เปิด JaecooMedia", "Open JaecooMedia"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -1678,7 +1818,7 @@ private fun StudioInspectorPanel(vm: StudioViewModel, ui: StudioUiState, p: Stud
                 OutlinedButton(
                     onClick = vm::clearLogs,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) { Text("ล้าง", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                ) { Text(tr("ล้าง", "Clear"), fontSize = 11.sp, maxLines = 1, softWrap = false) }
             }
         }
 

@@ -81,6 +81,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.jaecoo.media.data.M3uChannel
 import com.jaecoo.media.data.M3uProfile
+import com.jaecoo.media.i18n.AppLangManager
+import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.ui.M3uUiState
 import com.jaecoo.media.ui.theme.AccentBlue
 import com.jaecoo.media.ui.theme.AccentCyan
@@ -160,7 +162,12 @@ fun M3uScreen(
             getContentLauncher.launch("*/*")
         }.isSuccess
         if (!launchedGetContent) {
-            onShowError("จอรถเครื่องนี้ไม่มีตัวเลือกไฟล์ระบบ กรุณาเลือกจากรายการไฟล์ที่สแกนด้านบนแทนครับ")
+            onShowError(
+                AppLangManager.pick(
+                    "จอรถเครื่องนี้ไม่มีตัวเลือกไฟล์ระบบ กรุณาเลือกจากรายการไฟล์ที่สแกนด้านบนแทนครับ",
+                    "This head unit has no system file picker. Please pick from the scanned files above."
+                )
+            )
         }
     }
 
@@ -178,11 +185,11 @@ fun M3uScreen(
 
     if (showAddUrlDialog) {
         ProfileUrlDialog(
-            title = "เพิ่มโปรไฟล์ M3U ใหม่",
+            title = tr("เพิ่มโปรไฟล์ M3U ใหม่", "Add New M3U Profile"),
             initialName = "",
             initialLocation = "",
             isLocationEditable = true,
-            confirmLabel = "บันทึกและโหลดช่อง",
+            confirmLabel = tr("บันทึกและโหลดช่อง", "Save & Load Channels"),
             onDismiss = { showAddUrlDialog = false },
             onConfirm = { name, url ->
                 showAddUrlDialog = false
@@ -193,11 +200,11 @@ fun M3uScreen(
 
     editingProfile?.let { profile ->
         ProfileUrlDialog(
-            title = "แก้ไขโปรไฟล์",
+            title = tr("แก้ไขโปรไฟล์", "Edit Profile"),
             initialName = profile.name,
             initialLocation = profile.location,
             isLocationEditable = !profile.isLocalFile,
-            confirmLabel = "บันทึกการแก้ไข",
+            confirmLabel = tr("บันทึกการแก้ไข", "Save Changes"),
             onDismiss = { editingProfile = null },
             onConfirm = { name, url ->
                 val id = profile.id
@@ -211,10 +218,13 @@ fun M3uScreen(
         AlertDialog(
             onDismissRequest = { deletingProfile = null },
             containerColor = SurfaceDark,
-            title = { Text("ลบโปรไฟล์นี้?", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(tr("ลบโปรไฟล์นี้?", "Delete This Profile?"), color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "ต้องการลบโปรไฟล์ \"${profile.name}\" ออกจากรายการหรือไม่?",
+                    tr(
+                        "ต้องการลบโปรไฟล์ \"${profile.name}\" ออกจากรายการหรือไม่?",
+                        "Delete profile \"${profile.name}\" from your list?"
+                    ),
                     color = TextSecondary
                 )
             },
@@ -227,12 +237,12 @@ fun M3uScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YouTubeRed)
                 ) {
-                    Text("ลบโปรไฟล์", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(tr("ลบโปรไฟล์", "Delete"), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingProfile = null }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -268,7 +278,7 @@ fun M3uScreen(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = AccentCyan)
                 Spacer(modifier = Modifier.width(10.dp))
-                Text("กำลังโหลดรายการช่อง...", color = TextSecondary, fontSize = 14.sp)
+                Text(tr("กำลังโหลดรายการช่อง...", "Loading channels..."), color = TextSecondary, fontSize = 14.sp)
             }
         }
 
@@ -311,7 +321,7 @@ fun M3uScreen(
                 ) {
                     Icon(Icons.Default.AddLink, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("เพิ่มลิงก์ M3U", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(tr("เพิ่มลิงก์ M3U", "Add M3U URL"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
                 Button(
@@ -324,7 +334,7 @@ fun M3uScreen(
                 ) {
                     Icon(Icons.Default.FolderOpen, contentDescription = null, tint = AccentCyan)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("เปิดไฟล์ .m3u", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(tr("เปิดไฟล์ .m3u", "Open .m3u File"), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
@@ -344,14 +354,17 @@ fun M3uScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "ยังไม่มีโปรไฟล์ M3U ที่บันทึกไว้",
+                        text = tr("ยังไม่มีโปรไฟล์ M3U ที่บันทึกไว้", "No M3U profiles saved yet"),
                         color = TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "เพิ่มลิงก์ M3U หรือไฟล์ .m3u เพื่อบันทึกแยกเป็นโปรไฟล์ แก้ไข/ลบ/อัปเดตได้ทุกเมื่อ",
+                        text = tr(
+                            "เพิ่มลิงก์ M3U หรือไฟล์ .m3u เพื่อบันทึกแยกเป็นโปรไฟล์ แก้ไข/ลบ/อัปเดตได้ทุกเมื่อ",
+                            "Add an M3U URL or .m3u file to save as a profile — edit, update, or delete anytime."
+                        ),
                         color = TextSecondary,
                         fontSize = 14.sp
                     )
@@ -360,14 +373,14 @@ fun M3uScreen(
                         onClick = onLoadDemo,
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("โหลดโปรไฟล์ทดสอบระบบ (ลอง Popup ทันที)", color = AccentCyan)
+                        Text(tr("โหลดโปรไฟล์ทดสอบระบบ (ลอง Popup ทันที)", "Load Demo Playlist (Test Popup)"), color = AccentCyan)
                     }
                     Spacer(modifier = Modifier.height(90.dp))
                 }
             } else {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "โปรไฟล์ M3U ของคุณ (${profiles.size})",
+                    text = tr("โปรไฟล์ M3U ของคุณ (${profiles.size})", "Your M3U Profiles (${profiles.size})"),
                     color = TextSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -412,7 +425,7 @@ fun M3uScreen(
                         tint = AccentCyan
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("โปรไฟล์", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(tr("โปรไฟล์", "Profiles"), color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -425,7 +438,7 @@ fun M3uScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${openedProfile.channels.size} ช่อง",
+                        text = tr("${openedProfile.channels.size} ช่อง", "${openedProfile.channels.size} channels"),
                         color = AccentCyan,
                         fontSize = 12.sp
                     )
@@ -475,7 +488,7 @@ fun M3uScreen(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("ค้นหาชื่อช่อง หรือหมวดหมู่...", color = TextSecondary) },
+                placeholder = { Text(tr("ค้นหาชื่อช่อง หรือหมวดหมู่...", "Search channel name or category..."), color = TextSecondary) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
@@ -615,7 +628,10 @@ private fun M3uProfileCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${profile.channels.size} ช่อง • ${if (profile.isLocalFile) "ไฟล์ในเครื่อง" else "ลิงก์ออนไลน์"}",
+                        text = tr(
+                            "${profile.channels.size} ช่อง • ${if (profile.isLocalFile) "ไฟล์ในเครื่อง" else "ลิงก์ออนไลน์"}",
+                            "${profile.channels.size} ch • ${if (profile.isLocalFile) "Local File" else "Online URL"}"
+                        ),
                         color = AccentCyan,
                         fontSize = 12.sp
                     )
@@ -644,7 +660,7 @@ private fun M3uProfileCard(
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("เข้าดูช่อง", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(tr("เข้าดูช่อง", "Open"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 OutlinedButton(
@@ -653,9 +669,9 @@ private fun M3uProfileCard(
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = "แก้ไข", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Edit, contentDescription = tr("แก้ไข", "Edit"), tint = TextPrimary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("แก้ไข", color = TextPrimary, fontSize = 13.sp)
+                    Text(tr("แก้ไข", "Edit"), color = TextPrimary, fontSize = 13.sp)
                 }
 
                 IconButton(
@@ -763,7 +779,7 @@ private fun M3uChannelGridCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = if (isPlaying) "กำลังเล่น • ${channel.group}" else channel.group,
+                    text = if (isPlaying) tr("กำลังเล่น • ${channel.group}", "Playing • ${channel.group}") else channel.group,
                     color = if (isPlaying) AccentCyan else TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -852,7 +868,7 @@ private fun M3uChannelCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isPlaying) "กำลังเล่น • ${channel.group}" else channel.group,
+                    text = if (isPlaying) tr("กำลังเล่น • ${channel.group}", "Playing • ${channel.group}") else channel.group,
                     color = if (isPlaying) AccentCyan else TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -911,7 +927,7 @@ private fun ProfileUrlDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("ชื่อโปรไฟล์ (เช่น TV บ้าน, ช่องกีฬา)") },
+                    label = { Text(tr("ชื่อโปรไฟล์ (เช่น TV บ้าน, ช่องกีฬา)", "Profile name (e.g. Home TV, Sports)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -919,14 +935,14 @@ private fun ProfileUrlDialog(
                     OutlinedTextField(
                         value = url,
                         onValueChange = { url = it },
-                        label = { Text("ลิงก์ .m3u / .m3u8") },
+                        label = { Text(tr("ลิงก์ .m3u / .m3u8", ".m3u / .m3u8 URL")) },
                         placeholder = { Text("https://.../playlist.m3u") },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
                     Text(
-                        text = "ไฟล์: $initialLocation",
+                        text = tr("ไฟล์: $initialLocation", "File: $initialLocation"),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -944,7 +960,7 @@ private fun ProfileUrlDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ยกเลิก", color = TextSecondary)
+                Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
             }
         }
     )
@@ -964,7 +980,7 @@ private fun LocalM3uPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
-        title = { Text("เลือกไฟล์ .m3u ในเครื่อง", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(tr("เลือกไฟล์ .m3u ในเครื่อง", "Select Local .m3u File"), color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -976,12 +992,12 @@ private fun LocalM3uPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "ไฟล์ที่พบใน Download / LocalSend:",
+                        text = tr("ไฟล์ที่พบใน Download / LocalSend:", "Files found in Download / LocalSend:"),
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
                     TextButton(onClick = onRescan) {
-                        Text("สแกนใหม่", color = AccentCyan, fontSize = 13.sp)
+                        Text(tr("สแกนใหม่", "Rescan"), color = AccentCyan, fontSize = 13.sp)
                     }
                 }
 
@@ -994,7 +1010,10 @@ private fun LocalM3uPickerDialog(
                     }
                 } else if (scannedFiles.isEmpty()) {
                     Text(
-                        text = "ยังไม่พบไฟล์ .m3u ใน Download / Documents / LocalSend (อาจลองกด \"เปิดผ่านตัวเลือกไฟล์\" ด้านล่างหรือพิมพ์ Path เอง)",
+                        text = tr(
+                            "ยังไม่พบไฟล์ .m3u ใน Download / Documents / LocalSend (อาจลองกด \"เปิดผ่านตัวเลือกไฟล์\" ด้านล่างหรือพิมพ์ Path เอง)",
+                            "No .m3u files found in Download / Documents / LocalSend. Try System File Picker below or enter the path manually."
+                        ),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -1038,7 +1057,7 @@ private fun LocalM3uPickerDialog(
                 OutlinedTextField(
                     value = manualPath,
                     onValueChange = { manualPath = it },
-                    label = { Text("หรือพิมพ์ Path ไฟล์เอง") },
+                    label = { Text(tr("หรือพิมพ์ Path ไฟล์เอง", "Or type file path")) },
                     placeholder = { Text("/storage/emulated/0/Download/tv.m3u") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1049,7 +1068,7 @@ private fun LocalM3uPickerDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("เปิดจาก Path นี้", color = Color.White)
+                        Text(tr("เปิดจาก Path นี้", "Open from Path"), color = Color.White)
                     }
                 }
             }
@@ -1059,12 +1078,12 @@ private fun LocalM3uPickerDialog(
                 onClick = onOpenSystemPicker,
                 colors = ButtonDefaults.buttonColors(containerColor = AccentCyan)
             ) {
-                Text("ตัวเลือกไฟล์ระบบ", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                Text(tr("ตัวเลือกไฟล์ระบบ", "System File Picker"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ปิด", color = TextSecondary)
+                Text(tr("ปิด", "Close"), color = TextSecondary)
             }
         }
     )

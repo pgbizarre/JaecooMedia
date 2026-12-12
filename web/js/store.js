@@ -1,3 +1,5 @@
+import { applyStaticNavTranslations, getActiveLang, getLocalizedSiteData } from "./i18n.js";
+
 export const PLATFORM_LABELS = {
   macos: { name: "macOS", icon: "🍎", ext: ".dmg" },
   windows: { name: "Windows", icon: "🪟", ext: ".exe" },
@@ -69,7 +71,8 @@ export async function loadSiteData() {
     if (res.ok) {
       const data = await res.json();
       if (data && data.site && data.releases && data.howto) {
-        return { data, source: "api" };
+        const localeMeta = data._locale || { country: "TH", suggestedLang: "th" };
+        return { data, source: "api", localeMeta };
       }
     }
   } catch (_) {
@@ -79,8 +82,10 @@ export async function loadSiteData() {
   // 2) Fallback to static JSON bundled in web/data/site-data.json
   const fallback = await fetch("./data/site-data.json", { cache: "no-store" });
   const json = await fallback.json();
-  return { data: json, source: "static" };
+  return { data: json, source: "static", localeMeta: { country: "TH", suggestedLang: "th" } };
 }
+
+export { getLocalizedSiteData };
 
 export function getActiveRelease(data, platform) {
   const activeId = data?.releases?.active?.[platform];
@@ -92,7 +97,7 @@ export function getActiveRelease(data, platform) {
   );
 }
 
-export function applySharedChrome(site) {
+export function applySharedChrome(site, lang = getActiveLang()) {
   const bar = document.getElementById("announcementBar");
   if (bar && site?.announcement) {
     if (site.announcement.enabled && site.announcement.text) {
@@ -108,6 +113,8 @@ export function applySharedChrome(site) {
   if (brandName && site?.brandName) brandName.textContent = site.brandName;
   if (brandTagline && site?.brandTagline) brandTagline.textContent = site.brandTagline;
   if (footerText && site?.footerText) footerText.textContent = site.footerText;
+
+  applyStaticNavTranslations(lang);
 
   if (site?.support?.navLabel) {
     document.querySelectorAll(".nav-link-coffee").forEach((el) => {

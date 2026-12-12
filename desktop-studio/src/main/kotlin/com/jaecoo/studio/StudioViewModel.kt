@@ -45,6 +45,7 @@ data class M3uProfileItem(
 
 data class StudioUiState(
     val activePane: StudioPane = StudioPane.OVERVIEW,
+    val lang: StudioLang = StudioLangStore.load(),
     val isDark: Boolean = true,
     val ipInput: String = "",
     val adbReady: Boolean = false,
@@ -133,6 +134,22 @@ class StudioViewModel {
 
     fun toggleTheme() {
         _ui.update { it.copy(isDark = !it.isDark) }
+    }
+
+    fun toggleLang() {
+        val next = if (_ui.value.lang == StudioLang.TH) StudioLang.EN else StudioLang.TH
+        StudioLangStore.save(next)
+        _ui.update {
+            it.copy(
+                lang = next,
+                nowTitle = if (it.nowTitle == "ยังไม่ได้เล่นสื่อ" || it.nowTitle == "No media playing") {
+                    if (next == StudioLang.EN) "No media playing" else "ยังไม่ได้เล่นสื่อ"
+                } else it.nowTitle,
+                nowSubtitle = if (it.nowSubtitle == "เชื่อมต่อ WIFI : 8088 เพื่อควบคุมการเล่น" || it.nowSubtitle == "Connect WIFI : 8088 to control playback") {
+                    if (next == StudioLang.EN) "Connect WIFI : 8088 to control playback" else "เชื่อมต่อ WIFI : 8088 เพื่อควบคุมการเล่น"
+                } else it.nowSubtitle
+            )
+        }
     }
 
     fun updateIp(ip: String) {
