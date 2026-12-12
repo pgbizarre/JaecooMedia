@@ -7,7 +7,7 @@ import {
   showToast,
   trackEvent
 } from "./store.js";
-import { initLangToggle, t } from "./i18n.js";
+import { getLocalizedSiteDataSync, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -44,8 +44,24 @@ function applyPaymentMode(mode, lang) {
   if (kofiPanel) kofiPanel.style.display = resolved === "kofi" ? "block" : "none";
 }
 
-async function renderPage(rawData, lang) {
-  const data = await getLocalizedSiteData(rawData, lang);
+let coffeeRenderSeq = 0;
+
+function getCoffeeInput(rawData) {
+  const sup = rawData?.site?.support || {};
+  if (Array.isArray(sup.benefits) && sup.benefits.length > 0) return rawData;
+  return {
+    ...rawData,
+    site: {
+      ...(rawData?.site || {}),
+      support: {
+        ...sup,
+        benefits: [...DEFAULT_BENEFITS]
+      }
+    }
+  };
+}
+
+function applyCoffeeView(data, lang) {
   applySharedChrome(data.site, lang);
 
   const sup = data.site?.support || {};
@@ -71,13 +87,8 @@ async function renderPage(rawData, lang) {
   document.getElementById("coffeeBenefitsTitle").textContent =
     sup.benefitsTitle || (lang === "en" ? "How does your support help?" : "กำลังใจของคุณช่วยอะไรได้บ้าง?");
 
-  const rawBenefits =
+  const benefits =
     Array.isArray(sup.benefits) && sup.benefits.length > 0 ? sup.benefits : DEFAULT_BENEFITS;
-  let benefits = rawBenefits;
-  if (lang === "en" && !(Array.isArray(rawData.site?.support?.benefitsEn) && rawData.site.support.benefitsEn.some((x) => String(x || "").trim())) && (!Array.isArray(sup.benefits) || sup.benefits.length === 0)) {
-    const localizedDefault = await getLocalizedSiteData({ list: DEFAULT_BENEFITS }, "en");
-    benefits = localizedDefault.list || DEFAULT_BENEFITS;
-  }
 
   document.getElementById("coffeeBenefitsList").innerHTML = benefits
     .filter((b) => String(b || "").trim().length > 0)
@@ -141,6 +152,19 @@ async function renderPage(rawData, lang) {
 
   const backBtn = document.querySelector('main.container a[href="./index.html"]');
   if (backBtn) backBtn.textContent = t("coffee.backHome", lang);
+}
+
+async function renderPage(rawData, lang) {
+  const token = ++coffeeRenderSeq;
+  const coffeeInput = getCoffeeInput(rawData);
+  const opts = { scopes: ["site"] };
+  const syncData = getLocalizedSiteDataSync(coffeeInput, lang, opts);
+  applyCoffeeView(syncData, lang);
+
+  if (lang !== "en") return;
+  const localizedData = await getLocalizedSiteData(coffeeInput, lang, opts);
+  if (token !== coffeeRenderSeq) return;
+  applyCoffeeView(localizedData, lang);
 }
 
 async function main() {

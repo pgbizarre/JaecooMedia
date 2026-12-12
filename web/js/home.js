@@ -12,7 +12,7 @@ import {
   showToast,
   trackEvent
 } from "./store.js";
-import { getActiveLang, initLangToggle, t } from "./i18n.js";
+import { getActiveLang, getLocalizedSiteDataSync, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -550,14 +550,41 @@ function renderHeroAndSections(site) {
   if (tipsBtn) tipsBtn.textContent = t("support.tipsBtn", getActiveLang());
 }
 
-async function renderPage(rawData, source, lang) {
-  const data = await getLocalizedSiteData(rawData, lang);
+let renderSeq = 0;
+
+function applyHomeView(data, source, lang) {
   applySharedChrome(data.site, lang);
   renderHeroAndSections(data.site);
   renderDetectedCard(data, source);
   renderDownloadGrid(data, source);
   bindOptimisticDownloadCounters();
   renderFeatures(data.site);
+}
+
+async function renderPage(rawData, source, lang) {
+  const token = ++renderSeq;
+  const homeInput =
+    rawData?.site && !Array.isArray(rawData.site.installerFeatures)
+      ? {
+          ...rawData,
+          site: {
+            ...rawData.site,
+            installerFeatures: DEFAULT_INSTALLER_FEATURES.map((f) => ({ ...f }))
+          }
+        }
+      : rawData;
+
+  const opts = { scopes: ["site", "activeReleases"] };
+  // 1) Instant synchronous render (0ms static UI + manual EN + cached translations)
+  const syncData = getLocalizedSiteDataSync(homeInput, lang, opts);
+  applyHomeView(syncData, source, lang);
+
+  if (lang !== "en") return;
+
+  // 2) Background/async translation for any remaining uncached Thai strings on homepage
+  const localizedData = await getLocalizedSiteData(homeInput, lang, opts);
+  if (token !== renderSeq) return;
+  applyHomeView(localizedData, source, lang);
 }
 
 async function main() {

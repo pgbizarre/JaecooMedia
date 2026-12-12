@@ -8,7 +8,7 @@ import {
   showToast,
   trackEvent
 } from "./store.js";
-import { getActiveLang, initLangToggle, t } from "./i18n.js";
+import { getActiveLang, getLocalizedSiteDataSync, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -441,15 +441,19 @@ function renderSteps() {
 function applyHowtoPageStrings(lang) {
   const hero = document.querySelector("main.container > section.glass-card");
   if (hero) {
+    const badge = hero.querySelector(".badge");
     const h1 = hero.querySelector("h1");
     const p = hero.querySelector("p");
+    if (badge) badge.textContent = t("howto.badge", lang);
     if (h1) h1.textContent = t("howto.title", lang);
     if (p) p.textContent = t("howto.subtitle", lang);
   }
 }
 
-async function renderPage(rawData, lang, preferredTab = null) {
-  siteData = await getLocalizedSiteData(rawData, lang);
+let howtoRenderSeq = 0;
+
+function applyHowtoView(data, lang, preferredTab = null) {
+  siteData = data;
   applySharedChrome(siteData.site, lang);
   applyHowtoPageStrings(lang);
 
@@ -463,6 +467,18 @@ async function renderPage(rawData, lang, preferredTab = null) {
 
   renderTabs();
   renderSteps();
+}
+
+async function renderPage(rawData, lang, preferredTab = null) {
+  const token = ++howtoRenderSeq;
+  const opts = { scopes: ["site", "howtoCategories", "howtoSteps"] };
+  const syncData = getLocalizedSiteDataSync(rawData, lang, opts);
+  applyHowtoView(syncData, lang, preferredTab);
+
+  if (lang !== "en") return;
+  const localizedData = await getLocalizedSiteData(rawData, lang, opts);
+  if (token !== howtoRenderSeq) return;
+  applyHowtoView(localizedData, lang, preferredTab);
 }
 
 async function main() {

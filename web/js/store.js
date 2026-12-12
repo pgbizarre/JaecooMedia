@@ -1,4 +1,9 @@
-import { applyStaticNavTranslations, getActiveLang, getLocalizedSiteData } from "./i18n.js";
+import {
+  applyStaticNavTranslations,
+  getActiveLang,
+  getLocalizedSiteData,
+  getLocalizedSiteDataSync
+} from "./i18n.js";
 
 export const PLATFORM_LABELS = {
   macos: { name: "macOS", icon: "🍎", ext: ".dmg" },
@@ -85,7 +90,7 @@ export async function loadSiteData() {
   return { data: json, source: "static", localeMeta: { country: "TH", suggestedLang: "th" } };
 }
 
-export { getLocalizedSiteData };
+export { getLocalizedSiteData, getLocalizedSiteDataSync };
 
 export function getActiveRelease(data, platform) {
   const activeId = data?.releases?.active?.[platform];

@@ -8,7 +8,7 @@ import {
   showToast,
   trackEvent
 } from "./store.js";
-import { getActiveLang, initLangToggle, t } from "./i18n.js";
+import { getActiveLang, getLocalizedSiteDataSync, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -467,8 +467,10 @@ function applyTipsPageStrings(lang) {
   if (backBtn) backBtn.textContent = t("tips.backHome", lang);
 }
 
-async function renderPage(rawData, lang) {
-  siteData = await getLocalizedSiteData(rawData, lang);
+let faqRenderSeq = 0;
+
+function applyFaqView(data, lang) {
+  siteData = data;
   applySharedChrome(siteData.site, lang);
   applyTipsPageStrings(lang);
 
@@ -478,6 +480,18 @@ async function renderPage(rawData, lang) {
 
   renderTagTabs();
   renderFaqs();
+}
+
+async function renderPage(rawData, lang) {
+  const token = ++faqRenderSeq;
+  const opts = { scopes: ["site", "howtoFaqs"] };
+  const syncData = getLocalizedSiteDataSync(rawData, lang, opts);
+  applyFaqView(syncData, lang);
+
+  if (lang !== "en") return;
+  const localizedData = await getLocalizedSiteData(rawData, lang, opts);
+  if (token !== faqRenderSeq) return;
+  applyFaqView(localizedData, lang);
 }
 
 async function main() {

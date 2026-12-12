@@ -8,7 +8,7 @@ import {
   showToast,
   trackEvent
 } from "./store.js";
-import { getActiveLang, initLangToggle, t } from "./i18n.js";
+import { getActiveLang, getLocalizedSiteDataSync, initLangToggle, t } from "./i18n.js";
 
 initThemeToggle();
 
@@ -479,8 +479,10 @@ function renderGoodiesGrid() {
   });
 }
 
-async function renderPage(rawData, lang) {
-  siteData = await getLocalizedSiteData(rawData, lang);
+let goodiesRenderSeq = 0;
+
+function applyGoodiesView(data, lang) {
+  siteData = data;
   applySharedChrome(siteData.site, lang);
 
   const sec = siteData.goodies?.section || {};
@@ -492,6 +494,18 @@ async function renderPage(rawData, lang) {
 
   renderCategoryTabs();
   renderGoodiesGrid();
+}
+
+async function renderPage(rawData, lang) {
+  const token = ++goodiesRenderSeq;
+  const opts = { scopes: ["site", "goodies"] };
+  const syncData = getLocalizedSiteDataSync(rawData, lang, opts);
+  applyGoodiesView(syncData, lang);
+
+  if (lang !== "en") return;
+  const localizedData = await getLocalizedSiteData(rawData, lang, opts);
+  if (token !== goodiesRenderSeq) return;
+  applyGoodiesView(localizedData, lang);
 }
 
 async function main() {

@@ -183,20 +183,27 @@ export function initLangToggle(localeMeta, onChange) {
     actionsEl.prepend(btn);
   }
 
-  function refreshLabel(activeLang) {
+  function refreshLabel(activeLang, busy = false) {
+    const suffix = busy ? ` <span style="opacity:0.75;font-size:10px;">⏳</span>` : "";
     btn.innerHTML =
       activeLang === "en"
-        ? `🌐 <span style="opacity:0.65;">TH</span> / <strong>EN</strong>`
-        : `🌐 <strong>TH</strong> / <span style="opacity:0.65;">EN</span>`;
+        ? `🌐 <span style="opacity:0.65;">TH</span> / <strong>EN</strong>${suffix}`
+        : `🌐 <strong>TH</strong> / <span style="opacity:0.65;">EN</span>${suffix}`;
     btn.title = activeLang === "en" ? "Switch to Thai (ภาษาไทย)" : "Switch to English (ภาษาอังกฤษ)";
   }
 
-  refreshLabel(current);
+  refreshLabel(current, false);
   btn.onclick = async () => {
     const next = setSiteLang(getActiveLang() === "en" ? "th" : "en");
-    refreshLabel(next);
-    if (typeof onChange === "function") {
-      await onChange(next);
+    refreshLabel(next, next === "en");
+    try {
+      if (typeof onChange === "function") {
+        await onChange(next);
+      }
+    } finally {
+      if (getActiveLang() === next) {
+        refreshLabel(next, false);
+      }
     }
   };
 
@@ -241,6 +248,49 @@ function saveClientTrCache(cache) {
   } catch (_) {}
 }
 
+async function fetchBrowserJsonWithTimeout(url, timeoutMs = 5500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function browserGoogleTranslate(text, source, target) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(source)}&tl=${encodeURIComponent(target)}&dt=t&q=${encodeURIComponent(text)}`;
+  const json = await fetchBrowserJsonWithTimeout(url);
+  if (!Array.isArray(json?.[0])) return "";
+  const joined = json[0].map((part) => (Array.isArray(part) ? part[0] || "" : "")).join("").trim();
+  return joined && joined !== text ? joined : "";
+}
+
+async function browserMyMemoryTranslate(text, source, target) {
+  if (text.length > 420) return "";
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(`${source}|${target}`)}`;
+  const json = await fetchBrowserJsonWithTimeout(url);
+  const out = String(json?.responseData?.translatedText || "").trim();
+  if (!out || json?.quotaFinished || Number(json?.responseStatus) !== 200 || /MYMEMORY WARNING/i.test(out)) {
+    return "";
+  }
+  return out !== text ? out : "";
+}
+
+async function browserFallbackTranslateSingle(text, source, target) {
+  try {
+    const g = await browserGoogleTranslate(text, source, target);
+    if (g) return g;
+  } catch (_) {}
+  try {
+    const m = await browserMyMemoryTranslate(text, source, target);
+    if (m) return m;
+  } catch (_) {}
+  return "";
+}
+
 export async function translateTextsBatch(texts, target = "en", source = "th") {
   const clean = [
     ...new Set(
@@ -255,7 +305,7 @@ export async function translateTextsBatch(texts, target = "en", source = "th") {
   const cache = target === "en" ? loadClientTrCache() : {};
   const toFetch = [];
   for (const s of clean) {
-    if (cache[s]) {
+    if (cache[s] && cache[s] !== s) {
       result[s] = cache[s];
     } else {
       toFetch.push(s);
@@ -282,6 +332,24 @@ export async function translateTextsBatch(texts, target = "en", source = "th") {
         }
       }
     } catch (_) {}
+  }
+
+  // Direct browser fallback for any strings still untranslated (e.g. if server IP was throttled)
+  const stillMissing = toFetch.filter((orig) => !result[orig]);
+  if (stillMissing.length > 0) {
+    const CONCURRENCY = 5;
+    for (let i = 0; i < stillMissing.length; i += CONCURRENCY) {
+      const slice = stillMissing.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        slice.map(async (orig) => {
+          const out = await browserFallbackTranslateSingle(orig, source, target);
+          if (out && out !== orig) {
+            result[orig] = out;
+            if (target === "en") cache[orig] = out;
+          }
+        })
+      );
+    }
   }
 
   if (target === "en") saveClientTrCache(cache);
@@ -321,10 +389,73 @@ function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export async function getLocalizedSiteData(rawData, lang) {
+function getScopedRoots(cloned, scopes) {
+  if (!Array.isArray(scopes) || scopes.length === 0) return [cloned];
+  const roots = [];
+  const want = new Set(scopes);
+  if (want.has("site") && cloned.site) roots.push(cloned.site);
+  if (want.has("activeReleases") && cloned.releases) {
+    const activeIds = new Set(Object.values(cloned.releases.active || {}).filter(Boolean));
+    const items = Array.isArray(cloned.releases.items) ? cloned.releases.items : [];
+    const activeItems = items.filter((it) => activeIds.has(it.id));
+    if (activeItems.length > 0) roots.push(activeItems);
+    else if (items.length > 0) roots.push(items.slice(0, 6));
+  }
+  if (want.has("howtoCategories") && cloned.howto?.categories) roots.push(cloned.howto.categories);
+  if (want.has("howtoSteps") && cloned.howto?.steps) roots.push(cloned.howto.steps);
+  if (want.has("howtoFaqs") && cloned.howto) {
+    if (cloned.howto.faqSection) roots.push(cloned.howto.faqSection);
+    if (cloned.howto.faqTags) roots.push(cloned.howto.faqTags);
+    if (cloned.howto.faqs) roots.push(cloned.howto.faqs);
+  }
+  if (want.has("goodies") && cloned.goodies) roots.push(cloned.goodies);
+  return roots.length > 0 ? roots : [cloned];
+}
+
+function applyTranslationMapToNode(node, trMap) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    node.forEach((child) => applyTranslationMapToNode(child, trMap));
+    return;
+  }
+  if (Array.isArray(node.benefitsEn) && node.benefitsEn.some((x) => String(x || "").trim())) {
+    node.benefits = node.benefitsEn;
+  } else if (Array.isArray(node.benefits)) {
+    node.benefits = node.benefits.map((b) => {
+      const key = String(b || "").trim();
+      return (key && trMap[key]) || b;
+    });
+  }
+  for (const [srcKey, enKey] of STRING_PAIRS) {
+    const manual = typeof node[enKey] === "string" ? node[enKey].trim() : "";
+    if (manual) {
+      node[srcKey] = manual;
+    } else if (typeof node[srcKey] === "string") {
+      const key = node[srcKey].trim();
+      if (key && trMap[key]) {
+        node[srcKey] = trMap[key];
+      }
+    }
+  }
+  for (const v of Object.values(node)) {
+    if (v && typeof v === "object") applyTranslationMapToNode(v, trMap);
+  }
+}
+
+export function getLocalizedSiteDataSync(rawData, lang, options = {}) {
+  if (!rawData || lang !== "en") return rawData;
+  const cloned = deepClone(rawData);
+  const cache = loadClientTrCache();
+  const roots = getScopedRoots(cloned, options?.scopes || null);
+  roots.forEach((root) => applyTranslationMapToNode(root, cache));
+  return cloned;
+}
+
+export async function getLocalizedSiteData(rawData, lang, options = {}) {
   if (!rawData || lang !== "en") return rawData;
 
   const cloned = deepClone(rawData);
+  const roots = getScopedRoots(cloned, options?.scopes || null);
   const pendingTexts = [];
 
   function walkCollect(node) {
@@ -333,7 +464,7 @@ export async function getLocalizedSiteData(rawData, lang) {
       node.forEach(walkCollect);
       return;
     }
-    if (Array.isArray(node.benefitsEn) && node.benefitsEn.length > 0) {
+    if (Array.isArray(node.benefitsEn) && node.benefitsEn.some((x) => String(x || "").trim())) {
       // Explicit EN benefits list exists
     } else if (Array.isArray(node.benefits)) {
       node.benefits.forEach((b) => {
@@ -353,39 +484,8 @@ export async function getLocalizedSiteData(rawData, lang) {
     }
   }
 
-  walkCollect(cloned);
+  roots.forEach(walkCollect);
   const trMap = await translateTextsBatch(pendingTexts, "en", "th");
-
-  function walkApply(node) {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) {
-      node.forEach(walkApply);
-      return;
-    }
-    if (Array.isArray(node.benefitsEn) && node.benefitsEn.some((x) => String(x || "").trim())) {
-      node.benefits = node.benefitsEn;
-    } else if (Array.isArray(node.benefits)) {
-      node.benefits = node.benefits.map((b) => {
-        const key = String(b || "").trim();
-        return trMap[key] || b;
-      });
-    }
-    for (const [srcKey, enKey] of STRING_PAIRS) {
-      const manual = typeof node[enKey] === "string" ? node[enKey].trim() : "";
-      if (manual) {
-        node[srcKey] = manual;
-      } else if (typeof node[srcKey] === "string") {
-        const key = node[srcKey].trim();
-        if (key && trMap[key]) {
-          node[srcKey] = trMap[key];
-        }
-      }
-    }
-    for (const v of Object.values(node)) {
-      if (v && typeof v === "object") walkApply(v);
-    }
-  }
-
-  walkApply(cloned);
+  roots.forEach((root) => applyTranslationMapToNode(root, trMap));
   return cloned;
 }

@@ -144,10 +144,16 @@ const AUTO_TR_PAIRS = [
 async function autoTranslateAllEmptyEn() {
   if (!siteData) return;
   collectContentForm();
+  if (siteData.site && !Array.isArray(siteData.site.installerFeatures)) {
+    siteData.site.installerFeatures = DEFAULT_INSTALLER_FEATURES.map((x) => ({ ...x }));
+  }
   const pending = [];
 
   const sup = siteData.site?.support;
-  if (sup && Array.isArray(sup.benefits)) {
+  if (sup) {
+    if (!Array.isArray(sup.benefits) || sup.benefits.length === 0) {
+      sup.benefits = [...DEFAULT_COFFEE_BENEFITS];
+    }
     if (!Array.isArray(sup.benefitsEn)) sup.benefitsEn = [];
     sup.benefits.forEach((b, i) => {
       const th = String(b || "").trim();
@@ -225,6 +231,10 @@ async function autoTranslateAllEmptyEn() {
   renderGoodiesCategoriesEditor();
   renderGoodiesEditor();
   renderReleasesTable();
+  if (filled === 0) {
+    showToast("⚠️ แปลอัตโนมัติไม่สำเร็จ — เปิดช่อง EN ให้กรอกเองแล้ว", 5000);
+    return;
+  }
   showToast(`✨ แปลอัตโนมัติสำเร็จ ${filled} ช่อง — ตรวจแก้แล้วกด "💾 บันทึกการเปลี่ยนแปลง" ได้เลย`, 5000);
 }
 
@@ -2762,13 +2772,16 @@ function bindEvents() {
   const autoTrBtn = document.getElementById("autoTranslateAllBtn");
   if (autoTrBtn) {
     autoTrBtn.addEventListener("click", async () => {
+      const origText = autoTrBtn.textContent;
       autoTrBtn.disabled = true;
+      autoTrBtn.textContent = "⏳ กำลังแปล...";
       try {
         await autoTranslateAllEmptyEn();
       } catch (err) {
         showToast(`แปลอัตโนมัติไม่สำเร็จ: ${err.message}`);
       } finally {
         autoTrBtn.disabled = false;
+        autoTrBtn.textContent = origText;
       }
     });
   }
