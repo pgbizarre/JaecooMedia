@@ -14,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -78,12 +79,27 @@ sealed interface YouTubeWatchEvent {
         val state: String,
         val isFinal: Boolean
     ) : YouTubeWatchEvent
+
+    data class PositionSnapshot(
+        val video: YouTubeVideoItem,
+        val positionMs: Long,
+        val durationMs: Long
+    ) : YouTubeWatchEvent
 }
 
-enum class YouTubeStartQualityMode(val label: String) {
-    FIXED_720("720p ทันที (แนะนำ - โหลดแบ่งก้อน 2MB ลื่นไม่ค้าง)"),
-    FIXED_480("480p ลื่นตลอด (ประหยัดเน็ต)"),
-    AUTO_480_TO_720("เริ่ม 480p -> ขยับ 720p อัตโนมัติ (มีจังหวะรีโหลดสั้นๆ)")
+enum class YouTubeStartQualityMode(val label: String, val labelEn: String) {
+    FIXED_720(
+        "720p ทันที (แนะนำ - โหลดแบ่งก้อน 2MB ลื่นไม่ค้าง)",
+        "720p Instant (Recommended - 2MB chunked, smooth)"
+    ),
+    FIXED_480(
+        "480p ลื่นตลอด (ประหยัดเน็ต)",
+        "480p Smooth Playback (Data Saver)"
+    ),
+    AUTO_480_TO_720(
+        "เริ่ม 480p -> ขยับ 720p อัตโนมัติ (มีจังหวะรีโหลดสั้นๆ)",
+        "Start 480p -> Auto step up to 720p (brief reload)"
+    )
 }
 
 data class PlayerUiState(
@@ -121,6 +137,7 @@ class PlayerManager(context: Context) {
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var smoothUpgradeJob: Job? = null
     private var watchHeartbeatJob: Job? = null
+    private var localPositionJob: Job? = null
     private var liveWatchdogJob: Job? = null
     private var userLockedQualityForCurrentVideo = false
 
@@ -135,6 +152,13 @@ class PlayerManager(context: Context) {
 
     private val _youTubeWatchEvents = MutableSharedFlow<YouTubeWatchEvent>(extraBufferCapacity = 16)
     val youTubeWatchEvents: SharedFlow<YouTubeWatchEvent> = _youTubeWatchEvents.asSharedFlow()
+
+    private val queueLock = Any()
+    private val _playNextQueue = MutableStateFlow<List<YouTubeVideoItem>>(emptyList())
+    val playNextQueue: StateFlow<List<YouTubeVideoItem>> = _playNextQueue.asStateFlow()
+
+    private val _customQueuedUrls = MutableStateFlow<Set<String>>(emptySet())
+    val customQueuedUrls: StateFlow<Set<String>> = _customQueuedUrls.asStateFlow()
 
     private var activeWatchVideo: YouTubeVideoItem? = null
     private var activeWatchTracking: YouTubePlaybackTracking? = null
@@ -264,6 +288,8 @@ class PlayerManager(context: Context) {
                         onYouTubePlayingStartedOrResumed()
                     } else {
                         watchHeartbeatJob?.cancel()
+                        localPositionJob?.cancel()
+                        emitLocalPositionSnapshot()
                         flushWatchProgress(state = "paused", isFinal = false)
                     }
                 }
@@ -278,6 +304,18 @@ class PlayerManager(context: Context) {
                 } else if (playbackState == Player.STATE_ENDED) {
                     recoveryResetJob?.cancel()
                     watchHeartbeatJob?.cancel()
+                    localPositionJob?.cancel()
+                    val endedYt = _uiState.value.activeMedia as? ActiveMedia.YouTube
+                    if (endedYt != null && !endedYt.video.isLive) {
+                        val dur = player.duration.coerceAtLeast(endedYt.video.durationSeconds * 1000L)
+                        _youTubeWatchEvents.tryEmit(
+                            YouTubeWatchEvent.PositionSnapshot(
+                                video = endedYt.video,
+                                positionMs = dur.coerceAtLeast(1L),
+                                durationMs = dur.coerceAtLeast(1L)
+                            )
+                        )
+                    }
                     flushWatchProgress(state = "ended", isFinal = true)
                     val yt = _uiState.value.activeMedia as? ActiveMedia.YouTube
                     if (yt != null && yt.video.isLive && recoveryAttemptsInBurst < MAX_RECOVERY_ATTEMPTS_PER_BURST) {
@@ -462,7 +500,8 @@ class PlayerManager(context: Context) {
         initialSeekPositionMs: Long = 0L,
         isRecoveryAttempt: Boolean = false,
         tracking: YouTubePlaybackTracking? = null,
-        sourceClient: String = ""
+        sourceClient: String = "",
+        isOffline: Boolean = false
     ) {
         if (options.isEmpty()) return
         if (!isRecoveryAttempt || activeWatchVideo?.url != video.url) {
@@ -493,25 +532,142 @@ class PlayerManager(context: Context) {
         } else {
             0
         }
+        val mergedRelated = if (isRecoveryAttempt) {
+            (_uiState.value.activeMedia as? ActiveMedia.YouTube)?.relatedVideos
+                ?: mergeWithCustomQueue(video.url, relatedVideos)
+        } else {
+            mergeWithCustomQueue(video.url, relatedVideos)
+        }
         playYouTubeAtIndex(
             video = video,
             options = options,
             index = preferredIdx,
             audioTracks = audioTracks,
             audioIndex = safeAudioIdx,
-            relatedVideos = relatedVideos,
-            seekPositionMs = initialSeekPositionMs
+            relatedVideos = mergedRelated,
+            seekPositionMs = initialSeekPositionMs,
+            isOffline = isOffline
         )
-        scheduleAutoQualityUpgradeIfNeeded(preferredHeight)
+        if (!isOffline) {
+            scheduleAutoQualityUpgradeIfNeeded(preferredHeight)
+        }
+    }
+
+    private fun syncActiveRelatedQueue(queue: List<YouTubeVideoItem>) {
+        _uiState.update { state ->
+            val cur = state.activeMedia as? ActiveMedia.YouTube ?: return@update state
+            state.copy(activeMedia = cur.copy(relatedVideos = queue))
+        }
+    }
+
+    private fun mergeWithCustomQueue(
+        currentVideoUrl: String,
+        incomingRelated: List<YouTubeVideoItem>
+    ): List<YouTubeVideoItem> = synchronized(queueLock) {
+        val currentCustom = _customQueuedUrls.value
+        val preservedCustom = _playNextQueue.value.filter {
+            it.url.isNotBlank() && it.url != currentVideoUrl && currentCustom.contains(it.url)
+        }
+        val merged = (preservedCustom + incomingRelated)
+            .filter { it.url.isNotBlank() && it.url != currentVideoUrl }
+            .distinctBy { it.url }
+        _customQueuedUrls.value = preservedCustom.map { it.url }.toSet()
+        _playNextQueue.value = merged
+        merged
     }
 
     fun updateYouTubeRelatedVideos(videoUrl: String, relatedVideos: List<YouTubeVideoItem>) {
         if (relatedVideos.isEmpty()) return
-        _uiState.update { state ->
-            val cur = state.activeMedia as? ActiveMedia.YouTube ?: return@update state
-            if (cur.video.url != videoUrl) return@update state
-            state.copy(activeMedia = cur.copy(relatedVideos = relatedVideos))
+        val cur = _uiState.value.activeMedia as? ActiveMedia.YouTube ?: return
+        if (cur.video.url != videoUrl) return
+        val merged = mergeWithCustomQueue(videoUrl, relatedVideos)
+        syncActiveRelatedQueue(merged)
+    }
+
+    fun addToPlayNextQueue(video: YouTubeVideoItem): Int = synchronized(queueLock) {
+        if (video.url.isBlank()) return -1
+        val curUrl = (_uiState.value.activeMedia as? ActiveMedia.YouTube)?.video?.url
+        if (video.url == curUrl) return 0
+
+        val currentCustom = _customQueuedUrls.value
+        val base = _playNextQueue.value.filter { it.url.isNotBlank() && it.url != curUrl && it.url != video.url }
+        val insertIdx = base.indexOfFirst { !currentCustom.contains(it.url) }
+            .let { if (it < 0) base.size else it }
+        val updated = base.toMutableList().apply { add(insertIdx, video) }
+
+        _customQueuedUrls.value = currentCustom + video.url
+        _playNextQueue.value = updated
+        syncActiveRelatedQueue(updated)
+        insertIdx + 1
+    }
+
+    fun movePlayNextItem(index: Int, delta: Int): List<YouTubeVideoItem> =
+        movePlayNextToIndex(index, index + delta)
+
+    fun movePlayNextToFirst(index: Int): List<YouTubeVideoItem> =
+        movePlayNextToIndex(index, 0)
+
+    private fun movePlayNextToIndex(fromIndex: Int, toIndex: Int): List<YouTubeVideoItem> = synchronized(queueLock) {
+        val list = _playNextQueue.value.toMutableList()
+        if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) return list
+
+        val item = list.removeAt(fromIndex)
+        list.add(toIndex, item)
+
+        val pinned = _customQueuedUrls.value.toMutableSet()
+        if (toIndex == 0 && fromIndex > 1) {
+            pinned.add(item.url)
+        } else {
+            val pinCount = (maxOf(fromIndex, toIndex) + 1).coerceAtMost(list.size)
+            for (i in 0 until pinCount) {
+                pinned.add(list[i].url)
+            }
         }
+        _customQueuedUrls.value = pinned
+        _playNextQueue.value = list
+        syncActiveRelatedQueue(list)
+        list
+    }
+
+    fun removeFromPlayNextQueue(index: Int = -1, url: String = ""): List<YouTubeVideoItem> = synchronized(queueLock) {
+        val list = _playNextQueue.value.toMutableList()
+        val removedUrl = if (index in list.indices && (url.isBlank() || list[index].url == url)) {
+            list.removeAt(index).url
+        } else if (url.isNotBlank()) {
+            val idx = list.indexOfFirst { it.url == url }
+            if (idx >= 0) list.removeAt(idx).url else url
+        } else {
+            ""
+        }
+        if (removedUrl.isNotBlank()) {
+            _customQueuedUrls.value = _customQueuedUrls.value - removedUrl
+        }
+        _playNextQueue.value = list
+        syncActiveRelatedQueue(list)
+        list
+    }
+
+    fun clearPlayNextQueue(keepAutoRelated: Boolean = false): List<YouTubeVideoItem> = synchronized(queueLock) {
+        val prevCustom = _customQueuedUrls.value
+        _customQueuedUrls.value = emptySet()
+        val updated = if (keepAutoRelated) {
+            _playNextQueue.value.filterNot { prevCustom.contains(it.url) }
+        } else {
+            emptyList()
+        }
+        _playNextQueue.value = updated
+        syncActiveRelatedQueue(updated)
+        updated
+    }
+
+    fun consumeNextFromPlayNextQueue(endedVideoUrl: String): YouTubeVideoItem? = synchronized(queueLock) {
+        val remaining = _playNextQueue.value.filter { it.url.isNotBlank() && it.url != endedVideoUrl }
+        val next = remaining.firstOrNull() ?: return null
+        val rest = remaining.drop(1)
+        _customQueuedUrls.value = _customQueuedUrls.value - next.url - endedVideoUrl
+        _playNextQueue.value = rest
+        syncActiveRelatedQueue(rest)
+        next
     }
 
     fun setYouTubeStartQualityMode(mode: YouTubeStartQualityMode) {
@@ -621,11 +777,13 @@ class PlayerManager(context: Context) {
         audioTracks: List<YouTubeAudioTrack>,
         audioIndex: Int,
         relatedVideos: List<YouTubeVideoItem>,
-        seekPositionMs: Long
+        seekPositionMs: Long,
+        isOffline: Boolean = (_uiState.value.activeMedia as? ActiveMedia.YouTube)?.isOffline == true
     ) {
         stopInternal()
         val chosen = options[index]
         val resolvedAudioUrl = audioTracks.getOrNull(audioIndex)?.audioUrl ?: chosen.audioUrl
+        val isLocalUri = isOffline || chosen.videoUrl.startsWith("file://")
         _uiState.update {
             it.copy(
                 activeMedia = ActiveMedia.YouTube(
@@ -634,7 +792,8 @@ class PlayerManager(context: Context) {
                     selectedIndex = index,
                     audioTracks = audioTracks,
                     selectedAudioIndex = audioIndex,
-                    relatedVideos = relatedVideos
+                    relatedVideos = relatedVideos,
+                    isOffline = isLocalUri
                 ),
                 isBuffering = true,
                 errorMessage = null
@@ -643,6 +802,11 @@ class PlayerManager(context: Context) {
 
         val preferredUa = YouTubeRepository.userAgentForClient(currentSourceClient, chosen.videoUrl)
         val mediaSource = when {
+            isLocalUri -> {
+                val localFactory = DefaultDataSource.Factory(appContext)
+                ProgressiveMediaSource.Factory(localFactory)
+                    .createMediaSource(MediaItem.fromUri(chosen.videoUrl))
+            }
             chosen.isHls -> {
                 val hlsFactory = DefaultHttpDataSource.Factory()
                     .setUserAgent(preferredUa)
@@ -941,6 +1105,31 @@ class PlayerManager(context: Context) {
                 }
             }
         }
+        localPositionJob?.cancel()
+        localPositionJob = managerScope.launch {
+            while (isActive) {
+                delay(4_000L)
+                if (!player.isPlaying) break
+                emitLocalPositionSnapshot()
+            }
+        }
+    }
+
+    private fun emitLocalPositionSnapshot() {
+        val yt = _uiState.value.activeMedia as? ActiveMedia.YouTube
+        val video = yt?.video ?: activeWatchVideo ?: return
+        if (video.isLive) return
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        val dur = player.duration.takeIf { it > 0L } ?: (video.durationSeconds * 1000L)
+        if (pos >= 4_000L || (dur > 20_000L && pos >= dur - 12_000L)) {
+            _youTubeWatchEvents.tryEmit(
+                YouTubeWatchEvent.PositionSnapshot(
+                    video = video,
+                    positionMs = pos,
+                    durationMs = dur.coerceAtLeast(0L)
+                )
+            )
+        }
     }
 
     private fun flushWatchProgress(state: String, isFinal: Boolean) {
@@ -966,6 +1155,9 @@ class PlayerManager(context: Context) {
     private fun clearWatchSession() {
         watchHeartbeatJob?.cancel()
         watchHeartbeatJob = null
+        localPositionJob?.cancel()
+        localPositionJob = null
+        emitLocalPositionSnapshot()
         flushWatchProgress(state = "paused", isFinal = true)
         activeWatchVideo = null
         activeWatchTracking = null

@@ -289,6 +289,75 @@
       cursor: pointer;
     }
     .item.playing { border-color: var(--cyan); background: #12263a; }
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px;
+    }
+    .item-card.playing { border-color: var(--cyan); background: #12263a; }
+    .item-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .item-actions button {
+      min-height: 29px;
+      padding: 3px 8px;
+      font-size: 10px;
+      border-radius: 7px;
+    }
+    .rank-badge {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-right: 4px;
+      background: #1e293b;
+      color: #cbd5e1;
+      vertical-align: middle;
+    }
+    .rank-badge.first {
+      background: var(--cyan);
+      color: #031525;
+    }
+    .offline-storage-card {
+      background: #0e1c2c;
+      border: 1px solid #164e63;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 4px;
+    }
+    .offline-dl-card {
+      background: #0e2a3a;
+      border: 1px solid var(--cyan);
+      border-radius: 11px;
+      padding: 9px 10px;
+      margin-bottom: 4px;
+    }
+    .prog-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #09111e;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .prog-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--cyan));
+    }
     .item-logo {
       width: 35px;
       height: 35px;
@@ -536,8 +605,7 @@
         </div>
         <div id="otaDhizukuText" class="now-sub" style="margin-bottom:10px;">กำลังตรวจสอบสิทธิ์ติดตั้งอัปเดต...</div>
         <div class="row" style="margin-bottom:0;">
-          <button id="otaRefreshHomeBtn" class="btn-sm" style="flex:1;color:var(--cyan);display:none;" onclick="refreshOtaHomeLauncher()">🔄 รีเฟรชหน้า Home</button>
-          <button id="otaRebootBtn" class="btn-sm btn-red" style="flex:1;display:none;" onclick="rebootOtaDevice()">⚡ รีสตาร์ทจอรถ</button>
+          <button id="otaRebootBtn" class="btn-sm btn-red" style="flex:1;display:none;" onclick="rebootOtaDevice()">⚡ รีสตาร์ทจอรถ (กรณีหน้า Home ยังไม่โชว์ไอคอน หลังจากที่ลง APP Version ใหม่)</button>
         </div>
       </div>
 
@@ -694,6 +762,10 @@
     let ytLoadingMore = false;
     let ytIsChannelList = false;
     let ytIsSearchHistory = false;
+    let ytIsPlayNextTab = false;
+    let ytIsOfflineTab = false;
+    let ytOfflineStorage = null;
+    let ytActiveDownloads = [];
     let ytSearchHistory = [];
     let ytHeaderText = '';
     let ytEmptyMessage = '';
@@ -702,6 +774,9 @@
     let activeRadioCategory = 'ทั้งหมด';
     let radioLoadedOnce = false;
     let lastProfilesFingerprint = '';
+    let lastYtTabsFingerprint = '';
+    let lastPlayNextKey = '';
+    let lastOfflineFingerprint = '';
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -827,12 +902,33 @@
 
         // YT tabs
         const ytTabsEl = document.getElementById('ytTabs');
-        if (st.ytTabs && ytTabsEl.children.length === 0) {
+        const ytTabsFp = JSON.stringify((st.ytTabs || []).map(t => [t.id, t.label]));
+        if (st.ytTabs && (ytTabsEl.children.length === 0 || ytTabsFp !== lastYtTabsFingerprint)) {
+          lastYtTabsFingerprint = ytTabsFp;
           renderYtTabs();
           renderYtSubTabs();
         }
 
-        // Speed & Quality pills for YouTube
+        const prevDlLen = ytActiveDownloads.length;
+        ytActiveDownloads = Array.isArray(st.activeDownloads) ? st.activeDownloads : [];
+
+        // Real-time sync when viewing YouTube Play Next or Offline VDO tabs
+        if (currentTab === 'yt' && !ytSearchMode) {
+          if (activeYtFeed === 'PLAY_NEXT' && (st.playNextKey || '') !== lastPlayNextKey) {
+            lastPlayNextKey = st.playNextKey || '';
+            loadYtFeed('PLAY_NEXT');
+          } else if (activeYtFeed === 'OFFLINE') {
+            const offFp = `${st.offlineCount || 0}|${JSON.stringify(ytActiveDownloads)}`;
+            if (offFp !== lastOfflineFingerprint) {
+              lastOfflineFingerprint = offFp;
+              refreshOfflineTabSilently();
+            }
+          } else if (ytActiveDownloads.length > 0 || prevDlLen > 0) {
+            renderCurrentYtPage();
+          }
+        }
+
+        // Speed, Quality, Audio Track & Offline Download pills for YouTube
         const extra = document.getElementById('extraControls');
         if (active.type === 'youtube') {
           let html = [0.75, 1, 1.25, 1.5, 2].map(s =>
@@ -847,6 +943,16 @@
             html += active.audioTracks.map(a =>
               `<button class="pill ${a.index === active.selectedAudioIndex ? 'active' : ''}" onclick="post('/api/player/audioTrack',{index:${a.index}})">🌐 ${escapeHtml(a.label)}</button>`
             ).join('');
+          }
+          if (!active.isLive) {
+            const activeDl = ytActiveDownloads.find(d => d.videoId === active.videoId || d.url === active.url);
+            if (activeDl) {
+              html += `<button class="pill active" onclick="cancelOfflineDl('${escapeAttr(activeDl.videoId)}')">⏳ โหลด ${activeDl.progressPercent}% (ยกเลิก)</button>`;
+            } else if (active.isOfflineSaved) {
+              html += `<button class="pill" style="border-color:#22c55e;color:#4ade80;background:#0e2a1b;" onclick="openOfflineTab()">✓ Offline พร้อมดู</button>`;
+            } else {
+              html += `<button class="pill" style="border-color:var(--cyan);color:var(--cyan);background:#102a3d;" onclick="downloadActiveYtOffline()">⬇ โหลด Offline</button>`;
+            }
           }
           extra.innerHTML = html;
         } else {
@@ -865,7 +971,7 @@
         container.innerHTML = `
           <div class="empty-card">
             <div style="font-size:13px;font-weight:700;margin-bottom:5px;">ยังไม่มีโปรไฟล์ M3U ที่บันทึกไว้</div>
-            <div style="font-size:10.5px;color:var(--muted);">กด "+ เพิ่มลิงก์ M3U" หรือ "นำเข้าไฟล์ .m3u" จาก iPhone เพื่อเพิ่มช่องทีวีได้เลยครับ</div>
+            <div style="font-size:10.5px;color:var(--muted);">กด "+ เพิ่มลิงก์ M3U" หรือ "นำเข้าไฟล์ .m3u" จากมือถือ เพื่อเพิ่มช่องทีวีได้เลยครับ</div>
           </div>
         `;
         return;
@@ -1161,12 +1267,21 @@
       }
     }
 
+    function formatBytesMbGb(bytes) {
+      if (!bytes || bytes <= 0) return '0 MB';
+      const gb = bytes / (1024 * 1024 * 1024);
+      if (gb >= 1) return gb.toFixed(2) + ' GB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
     function renderYtList(data) {
       if (!data.ok) {
         ytItems = [];
         ytContToken = '';
         ytIsChannelList = false;
         ytIsSearchHistory = false;
+        ytIsPlayNextTab = false;
+        ytIsOfflineTab = false;
         document.getElementById('ytHeader').style.display = 'none';
         document.getElementById('ytPagination').style.display = 'none';
         document.getElementById('ytList').innerHTML = `<div class="item"><div class="item-info"><div class="item-title" style="color:#fca5a5;">${escapeHtml(data.error || 'โหลดไม่สำเร็จ')}</div></div></div>`;
@@ -1176,8 +1291,17 @@
       ytPage = 1;
       ytIsChannelList = !!data.isChannelList;
       ytIsSearchHistory = !!data.isSearchHistory;
+      ytIsPlayNextTab = !!data.isPlayNextTab || (!ytSearchMode && activeYtFeed === 'PLAY_NEXT');
+      ytIsOfflineTab = !!data.isOfflineTab || (!ytSearchMode && activeYtFeed === 'OFFLINE');
+      ytOfflineStorage = data.storage || null;
+      if (Array.isArray(data.activeDownloads)) {
+        ytActiveDownloads = data.activeDownloads;
+      }
       ytSearchHistory = Array.isArray(data.history) ? data.history : [];
       ytItems = Array.isArray(data.items) ? data.items : [];
+      if (ytIsPlayNextTab) {
+        lastPlayNextKey = ytItems.map(v => v.url).join('|');
+      }
       ytContToken = data.continuationToken || '';
       ytContIsSearch = !!data.continuationIsSearch;
       ytHeaderText = data.headerText || '';
@@ -1258,10 +1382,76 @@
         return;
       }
 
-      if (ytInOpenedChannel || ytHeaderText) {
+      if (ytIsOfflineTab) {
+        headerEl.style.display = 'none';
+        document.getElementById('ytPagination').style.display = 'none';
+        const st = ytOfflineStorage || {};
+        const totalBytes = st.totalBytes || 0;
+        const freeBytes = st.freeBytes || 0;
+        const offlineUsed = st.offlineUsedBytes || 0;
+        const usedAll = Math.max(0, totalBytes - freeBytes);
+        const usedRatio = totalBytes > 0 ? Math.min(100, Math.round((usedAll * 100) / totalBytes)) : 0;
+
+        let html = `
+          <div class="offline-storage-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12px;font-weight:800;color:#fff;">💾 พื้นที่เก็บ Offline VDO (${ytItems.length} คลิป • ${formatBytesMbGb(offlineUsed)})</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:2px;">ทั้งหมด ${formatBytesMbGb(totalBytes)} • ใช้ไป ${formatBytesMbGb(usedAll)} • เหลือว่าง ${formatBytesMbGb(freeBytes)}</div>
+              </div>
+              ${ytItems.length > 0 ? `<button class="btn-sm btn-red" style="flex:0 0 auto;" onclick="clearAllOfflineVideos()">🗑 ลบทั้งหมด</button>` : ''}
+            </div>
+            <div class="prog-track"><div class="prog-fill" style="width:${usedRatio}%;"></div></div>
+          </div>
+        `;
+
+        if (ytActiveDownloads.length > 0) {
+          html += ytActiveDownloads.map(dl => `
+            <div class="offline-dl-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div style="min-width:0;flex:1;">
+                  <div class="item-title" style="font-size:11.5px;">${escapeHtml(dl.title)}</div>
+                  <div style="font-size:10px;color:var(--cyan);font-weight:700;">${escapeHtml(dl.stageLabel || 'กำลังดาวน์โหลด...')} ${dl.progressPercent}%</div>
+                </div>
+                <button class="btn-sm btn-red" style="flex:0 0 auto;" onclick="cancelOfflineDl('${escapeAttr(dl.videoId)}')">✕</button>
+              </div>
+              <div class="prog-track"><div class="prog-fill" style="width:${Math.min(100, Math.max(0, dl.progressPercent || 0))}%;"></div></div>
+            </div>
+          `).join('');
+        }
+
+        if (ytItems.length === 0 && ytActiveDownloads.length === 0) {
+          html += `<div class="item"><div class="item-info"><div class="item-title">ยังไม่มีวิดีโอ Offline — กด ⬇ โหลด Offline บนคลิปที่ต้องการได้เลยครับ</div></div></div>`;
+        } else {
+          const playingUrl = currentState?.activeMedia?.url || '';
+          html += ytItems.map((v, idx) => `
+            <div class="item-card ${v.url === playingUrl ? 'playing' : ''}">
+              <div class="item-top" onclick="playYtByIdx(${idx}, true)">
+                <img class="item-thumb" src="${escapeAttr(v.thumbnailUrl)}" alt="" loading="lazy" />
+                <div class="item-info">
+                  <div class="item-title">${escapeHtml(v.title)}</div>
+                  <div class="item-sub">${escapeHtml(v.channelName || '')}${v.qualityLabel ? ' • ' + escapeHtml(v.qualityLabel) : ''}${v.fileSizeBytes ? ' • ' + formatBytesMbGb(v.fileSizeBytes) : ''}</div>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn-cyan" style="flex:1;" onclick="playYtByIdx(${idx}, true)">▶ เล่น Offline</button>
+                <button style="color:var(--cyan);" onclick="queueYtByIdx(${idx})">+ เล่นต่อ</button>
+                <button class="btn-red" onclick="deleteOfflineByIdx(${idx})">🗑 ลบ</button>
+              </div>
+            </div>
+          `).join('');
+        }
+        list.innerHTML = html;
+        return;
+      }
+
+      if (ytInOpenedChannel || ytHeaderText || ytIsPlayNextTab) {
         headerEl.style.display = 'flex';
         const backBtn = ytInOpenedChannel ? `<button class="btn-sm" onclick="loadYtFeed('CHANNELS')">← กลับรายชื่อช่อง</button>` : '';
-        headerEl.innerHTML = `<span>${escapeHtml(ytHeaderText)}</span>${backBtn}`;
+        const clearQueueBtn = (ytIsPlayNextTab && ytItems.length > 0)
+          ? `<button class="btn-sm btn-red" onclick="clearPlayNextQueue()">🗑 ล้างคิว</button>`
+          : '';
+        headerEl.innerHTML = `<span>${escapeHtml(ytHeaderText)}</span>${backBtn}${clearQueueBtn}`;
       } else {
         headerEl.style.display = 'none';
       }
@@ -1274,7 +1464,9 @@
 
       const totalPages = Math.max(1, Math.ceil(ytItems.length / YT_PAGE_SIZE));
       ytPage = Math.min(Math.max(1, ytPage), totalPages);
-      const pageItems = ytItems.slice((ytPage - 1) * YT_PAGE_SIZE, ytPage * YT_PAGE_SIZE);
+      const pageOffset = (ytPage - 1) * YT_PAGE_SIZE;
+      const pageItems = ytItems.slice(pageOffset, pageOffset + YT_PAGE_SIZE);
+      const playingUrl = currentState?.activeMedia?.url || '';
 
       if (ytIsChannelList) {
         list.innerHTML = pageItems.map(ch => `
@@ -1287,15 +1479,55 @@
           </div>
         `).join('');
       } else {
-        list.innerHTML = pageItems.map(v => `
-          <div class="item" onclick="playYt('${escapeAttr(v.url)}','${escapeAttr(v.title)}')">
-            <img class="item-thumb" src="${escapeAttr(v.thumbnailUrl)}" alt="" loading="lazy" />
-            <div class="item-info">
-              <div class="item-title">${escapeHtml(v.title)}</div>
-              <div class="item-sub">${escapeHtml(v.channelName)}${v.durationText ? ' • ' + escapeHtml(v.durationText) : ''}</div>
+        list.innerHTML = pageItems.map((v, localIdx) => {
+          const globalIdx = pageOffset + localIdx;
+          const activeDl = ytActiveDownloads.find(d => d.videoId === v.videoId || d.url === v.url);
+          const dlBtn = v.isLive ? '' : activeDl
+            ? `<button style="border-color:var(--cyan);color:var(--cyan);background:#102a3d;" onclick="cancelOfflineDl('${escapeAttr(activeDl.videoId)}')">⏳ ${activeDl.progressPercent}% ✕</button>`
+            : v.isOfflineSaved
+              ? `<button style="border-color:#22c55e;color:#4ade80;background:#0e2a1b;" onclick="openOfflineTab()">✓ Offline</button>`
+              : `<button style="color:var(--cyan);" onclick="dlOfflineByIdx(${globalIdx})">⬇ Offline</button>`;
+
+          if (ytIsPlayNextTab) {
+            const rankBadge = `<span class="rank-badge ${globalIdx === 0 ? 'first' : ''}">${globalIdx === 0 ? '#1 ถัดไป' : '#' + (globalIdx + 1)}</span>`;
+            return `
+              <div class="item-card ${v.url === playingUrl ? 'playing' : ''}">
+                <div class="item-top" onclick="playYtByIdx(${globalIdx}, false)">
+                  <img class="item-thumb" src="${escapeAttr(v.thumbnailUrl)}" alt="" loading="lazy" />
+                  <div class="item-info">
+                    <div class="item-title">${rankBadge}${escapeHtml(v.title)}</div>
+                    <div class="item-sub">${escapeHtml(v.channelName)}${v.durationText ? ' • ' + escapeHtml(v.durationText) : ''}</div>
+                  </div>
+                </div>
+                <div class="item-actions">
+                  <button style="${globalIdx > 0 ? 'border-color:var(--cyan);color:var(--cyan);background:#102a3d;font-weight:800;' : ''}" onclick="movePlayNextToFirst(${globalIdx})" ${globalIdx === 0 ? 'disabled' : ''}>⏫ #1</button>
+                  <button onclick="movePlayNext(${globalIdx}, -1)" ${globalIdx === 0 ? 'disabled' : ''}>▲ ขึ้น</button>
+                  <button onclick="movePlayNext(${globalIdx}, 1)" ${globalIdx >= ytItems.length - 1 ? 'disabled' : ''}>▼ ลง</button>
+                  <div style="flex:1;"></div>
+                  ${dlBtn}
+                  <button class="btn-red" onclick="removePlayNext(${globalIdx})">✕</button>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="item-card ${v.url === playingUrl ? 'playing' : ''}">
+              <div class="item-top" onclick="playYtByIdx(${globalIdx}, false)">
+                <img class="item-thumb" src="${escapeAttr(v.thumbnailUrl)}" alt="" loading="lazy" />
+                <div class="item-info">
+                  <div class="item-title">${escapeHtml(v.title)}</div>
+                  <div class="item-sub">${escapeHtml(v.channelName)}${v.durationText ? ' • ' + escapeHtml(v.durationText) : ''}</div>
+                </div>
+              </div>
+              <div class="item-actions">
+                ${v.url !== playingUrl ? `<button style="color:var(--cyan);" onclick="queueYtByIdx(${globalIdx})">+ เล่นต่อ</button>` : `<span style="font-size:10px;color:#4ade80;font-weight:700;">▶ กำลังเล่น</span>`}
+                <div style="flex:1;"></div>
+                ${dlBtn}
+              </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
       renderYtPagination(totalPages);
     }
@@ -1407,11 +1639,123 @@
       loadRadioStations();
     }
 
-    async function playYt(url, title) {
+    async function playYt(url, title, preferOffline = false) {
       showToast('กำลังโหลดคลิป...');
-      const res = await post('/api/yt/play', { url, title });
+      const res = await post('/api/yt/play', { url, title, preferOffline });
       if (res && res.ok) {
         loadYtFeed('PLAY_NEXT');
+      }
+    }
+
+    function playYtByIdx(idx, preferOffline = false) {
+      const v = ytItems[idx];
+      if (!v) return;
+      playYt(v.url, v.title, preferOffline);
+    }
+
+    async function queueYtByIdx(idx) {
+      const v = ytItems[idx];
+      if (!v) return;
+      const res = await post('/api/yt/queue/add', v);
+      if (res && res.message) showToast(res.message);
+    }
+
+    async function movePlayNext(idx, delta) {
+      const res = await post('/api/yt/queue/move', { index: idx, delta });
+      if (res && res.ok) {
+        renderYtList(res);
+      }
+    }
+
+    async function movePlayNextToFirst(idx) {
+      const res = await post('/api/yt/queue/move', { index: idx, toFirst: true });
+      if (res && res.ok) {
+        renderYtList(res);
+        showToast('ย้ายเป็นรายการถัดไป #1 แล้ว');
+      }
+    }
+
+    async function removePlayNext(idx) {
+      const v = ytItems[idx];
+      const res = await post('/api/yt/queue/remove', { index: idx, url: v?.url || '' });
+      if (res && res.ok) {
+        renderYtList(res);
+        showToast('นำออกจากคิวเล่นต่อแล้ว');
+      }
+    }
+
+    async function clearPlayNextQueue() {
+      if (!confirm('ล้างรายการในคิวเล่นต่อทั้งหมด?')) return;
+      const res = await post('/api/yt/queue/clear', {});
+      if (res && res.ok) {
+        renderYtList(res);
+        showToast('ล้างคิวเล่นต่อแล้ว');
+      }
+    }
+
+    function openOfflineTab() {
+      switchTab('yt');
+      loadYtFeed('OFFLINE');
+    }
+
+    async function refreshOfflineTabSilently() {
+      try {
+        const res = await fetch('/api/yt/offline/status');
+        const data = await res.json();
+        if (currentTab === 'yt' && !ytSearchMode && activeYtFeed === 'OFFLINE') {
+          renderYtList(data);
+        }
+      } catch (e) {}
+    }
+
+    async function dlOfflineByIdx(idx) {
+      const v = ytItems[idx];
+      if (!v) return;
+      const res = await post('/api/yt/offline/download', v);
+      if (res && res.ok) {
+        showToast(res.message || 'เริ่มดาวน์โหลด Offline แล้ว');
+        if (Array.isArray(res.activeDownloads)) ytActiveDownloads = res.activeDownloads;
+        renderCurrentYtPage();
+      }
+    }
+
+    async function downloadActiveYtOffline() {
+      const res = await post('/api/yt/offline/download', { useActive: true });
+      if (res && res.ok) {
+        showToast(res.message || 'เริ่มดาวน์โหลด Offline แล้ว');
+        if (Array.isArray(res.activeDownloads)) ytActiveDownloads = res.activeDownloads;
+      }
+    }
+
+    async function cancelOfflineDl(videoId) {
+      const res = await post('/api/yt/offline/cancel', { videoId });
+      if (res && res.ok) {
+        showToast('ยกเลิกการดาวน์โหลดแล้ว');
+        if (ytIsOfflineTab) renderYtList(res);
+        else {
+          if (Array.isArray(res.activeDownloads)) ytActiveDownloads = res.activeDownloads;
+          renderCurrentYtPage();
+        }
+      }
+    }
+
+    async function deleteOfflineByIdx(idx) {
+      const v = ytItems[idx];
+      if (!v) return;
+      if (!confirm(`ลบวิดีโอ Offline "${v.title}" ออกจากเครื่องรถหรือไม่?`)) return;
+      const res = await post('/api/yt/offline/delete', { videoId: v.videoId });
+      if (res && res.ok) {
+        renderYtList(res);
+        showToast('ลบวิดีโอ Offline แล้ว');
+      }
+    }
+
+    async function clearAllOfflineVideos() {
+      if (!confirm('ลบวิดีโอ Offline ทั้งหมดออกจากเครื่องรถหรือไม่?')) return;
+      const res = await post('/api/yt/offline/clear', {});
+      if (res && res.ok) {
+        renderYtList(res);
+        showToast('ลบวิดีโอ Offline ทั้งหมดแล้ว');
       }
     }
 
@@ -1696,12 +2040,10 @@
       if (st.dhizukuReady) {
         dzEl.textContent = '✓ Dhizuku (Device Owner) พร้อมใช้งาน: อัปเดตจาก GitHub จะติดตั้งเงียบให้อัตโนมัติ';
         dzEl.style.color = '#22c55e';
-        document.getElementById('otaRefreshHomeBtn').style.display = 'inline-block';
         document.getElementById('otaRebootBtn').style.display = st.isDirectOwner ? 'inline-block' : 'none';
       } else {
         dzEl.textContent = '⚠ Dhizuku ยังไม่พร้อม: กดอัปเดตได้ (อาจเด้งหน้ายืนยันติดตั้งบนจอรถ)';
         dzEl.style.color = '#facc15';
-        document.getElementById('otaRefreshHomeBtn').style.display = 'none';
         document.getElementById('otaRebootBtn').style.display = 'none';
       }
 
@@ -1800,12 +2142,6 @@
 
     async function saveOtaToDownloads() {
       const res = await post('/api/ota/saveDownloads', {}, true);
-      renderOtaStatus(res);
-      if (res && res.statusMessage) showToast(res.statusMessage);
-    }
-
-    async function refreshOtaHomeLauncher() {
-      const res = await post('/api/ota/refreshHome', {}, true);
       renderOtaStatus(res);
       if (res && res.statusMessage) showToast(res.statusMessage);
     }

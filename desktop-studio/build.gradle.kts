@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-val studioVersion = "1.0.6"
+val studioVersion = "1.0.10"
 
 group = "com.jaecoo.studio"
 version = studioVersion
@@ -34,6 +34,7 @@ val prepareBundledAssets = tasks.register("prepareBundledAssets") {
     doLast {
         val outRoot = generatedBundledDir.get().asFile
         val bundled = File(outRoot, "bundled").apply { mkdirs() }
+        File(bundled, "studio-version.txt").writeText(studioVersion)
 
         // 1) Copy latest JaecooMedia & JaecooInstaller APKs if present in root/apk (sorted by SemVer, not mtime)
         fun parseApkSemVer(name: String): List<Int> {

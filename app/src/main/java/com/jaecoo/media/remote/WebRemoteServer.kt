@@ -9,6 +9,8 @@ import com.jaecoo.media.data.AppUpdater
 import com.jaecoo.media.data.InstallEventBus
 import com.jaecoo.media.data.InstallSessionEvent
 import com.jaecoo.media.data.M3uRepository
+import com.jaecoo.media.data.OfflineVideoItem
+import com.jaecoo.media.data.OfflineVideoManager
 import com.jaecoo.media.data.RadioRepository
 import com.jaecoo.media.data.ServiceCenterManager
 import com.jaecoo.media.data.ServiceCleanMode
@@ -56,6 +58,7 @@ class WebRemoteServer(
     private val m3uRepository: M3uRepository,
     private val radioRepository: RadioRepository,
     private val youTubeRepository: YouTubeRepository,
+    private val offlineVideoManager: OfflineVideoManager,
     private val authManager: SmartTubeAuthManager,
     private val serviceCenterManager: ServiceCenterManager,
     private val appUpdater: AppUpdater,
@@ -389,39 +392,48 @@ class WebRemoteServer(
                                     writeJson(sock, 200, JSONObject().put("ok", false).put("error", err.message ?: "โหลดไม่สำเร็จ"))
                                 }
                             }
+                            YouTubeFeedTab.OFFLINE -> {
+                                offlineVideoManager.refreshAll()
+                                writeJson(sock, 200, buildOfflineJsonPayload())
+                            }
                             YouTubeFeedTab.PLAY_NEXT -> {
                                 val activeYt = playerManager.uiState.value.activeMedia as? ActiveMedia.YouTube
-                                if (activeYt == null) {
+                                val queue = playerManager.playNextQueue.value
+                                    .filter { it.url.isNotBlank() && it.url != activeYt?.video?.url }
+                                if (queue.isNotEmpty() || activeYt == null) {
                                     writeJson(
                                         sock,
                                         200,
-                                        JSONObject()
-                                            .put("ok", true)
-                                            .put("items", JSONArray())
-                                            .put("emptyMessage", "ยังไม่ได้เปิดเล่นวิดีโอ — กดเลือกคลิปเพื่อสร้างรายการ Play Next")
+                                        pagedResultToJson(YouTubePagedResult(items = queue))
+                                            .put("isPlayNextTab", true)
+                                            .put(
+                                                "headerText",
+                                                if (queue.isNotEmpty()) {
+                                                    "คิวเล่นถัดไปตามลำดับ (${queue.size} คลิป) — เล่นจาก #1"
+                                                } else {
+                                                    ""
+                                                }
+                                            )
+                                            .put(
+                                                "emptyMessage",
+                                                "ยังไม่มีรายการ Play Next — กดเลือกคลิปหรือกด +คิว เพื่อจัดลำดับเล่นถัดไป"
+                                            )
                                     )
                                 } else {
-                                    val queue = activeYt.relatedVideos.filter { it.url != activeYt.video.url && it.url.isNotBlank() }
-                                    if (queue.isNotEmpty()) {
+                                    val res = youTubeRepository.searchPaged(activeYt.video.title.take(40))
+                                    res.onSuccess { paged ->
+                                        val filtered = paged.items.filter { it.url != activeYt.video.url && it.url.isNotBlank() }
+                                        playerManager.updateYouTubeRelatedVideos(activeYt.video.url, filtered)
+                                        val updatedQueue = playerManager.playNextQueue.value
                                         writeJson(
                                             sock,
                                             200,
-                                            pagedResultToJson(YouTubePagedResult(items = queue))
-                                                .put("headerText", "คิวสุ่มเล่นถัดไป (${queue.size} คลิป)")
+                                            pagedResultToJson(paged.copy(items = updatedQueue))
+                                                .put("isPlayNextTab", true)
+                                                .put("headerText", "คิวเล่นถัดไปตามลำดับ (${updatedQueue.size} คลิป) — เล่นจาก #1")
                                         )
-                                    } else {
-                                        val res = youTubeRepository.searchPaged(activeYt.video.title.take(40))
-                                        res.onSuccess { paged ->
-                                            val filtered = paged.items.filter { it.url != activeYt.video.url }
-                                            writeJson(
-                                                sock,
-                                                200,
-                                                pagedResultToJson(paged.copy(items = filtered))
-                                                    .put("headerText", "คิวสุ่มเล่นถัดไป (${filtered.size} คลิป)")
-                                            )
-                                        }.onFailure { err ->
-                                            writeJson(sock, 200, JSONObject().put("ok", false).put("error", err.message ?: "โหลดไม่สำเร็จ"))
-                                        }
+                                    }.onFailure { err ->
+                                        writeJson(sock, 200, JSONObject().put("ok", false).put("error", err.message ?: "โหลดไม่สำเร็จ"))
                                     }
                                 }
                             }
@@ -532,46 +544,188 @@ class WebRemoteServer(
                     req.method == "POST" && req.path == "/api/yt/play" -> {
                         val body = JSONObject(req.body.ifBlank { "{}" })
                         val videoUrl = body.optString("url")
+                        val preferOffline = body.optBoolean("preferOffline", false)
                         if (videoUrl.isBlank()) {
                             writeJson(sock, 400, JSONObject().put("ok", false).put("error", "ไม่มี URL คลิป"))
                         } else {
-                            val startHeight = when (playerManager.uiState.value.youtubeStartQualityMode) {
-                                com.jaecoo.media.player.YouTubeStartQualityMode.FIXED_480,
-                                com.jaecoo.media.player.YouTubeStartQualityMode.AUTO_480_TO_720 -> 480
-                                com.jaecoo.media.player.YouTubeStartQualityMode.FIXED_720 -> 720
-                            }
-                            val res = youTubeRepository.extractStreams(
-                                videoUrl = videoUrl,
-                                preferredStartHeight = startHeight
-                            )
-                            res.onSuccess { extracted ->
-                                withContext(Dispatchers.Main) {
-                                    playerManager.playYouTube(
-                                        video = extracted.video,
-                                        options = extracted.options,
-                                        audioTracks = extracted.audioTracks,
-                                        selectedAudioIndex = extracted.selectedAudioIndex,
-                                        relatedVideos = extracted.relatedVideos,
-                                        preferredHeight = 720,
-                                        tracking = extracted.tracking,
-                                        sourceClient = extracted.sourceClient
-                                    )
+                            val existingOffline = offlineVideoManager.getOfflineVideoByUrl(videoUrl)
+                            if (preferOffline && existingOffline != null) {
+                                playOfflineItemOnPlayer(existingOffline)
+                                writeJson(sock, 200, JSONObject().put("ok", true).put("isOffline", true))
+                            } else {
+                                val startHeight = when (playerManager.uiState.value.youtubeStartQualityMode) {
+                                    com.jaecoo.media.player.YouTubeStartQualityMode.FIXED_480,
+                                    com.jaecoo.media.player.YouTubeStartQualityMode.AUTO_480_TO_720 -> 480
+                                    com.jaecoo.media.player.YouTubeStartQualityMode.FIXED_720 -> 720
                                 }
-                                if (extracted.relatedVideos.isEmpty()) {
-                                    scope.launch {
-                                        val fetched = youTubeRepository.loadRelatedVideos(extracted.video.url)
-                                        if (fetched.isNotEmpty()) {
-                                            withContext(Dispatchers.Main) {
-                                                playerManager.updateYouTubeRelatedVideos(extracted.video.url, fetched)
+                                val resumePos = youTubeRepository.getResumePositionMs(videoUrl)
+                                val res = youTubeRepository.extractStreams(
+                                    videoUrl = videoUrl,
+                                    preferredStartHeight = startHeight
+                                )
+                                res.onSuccess { extracted ->
+                                    withContext(Dispatchers.Main) {
+                                        playerManager.playYouTube(
+                                            video = extracted.video,
+                                            options = extracted.options,
+                                            audioTracks = extracted.audioTracks,
+                                            selectedAudioIndex = extracted.selectedAudioIndex,
+                                            relatedVideos = extracted.relatedVideos,
+                                            preferredHeight = 720,
+                                            initialSeekPositionMs = if (extracted.video.isLive) 0L else resumePos,
+                                            tracking = extracted.tracking,
+                                            sourceClient = extracted.sourceClient
+                                        )
+                                    }
+                                    if (extracted.relatedVideos.isEmpty()) {
+                                        scope.launch {
+                                            val fetched = youTubeRepository.loadRelatedVideos(extracted.video.url)
+                                            if (fetched.isNotEmpty()) {
+                                                withContext(Dispatchers.Main) {
+                                                    playerManager.updateYouTubeRelatedVideos(extracted.video.url, fetched)
+                                                }
                                             }
                                         }
                                     }
+                                    writeJson(sock, 200, JSONObject().put("ok", true))
+                                }.onFailure { err ->
+                                    if (existingOffline != null) {
+                                        playOfflineItemOnPlayer(existingOffline)
+                                        writeJson(sock, 200, JSONObject().put("ok", true).put("isOffline", true))
+                                    } else {
+                                        writeJson(sock, 200, JSONObject().put("ok", false).put("error", err.message ?: "เล่นคลิปไม่สำเร็จ"))
+                                    }
                                 }
-                                writeJson(sock, 200, JSONObject().put("ok", true))
-                            }.onFailure { err ->
-                                writeJson(sock, 200, JSONObject().put("ok", false).put("error", err.message ?: "เล่นคลิปไม่สำเร็จ"))
                             }
                         }
+                    }
+                    req.method == "POST" && req.path == "/api/yt/queue/add" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val video = videoItemFromJson(body)
+                        if (video.url.isBlank()) {
+                            writeJson(sock, 400, JSONObject().put("ok", false).put("error", "ไม่มี URL คลิป"))
+                        } else {
+                            val pos = withContext(Dispatchers.Main) {
+                                playerManager.addToPlayNextQueue(video)
+                            }
+                            val queue = playerManager.playNextQueue.value
+                            writeJson(
+                                sock,
+                                200,
+                                JSONObject()
+                                    .put("ok", pos != 0)
+                                    .put("position", pos)
+                                    .put("count", queue.size)
+                                    .put("message", if (pos == 0) "คลิปนี้กำลังเล่นอยู่แล้ว" else "เพิ่มเข้าคิวเล่นต่อ (#$pos) แล้ว")
+                                    .put("items", videosToJson(queue))
+                            )
+                        }
+                    }
+                    req.method == "POST" && req.path == "/api/yt/queue/move" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val index = body.optInt("index", -1)
+                        val delta = body.optInt("delta", 0)
+                        val toFirst = body.optBoolean("toFirst", false)
+                        val updated = withContext(Dispatchers.Main) {
+                            if (toFirst) {
+                                playerManager.movePlayNextToFirst(index)
+                            } else {
+                                playerManager.movePlayNextItem(index, delta)
+                            }
+                        }
+                        writeJson(
+                            sock,
+                            200,
+                            pagedResultToJson(YouTubePagedResult(items = updated))
+                                .put("isPlayNextTab", true)
+                                .put("headerText", "คิวเล่นถัดไปตามลำดับ (${updated.size} คลิป) — เล่นจาก #1")
+                        )
+                    }
+                    req.method == "POST" && req.path == "/api/yt/queue/remove" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val index = body.optInt("index", -1)
+                        val url = body.optString("url")
+                        val updated = withContext(Dispatchers.Main) {
+                            playerManager.removeFromPlayNextQueue(index, url)
+                        }
+                        writeJson(
+                            sock,
+                            200,
+                            pagedResultToJson(YouTubePagedResult(items = updated))
+                                .put("isPlayNextTab", true)
+                                .put(
+                                    "headerText",
+                                    if (updated.isNotEmpty()) {
+                                        "คิวเล่นถัดไปตามลำดับ (${updated.size} คลิป) — เล่นจาก #1"
+                                    } else {
+                                        ""
+                                    }
+                                )
+                                .put(
+                                    "emptyMessage",
+                                    "ยังไม่มีรายการ Play Next — กดเลือกคลิปหรือกด +คิว เพื่อจัดลำดับเล่นถัดไป"
+                                )
+                        )
+                    }
+                    req.method == "POST" && req.path == "/api/yt/queue/clear" -> {
+                        withContext(Dispatchers.Main) {
+                            playerManager.clearPlayNextQueue(keepAutoRelated = false)
+                        }
+                        writeJson(
+                            sock,
+                            200,
+                            pagedResultToJson(YouTubePagedResult(items = emptyList()))
+                                .put("isPlayNextTab", true)
+                                .put("headerText", "")
+                                .put("emptyMessage", "ยังไม่มีรายการ Play Next — กดเลือกคลิปหรือกด +คิว เพื่อจัดลำดับเล่นถัดไป")
+                        )
+                    }
+                    req.method == "GET" && req.path == "/api/yt/offline/status" -> {
+                        offlineVideoManager.refreshAll()
+                        writeJson(sock, 200, buildOfflineJsonPayload())
+                    }
+                    req.method == "POST" && req.path == "/api/yt/offline/download" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val useActive = body.optBoolean("useActive", false)
+                        val activeYt = playerManager.uiState.value.activeMedia as? ActiveMedia.YouTube
+                        val video = if (useActive || body.optString("url").isBlank()) {
+                            activeYt?.video
+                        } else {
+                            videoItemFromJson(body)
+                        }
+                        if (video == null || video.url.isBlank()) {
+                            writeJson(sock, 400, JSONObject().put("ok", false).put("error", "ไม่พบข้อมูลคลิปสำหรับดาวน์โหลด"))
+                        } else if (video.isLive) {
+                            writeJson(sock, 200, JSONObject().put("ok", false).put("error", "ไม่สามารถดาวน์โหลดสตรีมไลฟ์สดได้"))
+                        } else {
+                            offlineVideoManager.startDownload(video)
+                            writeJson(
+                                sock,
+                                200,
+                                buildOfflineJsonPayload()
+                                    .put("message", "เริ่มดาวน์โหลด Offline: ${video.title}")
+                            )
+                        }
+                    }
+                    req.method == "POST" && req.path == "/api/yt/offline/cancel" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val videoId = body.optString("videoId")
+                        if (videoId.isNotBlank()) {
+                            offlineVideoManager.cancelDownload(videoId)
+                        }
+                        writeJson(sock, 200, buildOfflineJsonPayload())
+                    }
+                    req.method == "POST" && req.path == "/api/yt/offline/delete" -> {
+                        val body = JSONObject(req.body.ifBlank { "{}" })
+                        val videoId = body.optString("videoId")
+                        if (videoId.isNotBlank()) {
+                            offlineVideoManager.deleteOfflineVideoNow(videoId)
+                        }
+                        writeJson(sock, 200, buildOfflineJsonPayload())
+                    }
+                    req.method == "POST" && req.path == "/api/yt/offline/clear" -> {
+                        offlineVideoManager.deleteAllOfflineVideosNow()
+                        writeJson(sock, 200, buildOfflineJsonPayload())
                     }
                     req.method == "POST" && req.path == "/api/player/toggle" -> {
                         withContext(Dispatchers.Main) { playerManager.togglePlayPause() }
@@ -995,10 +1149,19 @@ class WebRemoteServer(
                 activeObj.put("url", active.station.streamUrl)
             }
             is ActiveMedia.YouTube -> {
+                val vidKey = offlineVideoManager.resolveVideoKey(active.video.url)
+                val isOfflineSaved = offlineVideoManager.getOfflineVideoByUrl(active.video.url) != null
                 activeObj.put("type", "youtube")
                 activeObj.put("title", active.title)
                 activeObj.put("subtitle", active.subtitle)
                 activeObj.put("url", active.video.url)
+                activeObj.put("videoId", vidKey)
+                activeObj.put("channelName", active.video.channelName)
+                activeObj.put("thumbnailUrl", active.video.thumbnailUrl ?: "")
+                activeObj.put("durationText", active.video.durationText)
+                activeObj.put("isLive", active.video.isLive)
+                activeObj.put("isOffline", active.isOffline)
+                activeObj.put("isOfflineSaved", isOfflineSaved)
                 activeObj.put("selectedQualityIndex", active.selectedIndex)
                 val qArr = JSONArray()
                 active.options.forEachIndexed { idx, opt ->
@@ -1025,12 +1188,31 @@ class WebRemoteServer(
             youTubeSubCategoriesForTab(tab).forEach { sub ->
                 subsArr.put(JSONObject().put("id", sub.id).put("label", sub.label))
             }
+            val label = if (tab == YouTubeFeedTab.OFFLINE) {
+                val cnt = offlineVideoManager.offlineVideos.value.size
+                if (cnt > 0) "Offline VDO ($cnt)" else "Offline VDO"
+            } else {
+                tab.label
+            }
             ytTabsArr.put(
                 JSONObject()
                     .put("id", tab.name)
-                    .put("label", tab.label)
+                    .put("label", label)
                     .put("requiresAuth", tab.requiresAuth)
                     .put("subCategories", subsArr)
+            )
+        }
+
+        val queue = playerManager.playNextQueue.value
+        val activeDlArr = JSONArray()
+        offlineVideoManager.activeDownloads.value.values.forEach { dl ->
+            activeDlArr.put(
+                JSONObject()
+                    .put("videoId", dl.videoId)
+                    .put("url", dl.url)
+                    .put("title", dl.title)
+                    .put("progressPercent", dl.progressPercent)
+                    .put("stageLabel", dl.stageLabel)
             )
         }
 
@@ -1049,6 +1231,10 @@ class WebRemoteServer(
             .put("activeMedia", activeObj)
             .put("profiles", profilesArr)
             .put("ytTabs", ytTabsArr)
+            .put("playNextCount", queue.size)
+            .put("playNextKey", queue.joinToString("|") { it.url })
+            .put("offlineCount", offlineVideoManager.offlineVideos.value.size)
+            .put("activeDownloads", activeDlArr)
             .put("isGoogleLoggedIn", acc.isLoggedIn)
             .put("googleName", acc.accountName ?: "")
     }
@@ -1228,20 +1414,119 @@ class WebRemoteServer(
     }
 
     private fun videosToJson(items: List<YouTubeVideoItem>): JSONArray {
+        val offlineSavedIds = offlineVideoManager.offlineVideos.value.map { it.videoId }.toSet()
+        val activeDownloads = offlineVideoManager.activeDownloads.value
         val arr = JSONArray()
         items.forEach { v ->
+            val vidKey = offlineVideoManager.resolveVideoKey(v.url)
+            val dl = activeDownloads[vidKey]
             arr.put(
                 JSONObject()
+                    .put("videoId", vidKey)
                     .put("url", v.url)
                     .put("title", v.title)
                     .put("channelName", v.channelName)
+                    .put("channelId", v.channelId)
                     .put("thumbnailUrl", v.thumbnailUrl ?: "")
                     .put("durationText", v.durationText)
                     .put("subtitleMeta", v.subtitleMeta)
                     .put("isLive", v.isLive)
+                    .put("isOfflineSaved", offlineSavedIds.contains(vidKey))
+                    .put("isDownloading", dl != null)
+                    .put("downloadPercent", dl?.progressPercent ?: 0)
             )
         }
         return arr
+    }
+
+    private fun videoItemFromJson(body: JSONObject): YouTubeVideoItem {
+        return YouTubeVideoItem(
+            url = body.optString("url"),
+            title = body.optString("title").ifBlank { "YouTube Video" },
+            channelName = body.optString("channelName"),
+            channelId = body.optString("channelId"),
+            thumbnailUrl = body.optString("thumbnailUrl").takeIf { it.isNotBlank() },
+            durationText = body.optString("durationText"),
+            subtitleMeta = body.optString("subtitleMeta"),
+            isLive = body.optBoolean("isLive", false)
+        )
+    }
+
+    private suspend fun playOfflineItemOnPlayer(entry: OfflineVideoItem) {
+        val video = entry.toYouTubeVideoItem()
+        val resumePos = youTubeRepository.getResumePositionMs(video.url)
+        val offlineOthers = offlineVideoManager.offlineVideos.value
+            .filter { it.videoId != entry.videoId }
+            .map { it.toYouTubeVideoItem() }
+        withContext(Dispatchers.Main) {
+            playerManager.playYouTube(
+                video = video,
+                options = listOf(
+                    com.jaecoo.media.data.YouTubeStreamOption(
+                        label = "${entry.qualityLabel} (Offline)",
+                        height = 720,
+                        videoUrl = "file://${entry.filePath}",
+                        audioUrl = null,
+                        isHls = false
+                    )
+                ),
+                relatedVideos = offlineOthers,
+                initialSeekPositionMs = resumePos,
+                isOffline = true
+            )
+        }
+    }
+
+    private fun buildOfflineJsonPayload(): JSONObject {
+        val storage = offlineVideoManager.storageInfo.value
+        val activeDownloads = offlineVideoManager.activeDownloads.value.values.toList()
+        val offlineVideos = offlineVideoManager.offlineVideos.value
+
+        val dlArr = JSONArray()
+        activeDownloads.forEach { dl ->
+            dlArr.put(
+                JSONObject()
+                    .put("videoId", dl.videoId)
+                    .put("url", dl.url)
+                    .put("title", dl.title)
+                    .put("progressPercent", dl.progressPercent)
+                    .put("downloadedBytes", dl.downloadedBytes)
+                    .put("totalBytes", dl.totalBytes)
+                    .put("stageLabel", dl.stageLabel)
+            )
+        }
+
+        val itemsArr = JSONArray()
+        offlineVideos.forEach { entry ->
+            itemsArr.put(
+                JSONObject()
+                    .put("videoId", entry.videoId)
+                    .put("url", entry.url)
+                    .put("title", entry.title)
+                    .put("channelName", entry.channelName)
+                    .put("thumbnailUrl", entry.thumbnailUrl ?: "")
+                    .put("durationText", entry.durationText)
+                    .put("qualityLabel", entry.qualityLabel)
+                    .put("fileSizeBytes", entry.fileSizeBytes)
+                    .put("downloadedAt", entry.downloadedAt)
+                    .put("isOfflineSaved", true)
+                    .put("isLive", false)
+            )
+        }
+
+        val storageObj = JSONObject()
+            .put("totalBytes", storage.totalBytes)
+            .put("freeBytes", storage.freeBytes)
+            .put("systemUsedBytes", storage.systemUsedBytes)
+            .put("offlineUsedBytes", storage.offlineUsedBytes)
+            .put("offlineCount", storage.offlineCount)
+
+        return JSONObject()
+            .put("ok", true)
+            .put("isOfflineTab", true)
+            .put("storage", storageObj)
+            .put("activeDownloads", dlArr)
+            .put("items", itemsArr)
     }
 
     private fun parseSelectedPackages(arr: JSONArray?): Set<String>? {

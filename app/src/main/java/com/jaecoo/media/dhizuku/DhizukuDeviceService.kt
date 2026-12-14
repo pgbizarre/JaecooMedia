@@ -306,14 +306,23 @@ class DhizukuDeviceService : IDhizukuDeviceService.Stub {
             val dpm = dpm()
             val admin = resolveAdminComponent(dpm)
             if (selfPackage.isNotBlank()) {
-                dpm.setApplicationHidden(admin, selfPackage, false)
+                runCatching { dpm.setApplicationHidden(admin, selfPackage, false) }
+                runCatching { dpm.setPackagesSuspended(admin, arrayOf(selfPackage), false) }
             }
-            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val res = com.jaecoo.media.data.OtaPostUpdateHelper.restartHomeLaunchersWithDpm(
+                context = ownerContext,
+                dpm = dpm,
+                admin = admin,
+                extraSkip = selfPackage
+            )
+            Thread.sleep(250L)
+            com.jaecoo.media.data.OtaPostUpdateHelper.launchHomeScreen(ownerContext)
+            if (res.restartedPackages.isNotEmpty()) {
+                "รีสตาร์ท Launcher (${res.restartedPackages.joinToString()}) และเปิดหน้า Home แล้ว"
+            } else {
+                val pkgs = res.resolvedPackages.joinToString().ifBlank { "ไม่พบชื่อ Launcher" }
+                "ส่งคำสั่งรีเฟรชหน้า Home ผ่าน Dhizuku แล้ว ($pkgs ถูกล็อกไม่ให้ปิดโดยเฟิร์มแวร์รถ)"
             }
-            runCatching { ownerContext.startActivity(homeIntent) }
-            "OK"
         } catch (t: Throwable) {
             "ERR:${t.message ?: t.javaClass.simpleName}"
         }

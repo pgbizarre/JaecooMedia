@@ -39,6 +39,7 @@ enum class YouTubeFeedTab(
     HISTORY("ประวัติ", "FEhistory", requiresAuth = false),
     PLAY_NEXT("Play Next", "play_next"),
     THIS_CHANNEL("This Channel", "this_channel"),
+    OFFLINE("Offline VDO", "offline", requiresAuth = false),
     SEARCH_HISTORY("Search History", "search_history")
 }
 
@@ -159,7 +160,8 @@ data class YouTubeAudioTrack(
     val label: String,
     val audioUrl: String,
     val languageCode: String = "",
-    val isOriginal: Boolean = false
+    val isOriginal: Boolean = false,
+    val container: String = "mp4"
 )
 
 data class YouTubeStreamOption(
@@ -167,7 +169,58 @@ data class YouTubeStreamOption(
     val height: Int,
     val videoUrl: String,
     val audioUrl: String? = null,
-    val isHls: Boolean = false
+    val isHls: Boolean = false,
+    val container: String = "mp4"
+)
+
+data class WatchProgressEntry(
+    val videoId: String,
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long
+)
+
+data class OfflineVideoItem(
+    val videoId: String,
+    val url: String,
+    val title: String,
+    val channelName: String,
+    val durationSeconds: Long,
+    val durationText: String,
+    val qualityLabel: String,
+    val filePath: String,
+    val thumbnailPath: String?,
+    val thumbnailUrl: String?,
+    val fileSizeBytes: Long,
+    val downloadedAt: Long
+) {
+    fun toYouTubeVideoItem(): YouTubeVideoItem = YouTubeVideoItem(
+        url = url,
+        title = title,
+        channelName = channelName,
+        thumbnailUrl = thumbnailPath?.let { "file://$it" } ?: thumbnailUrl,
+        durationSeconds = durationSeconds,
+        isLive = false,
+        durationText = durationText
+    )
+}
+
+data class OfflineDownloadProgress(
+    val videoId: String,
+    val url: String,
+    val title: String,
+    val progressPercent: Int,
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val stageLabel: String
+)
+
+data class StorageUsageInfo(
+    val totalBytes: Long,
+    val freeBytes: Long,
+    val systemUsedBytes: Long,
+    val offlineUsedBytes: Long,
+    val offlineCount: Int
 )
 
 data class YouTubePlaybackTracking(
@@ -223,7 +276,8 @@ sealed interface ActiveMedia {
         val selectedIndex: Int,
         val audioTracks: List<YouTubeAudioTrack> = emptyList(),
         val selectedAudioIndex: Int = 0,
-        val relatedVideos: List<YouTubeVideoItem> = emptyList()
+        val relatedVideos: List<YouTubeVideoItem> = emptyList(),
+        val isOffline: Boolean = false
     ) : ActiveMedia {
         override val title: String get() = video.title
         override val subtitle: String get() = video.channelName

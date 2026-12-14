@@ -658,6 +658,46 @@ class StudioViewModel {
         }
     }
 
+    fun rebootHeadUnit() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == StudioLang.EN
+        if (ip.isEmpty()) return toast(if (isEn) "Please enter car IP first" else "กรุณากรอก IP รถก่อน")
+        scope.launch {
+            _ui.update {
+                it.copy(
+                    isBusy = true,
+                    statusToast = if (isEn) "Sending reboot command to head unit..." else "กำลังส่งคำสั่งรีสตาร์ทจอรถ..."
+                )
+            }
+            var ok = false
+            var errMsg = ""
+
+            if (_ui.value.adbOnline || bridge.probeHost(ip)?.adbOpen() == true) {
+                val res = bridge.runShellCommand(ip, "svc power reboot || reboot")
+                ok = res.ok() && !res.output().contains("Error", ignoreCase = true)
+                if (!ok) errMsg = res.output()
+            }
+            if (!ok && _ui.value.httpOnline) {
+                val res = bridge.proxyToCarHttp(ip, "POST", "/api/ota/reboot", "application/json", "{}".toByteArray())
+                val j = runCatching { JSONObject(String(res.body(), Charsets.UTF_8)) }.getOrNull()
+                ok = res.statusCode() == 200
+                if (!ok) errMsg = j?.optString("error").orEmpty().ifBlank { "HTTP ${res.statusCode()}" }
+            }
+
+            _ui.update {
+                it.copy(
+                    isBusy = false,
+                    logs = bridge.getLogs(),
+                    statusToast = if (ok) {
+                        if (isEn) "Reboot command sent! Wait for head unit to restart." else "ส่งคำสั่งรีสตาร์ทจอรถแล้ว กรุณารอหน้าจอบูตใหม่"
+                    } else {
+                        if (isEn) "Reboot failed: ${errMsg.ifBlank { "Check connection" }}" else "สั่งรีสตาร์ทจอรถไม่สำเร็จ: ${errMsg.ifBlank { "ตรวจสอบการเชื่อมต่อรถ" }}"
+                    }
+                )
+            }
+        }
+    }
+
     // --- Service Center HTTP API ---
 
     private fun parseAndOrderSvcApps(json: JSONObject): List<SvcAppItem> {

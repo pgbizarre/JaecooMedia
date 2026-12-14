@@ -39,6 +39,7 @@ import com.rosan.dhizuku.api.DhizukuUserServiceArgs
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -665,29 +666,36 @@ class DhizukuAppManager(private val context: Context) {
         }
     }
 
-    suspend fun refreshHomeLauncher(): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun refreshHomeLauncher(): Result<String> = withContext(Dispatchers.IO + NonCancellable) {
         runCatching {
             if (isDirectDeviceOwner()) {
                 OtaPostUpdateHelper.ensureSelfVisibleAndPulseLauncher(context)
-                OtaPostUpdateHelper.killBackgroundLaunchers(context)
-                delay(250L)
-                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_HOME)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                val res = OtaPostUpdateHelper.killBackgroundLaunchers(context)
+                delay(if (res.restartedPackages.isNotEmpty()) 350L else 150L)
+                val launched = withContext(Dispatchers.Main) {
+                    OtaPostUpdateHelper.launchHomeScreenNow(context)
                 }
-                runCatching { context.startActivity(homeIntent) }
-                return@runCatching "รีเฟรชไอคอนแอปและรีโหลดหน้า Home เรียบร้อยแล้ว"
+                return@runCatching if (res.restartedPackages.isNotEmpty()) {
+                    "รีสตาร์ท Launcher (${res.restartedPackages.joinToString()} • ${res.restartMethod}) และเปิดหน้า Home แล้ว"
+                } else {
+                    val pkgInfo = res.resolvedPackages.joinToString().ifBlank { "Home Launcher" }
+                    val homeNote = if (launched) "สลับไปหน้า Home แล้ว" else "เปิดหน้า Home อัตโนมัติไม่สำเร็จ"
+                    "ส่งสัญญาณรีเฟรชไอคอน (Alias Pulse) และ$homeNote • เฟิร์มแวร์รถล็อกไม่ให้ปิด $pkgInfo อัตโนมัติ (แนะนำกด 'รีสตาร์ทจอรถ' 1 รอบหากยังไม่ขึ้น)"
+                }
             }
             if (refreshStatus() != DhizukuStatus.READY) {
                 error("Dhizuku ยังไม่พร้อมใช้งาน")
             }
-            val res = getOrBindService().refreshHomeState(context.packageName)
             OtaPostUpdateHelper.ensureSelfVisibleAndPulseLauncher(context)
-            OtaPostUpdateHelper.killBackgroundLaunchers(context)
+            val res = getOrBindService().refreshHomeState(context.packageName)
+            delay(250L)
+            withContext(Dispatchers.Main) {
+                OtaPostUpdateHelper.launchHomeScreenNow(context)
+            }
             if (res.startsWith("ERR")) {
                 error(res.removePrefix("ERR").trim(':', ' '))
             }
-            "รีเฟรชหน้า Home ผ่าน Dhizuku แล้ว"
+            res.ifBlank { "รีเฟรชหน้า Home ผ่าน Dhizuku แล้ว" }
         }
     }
 

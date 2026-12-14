@@ -195,6 +195,10 @@ private fun MainActivity.JaecooMediaRoot(
     val radioUi by viewModel.radioUi.collectAsState()
     val radioStations by viewModel.filteredRadioStations.collectAsState()
     val radioCategories by viewModel.radioCategories.collectAsState()
+    val offlineVideos by viewModel.offlineVideos.collectAsState()
+    val offlineDownloads by viewModel.offlineDownloads.collectAsState()
+    val offlineStorageInfo by viewModel.offlineStorageInfo.collectAsState()
+    val watchProgressMap by viewModel.watchProgressMap.collectAsState()
 
     var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var showRemoteDialog by remember { mutableStateOf(false) }
@@ -315,7 +319,7 @@ private fun MainActivity.JaecooMediaRoot(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = tr("รีโมต iPhone (Safari)", "iPhone Remote (Safari)"),
+                            text = "Remote Control from Mobile (via IP Address)",
                             color = TextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -404,6 +408,12 @@ private fun MainActivity.JaecooMediaRoot(
         }
 
         // Shared Single Media3 Player Section (stops M3U <-> YouTube seamlessly)
+        val activeYtForDownload = playerState.activeMedia as? ActiveMedia.YouTube
+        val activeYtKey = activeYtForDownload?.video?.url?.let { u ->
+            Regex("""[?&]v=([A-Za-z0-9_-]{11})""").find(u)?.groupValues?.get(1)
+                ?: Regex("""(?:youtu\.be|shorts|live|embed)/([A-Za-z0-9_-]{11})""").find(u)?.groupValues?.get(1)
+                ?: u.hashCode().toUInt().toString(16)
+        }
         VideoPlayerSection(
             player = viewModel.playerManager.player,
             playerState = playerState,
@@ -430,7 +440,13 @@ private fun MainActivity.JaecooMediaRoot(
             onSelectQuality = { idx -> viewModel.playerManager.selectYouTubeQuality(idx) },
             onSelectAudioTrack = { idx -> viewModel.playerManager.selectYouTubeAudioTrack(idx) },
             onSkipPrevious = viewModel::playPreviousYouTubeVideo,
-            onSkipNext = viewModel::playNextYouTubeVideo
+            onSkipNext = viewModel::playNextYouTubeVideo,
+            isOfflineDownloaded = activeYtKey != null && offlineVideos.any { it.videoId == activeYtKey },
+            offlineDownloadProgress = activeYtKey?.let { offlineDownloads[it] },
+            onDownloadOffline = {
+                activeYtForDownload?.video?.let { viewModel.downloadVideoForOffline(it) }
+            },
+            onCancelOfflineDownload = viewModel::cancelOfflineDownload
         )
 
         Box(
@@ -512,7 +528,26 @@ private fun MainActivity.JaecooMediaRoot(
                         },
                         onStartGoogleLogin = viewModel::startGoogleDeviceLogin,
                         onCancelGoogleLogin = viewModel::cancelGoogleLogin,
-                        onSignOutGoogle = viewModel::signOutGoogle
+                        onSignOutGoogle = viewModel::signOutGoogle,
+                        offlineVideos = offlineVideos,
+                        offlineDownloads = offlineDownloads,
+                        storageInfo = offlineStorageInfo,
+                        watchProgressMap = watchProgressMap,
+                        onDownloadOffline = viewModel::downloadVideoForOffline,
+                        onCancelOfflineDownload = viewModel::cancelOfflineDownload,
+                        onPlayOfflineVideo = { entry ->
+                            focusManager.clearFocus()
+                            restorePlayerIfAutoMinimized()
+                            viewModel.playOfflineVideo(entry)
+                        },
+                        onDeleteOfflineVideo = viewModel::deleteOfflineVideo,
+                        onDeleteAllOfflineVideos = viewModel::deleteAllOfflineVideos,
+                        onAddToPlayNext = viewModel::addToPlayNextQueue,
+                        onMovePlayNext = viewModel::movePlayNextItem,
+                        onMovePlayNextToFirst = viewModel::movePlayNextToFirst,
+                        onRemovePlayNext = viewModel::removeFromPlayNextQueue,
+                        onClearPlayNext = viewModel::clearPlayNextQueue,
+                        onDismissStatusMessage = viewModel::dismissYouTubeStatusBanner
                     )
                 }
                 MainTab.RADIO -> {
@@ -672,7 +707,7 @@ private fun TopRemoteIconButton(
         ) {
             Icon(
                 imageVector = Icons.Default.QrCode2,
-                contentDescription = "รีโมต iPhone",
+                contentDescription = "Remote Control from Mobile",
                 tint = if (selected || active) AccentCyan else TextSecondary,
                 modifier = Modifier.size(26.dp)
             )

@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -35,14 +36,20 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MusicNote
@@ -51,7 +58,9 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -59,6 +68,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -94,6 +104,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.jaecoo.media.data.GoogleAccountState
+import com.jaecoo.media.data.OfflineDownloadProgress
+import com.jaecoo.media.data.OfflineVideoItem
+import com.jaecoo.media.data.StorageUsageInfo
+import com.jaecoo.media.data.WatchProgressEntry
 import com.jaecoo.media.data.YouTubeChannelItem
 import com.jaecoo.media.data.YouTubeFeedTab
 import com.jaecoo.media.data.YouTubeSubCategory
@@ -131,11 +145,27 @@ fun YouTubeScreen(
     onPlayVideo: (YouTubeVideoItem) -> Unit,
     onStartGoogleLogin: () -> Unit,
     onCancelGoogleLogin: () -> Unit,
-    onSignOutGoogle: () -> Unit
+    onSignOutGoogle: () -> Unit,
+    offlineVideos: List<OfflineVideoItem> = emptyList(),
+    offlineDownloads: Map<String, OfflineDownloadProgress> = emptyMap(),
+    storageInfo: StorageUsageInfo = StorageUsageInfo(0L, 0L, 0L, 0L, 0),
+    watchProgressMap: Map<String, WatchProgressEntry> = emptyMap(),
+    onDownloadOffline: (YouTubeVideoItem) -> Unit = {},
+    onCancelOfflineDownload: (String) -> Unit = {},
+    onPlayOfflineVideo: (OfflineVideoItem) -> Unit = {},
+    onDeleteOfflineVideo: (String) -> Unit = {},
+    onDeleteAllOfflineVideos: () -> Unit = {},
+    onAddToPlayNext: (YouTubeVideoItem) -> Unit = {},
+    onMovePlayNext: (Int, Int) -> Unit = { _, _ -> },
+    onMovePlayNextToFirst: (Int) -> Unit = {},
+    onRemovePlayNext: (Int, String) -> Unit = { _, _ -> },
+    onClearPlayNext: () -> Unit = {},
+    onDismissStatusMessage: () -> Unit = {}
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var showAccountDialog by remember { mutableStateOf(false) }
+    var showClearOfflineDialog by remember { mutableStateOf(false) }
     val searchInteractionSource = remember { MutableInteractionSource() }
 
     LaunchedEffect(searchInteractionSource) {
@@ -143,6 +173,13 @@ fun YouTubeScreen(
             if (interaction is PressInteraction.Release) {
                 onSearchFocusChanged(true)
             }
+        }
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        if (uiState.statusMessage != null) {
+            kotlinx.coroutines.delay(2_800L)
+            onDismissStatusMessage()
         }
     }
 
@@ -163,6 +200,46 @@ fun YouTubeScreen(
                     onCancelGoogleLogin()
                 }
                 showAccountDialog = false
+            }
+        )
+    }
+
+    if (showClearOfflineDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearOfflineDialog = false },
+            containerColor = SurfaceDark,
+            title = {
+                Text(
+                    tr("ลบวิดีโอ Offline ทั้งหมด?", "Delete All Offline Videos?"),
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    tr(
+                        "ต้องการลบวิดีโอ Offline ทั้งหมด ${offlineVideos.size} คลิป (${formatSizeBytes(storageInfo.offlineUsedBytes)}) ออกจากเครื่องใช่ไหมครับ?",
+                        "Delete all ${offlineVideos.size} offline videos (${formatSizeBytes(storageInfo.offlineUsedBytes)}) from device storage?"
+                    ),
+                    color = TextSecondary,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearOfflineDialog = false
+                        onDeleteAllOfflineVideos()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = YouTubeRed)
+                ) {
+                    Text(tr("ลบทั้งหมด", "Delete All"), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showClearOfflineDialog = false }) {
+                    Text(tr("ยกเลิก", "Cancel"), color = TextPrimary)
+                }
             }
         )
     }
@@ -293,20 +370,44 @@ fun YouTubeScreen(
         ) {
             items(YouTubeFeedTab.entries) { tab ->
                 val selected = !uiState.isSearchMode && uiState.selectedFeedTab == tab
+                val isOfflineTabBtn = tab == YouTubeFeedTab.OFFLINE
+                val borderColor = when {
+                    isOfflineTabBtn && selected -> Color(0xFF67E8F9)
+                    isOfflineTabBtn -> AccentCyan
+                    selected -> YouTubeRed
+                    else -> BorderSubtle
+                }
+                val bgColor = when {
+                    isOfflineTabBtn && selected -> Color(0xFF0891B2)
+                    isOfflineTabBtn -> Color(0xFF0D2D3E)
+                    selected -> Color(0xFF2E1216)
+                    else -> SurfaceElevated
+                }
+                val iconTint = when {
+                    isOfflineTabBtn && selected -> Color.White
+                    isOfflineTabBtn -> AccentCyan
+                    selected -> YouTubeRed
+                    else -> TextSecondary
+                }
+                val textTint = when {
+                    selected -> Color.White
+                    isOfflineTabBtn -> AccentCyan
+                    else -> TextSecondary
+                }
                 Surface(
                     modifier = Modifier
                         .height(42.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) YouTubeRed else BorderSubtle,
+                            width = if (selected || isOfflineTabBtn) 2.dp else 1.dp,
+                            color = borderColor,
                             shape = RoundedCornerShape(10.dp)
                         )
                         .clickable {
                             keyboard?.hide()
                             onSelectFeedTab(tab)
                         },
-                    color = if (selected) Color(0xFF2E1216) else SurfaceElevated
+                    color = bgColor
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -315,13 +416,14 @@ fun YouTubeScreen(
                         Icon(
                             imageVector = feedTabIcon(tab),
                             contentDescription = null,
-                            tint = if (selected) YouTubeRed else TextSecondary,
+                            tint = iconTint,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         val tabLabel = when (tab) {
                             YouTubeFeedTab.HOME -> tr("หน้าแรก", "Home")
                             YouTubeFeedTab.HISTORY -> tr("ประวัติ", "History")
+                            YouTubeFeedTab.OFFLINE -> if (offlineVideos.isNotEmpty()) "Offline VDO (${offlineVideos.size})" else "Offline VDO"
                             YouTubeFeedTab.PLAY_NEXT -> tr("เล่นต่อ", "Play Next")
                             YouTubeFeedTab.MUSIC -> tr("เพลง", "Music")
                             YouTubeFeedTab.NEWS -> tr("ข่าว", "News")
@@ -335,8 +437,8 @@ fun YouTubeScreen(
                         }
                         Text(
                             text = tabLabel,
-                            color = if (selected) Color.White else TextSecondary,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = textTint,
+                            fontWeight = if (selected || isOfflineTabBtn) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 13.sp,
                             maxLines = 1
                         )
@@ -411,6 +513,37 @@ fun YouTubeScreen(
             }
         }
 
+        uiState.statusMessage?.let { statusMsg ->
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF0E2A3A)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = statusMsg,
+                        color = AccentCyan,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismissStatusMessage, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+
         uiState.errorMessage?.let { err ->
             Surface(
                 modifier = Modifier
@@ -447,6 +580,11 @@ fun YouTubeScreen(
             uiState.openedChannel == null
         val isSearchHistoryTab = !uiState.isSearchMode &&
             uiState.selectedFeedTab == YouTubeFeedTab.SEARCH_HISTORY
+        val isOfflineTab = !uiState.isSearchMode &&
+            uiState.selectedFeedTab == YouTubeFeedTab.OFFLINE
+        val offlineByVideoId = remember(offlineVideos) {
+            offlineVideos.associateBy { it.videoId }
+        }
 
         val gridState = rememberLazyGridState()
         LaunchedEffect(uiState.currentPage, uiState.selectedFeedTab, uiState.selectedSubCategoryIds, uiState.isSearchMode, uiState.openedChannel) {
@@ -578,6 +716,71 @@ fun YouTubeScreen(
                     }
                 }
             }
+        } else if (isOfflineTab) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                OfflineStorageCard(
+                    storageInfo = storageInfo,
+                    hasVideos = offlineVideos.isNotEmpty(),
+                    onDeleteAll = { showClearOfflineDialog = true }
+                )
+
+                if (offlineDownloads.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        offlineDownloads.values.forEach { dl ->
+                            OfflineActiveDownloadRow(
+                                progress = dl,
+                                onCancel = { onCancelOfflineDownload(dl.videoId) }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (offlineVideos.isEmpty() && offlineDownloads.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = tr(
+                                "ยังไม่มีวิดีโอ Offline — กดปุ่ม \"โหลด Offline\" บนการ์ดคลิป หรือระหว่างเล่นวิดีโอเพื่อบันทึกไว้ดูตอนไม่มีเน็ต",
+                                "No Offline videos yet — tap the download icon on any video card or player to save videos for offline playback."
+                            ),
+                            color = TextSecondary,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Adaptive(minSize = 240.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 120.dp)
+                    ) {
+                        items(offlineVideos, key = { it.videoId }) { entry ->
+                            val video = entry.toYouTubeVideoItem()
+                            val prog = watchProgressMap[entry.videoId]
+                            SmartTubeVideoCard(
+                                video = video,
+                                isPlaying = video.url == playingVideoUrl,
+                                watchProgress = prog,
+                                offlineEntry = entry,
+                                activeDownload = null,
+                                showDeleteAction = true,
+                                showAddToQueueAction = video.url != playingVideoUrl,
+                                onAddToQueueClick = { onAddToPlayNext(video) },
+                                onDownloadClick = {},
+                                onCancelDownloadClick = {},
+                                onDeleteOfflineClick = { onDeleteOfflineVideo(entry.videoId) },
+                                onClick = { onPlayOfflineVideo(entry) }
+                            )
+                        }
+                    }
+                }
+            }
         } else if (isChannelsGrid) {
             if (uiState.channels.isEmpty() && uiState.errorMessage == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -688,22 +891,41 @@ fun YouTubeScreen(
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlaylistPlay,
-                        contentDescription = null,
-                        tint = AccentCyan,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = "รายการที่จะสุ่มเล่นเป็นลำดับถัดไป (${uiState.videos.size} คลิป)",
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlaylistPlay,
+                            contentDescription = null,
+                            tint = AccentCyan,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = tr(
+                                "คิวเล่นถัดไปตามลำดับ (${uiState.videos.size} คลิป) — เล่นจาก #1",
+                                "Play Next Queue (${uiState.videos.size}) — Plays #1 first"
+                            ),
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (uiState.videos.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onClearPlayNext,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = YouTubeRed, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(tr("ล้างคิว", "Clear"), color = YouTubeRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
 
@@ -734,7 +956,9 @@ fun YouTubeScreen(
                 val totalVideos = uiState.videos.size
                 val totalPages = ((totalVideos + pageSize - 1) / pageSize).coerceAtLeast(1)
                 val safePage = uiState.currentPage.coerceIn(1, totalPages)
-                val pagedVideos = uiState.videos.drop((safePage - 1) * pageSize).take(pageSize)
+                val pageOffset = (safePage - 1) * pageSize
+                val pagedVideos = uiState.videos.drop(pageOffset).take(pageSize)
+                val isPlayNextTab = !uiState.isSearchMode && uiState.selectedFeedTab == YouTubeFeedTab.PLAY_NEXT
 
                 LazyVerticalGrid(
                     state = gridState,
@@ -744,10 +968,29 @@ fun YouTubeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 120.dp)
                 ) {
-                    items(pagedVideos, key = { it.url }) { video ->
+                    itemsIndexed(pagedVideos, key = { _, v -> v.url }) { localIdx, video ->
+                        val globalIdx = pageOffset + localIdx
+                        val vidKey = extractYouTubeVideoKey(video.url)
                         SmartTubeVideoCard(
                             video = video,
                             isPlaying = video.url == playingVideoUrl,
+                            watchProgress = watchProgressMap[vidKey],
+                            offlineEntry = offlineByVideoId[vidKey],
+                            activeDownload = offlineDownloads[vidKey],
+                            showDeleteAction = false,
+                            queuePosition = if (isPlayNextTab) globalIdx + 1 else null,
+                            showQueueControls = isPlayNextTab,
+                            canMoveUp = globalIdx > 0,
+                            canMoveDown = globalIdx < totalVideos - 1,
+                            showAddToQueueAction = !isPlayNextTab && video.url != playingVideoUrl,
+                            onMoveToFirstClick = { onMovePlayNextToFirst(globalIdx) },
+                            onMoveUpClick = { onMovePlayNext(globalIdx, -1) },
+                            onMoveDownClick = { onMovePlayNext(globalIdx, 1) },
+                            onRemoveFromQueueClick = { onRemovePlayNext(globalIdx, video.url) },
+                            onAddToQueueClick = { onAddToPlayNext(video) },
+                            onDownloadClick = { onDownloadOffline(video) },
+                            onCancelDownloadClick = { offlineDownloads[vidKey]?.let { onCancelOfflineDownload(it.videoId) } },
+                            onDeleteOfflineClick = {},
                             onClick = { onPlayVideo(video) }
                         )
                     }
@@ -849,11 +1092,178 @@ private fun SmartTubeChannelCard(
 }
 
 @Composable
+private fun OfflineStorageCard(
+    storageInfo: StorageUsageInfo,
+    hasVideos: Boolean,
+    onDeleteAll: () -> Unit
+) {
+    val total = storageInfo.totalBytes.coerceAtLeast(1L)
+    val usedFraction = (storageInfo.systemUsedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, BorderSubtle, RoundedCornerShape(14.dp)),
+        shape = RoundedCornerShape(14.dp),
+        color = SurfaceDark
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Storage,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column {
+                        Text(
+                            text = tr(
+                                "พื้นที่เก็บข้อมูล Offline VDO (${storageInfo.offlineCount} คลิป • ใช้ไป ${formatSizeBytes(storageInfo.offlineUsedBytes)})",
+                                "Offline VDO Storage (${storageInfo.offlineCount} videos • ${formatSizeBytes(storageInfo.offlineUsedBytes)} used)"
+                            ),
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = tr(
+                                "พื้นที่เครื่องทั้งหมด ${formatSizeBytes(storageInfo.totalBytes)} • ใช้ไปแล้ว ${formatSizeBytes(storageInfo.systemUsedBytes)} • เหลือว่าง ${formatSizeBytes(storageInfo.freeBytes)}",
+                                "Total ${formatSizeBytes(storageInfo.totalBytes)} • Used ${formatSizeBytes(storageInfo.systemUsedBytes)} • Free ${formatSizeBytes(storageInfo.freeBytes)}"
+                            ),
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                if (hasVideos) {
+                    OutlinedButton(
+                        onClick = onDeleteAll,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = YouTubeRed),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = YouTubeRed,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(tr("ลบทั้งหมด", "Delete All"), color = YouTubeRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            LinearProgressIndicator(
+                progress = { usedFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = AccentCyan,
+                trackColor = SurfaceElevated
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfflineActiveDownloadRow(
+    progress: OfflineDownloadProgress,
+    onCancel: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, AccentCyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF0E2A3A)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = progress.title,
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${progress.stageLabel} ${progress.progressPercent}%",
+                        color = AccentCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                IconButton(onClick = onCancel, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = tr("ยกเลิก", "Cancel"), tint = YouTubeRed)
+                }
+            }
+            LinearProgressIndicator(
+                progress = { (progress.progressPercent / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = AccentCyan,
+                trackColor = SurfaceElevated
+            )
+        }
+    }
+}
+
+@Composable
 private fun SmartTubeVideoCard(
     video: YouTubeVideoItem,
     isPlaying: Boolean,
+    watchProgress: WatchProgressEntry? = null,
+    offlineEntry: OfflineVideoItem? = null,
+    activeDownload: OfflineDownloadProgress? = null,
+    showDeleteAction: Boolean = false,
+    queuePosition: Int? = null,
+    showQueueControls: Boolean = false,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    showAddToQueueAction: Boolean = false,
+    onMoveToFirstClick: () -> Unit = {},
+    onMoveUpClick: () -> Unit = {},
+    onMoveDownClick: () -> Unit = {},
+    onRemoveFromQueueClick: () -> Unit = {},
+    onAddToQueueClick: () -> Unit = {},
+    onDownloadClick: () -> Unit = {},
+    onCancelDownloadClick: () -> Unit = {},
+    onDeleteOfflineClick: () -> Unit = {},
     onClick: () -> Unit
 ) {
+    val resumePosMs = watchProgress?.positionMs ?: 0L
+    val totalDurMs = (watchProgress?.durationMs ?: 0L).takeIf { it > 0L } ?: (video.durationSeconds * 1000L)
+    val hasResume = !video.isLive && resumePosMs >= 4_000L
+    val progressRatio = if (hasResume && totalDurMs > 0L) {
+        (resumePosMs.toFloat() / totalDurMs.toFloat()).coerceIn(0.03f, 1f)
+    } else 0f
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -902,6 +1312,59 @@ private fun SmartTubeVideoCard(
                     )
                 }
 
+                if (hasResume) {
+                    Text(
+                        text = tr(
+                            "▶ ต่อที่ ${formatDuration(resumePosMs / 1000L)}",
+                            "▶ Resume ${formatDuration(resumePosMs / 1000L)}"
+                        ),
+                        color = Color(0xFF031525),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .background(AccentCyan, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+
+                if (queuePosition != null) {
+                    val isFirst = queuePosition == 1
+                    Text(
+                        text = if (isFirst) tr("#1 ถัดไป", "#1 Up Next") else "#$queuePosition",
+                        color = if (isFirst) Color(0xFF031525) else Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .background(
+                                if (isFirst) AccentCyan else Color(0xCC0F172A),
+                                RoundedCornerShape(6.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                if (offlineEntry != null) {
+                    Text(
+                        text = if (showDeleteAction) {
+                            "Offline • ${offlineEntry.qualityLabel} • ${formatSizeBytes(offlineEntry.fileSizeBytes)}"
+                        } else {
+                            "Offline"
+                        },
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(if (queuePosition != null) Alignment.TopEnd else Alignment.TopStart)
+                            .padding(8.dp)
+                            .background(Color(0xCC0E7490), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+
                 if (isPlaying) {
                     Box(
                         modifier = Modifier
@@ -914,39 +1377,251 @@ private fun SmartTubeVideoCard(
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = YouTubeRed, modifier = Modifier.size(32.dp))
                     }
                 }
+
+                if (progressRatio > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(Color(0x88000000))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progressRatio)
+                                .height(4.dp)
+                                .background(AccentCyan)
+                        )
+                    }
+                }
             }
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = video.title,
-                    color = TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val metaText = listOf(
-                    video.channelName,
-                    video.subtitleMeta.ifBlank {
-                        if (video.viewCount > 0) formatViews(video.viewCount) else ""
-                    }
-                ).filter { it.isNotBlank() }.joinToString(" • ")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = video.title,
+                        color = TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val metaText = listOf(
+                        video.channelName,
+                        video.subtitleMeta.ifBlank {
+                            if (video.viewCount > 0) formatViews(video.viewCount) else ""
+                        }
+                    ).filter { it.isNotBlank() }.joinToString(" • ")
 
-                Text(
-                    text = metaText,
-                    color = if (isPlaying) YouTubeRed else TextSecondary,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    Text(
+                        text = metaText,
+                        color = if (isPlaying) YouTubeRed else TextSecondary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (showAddToQueueAction) {
+                    IconButton(
+                        onClick = onAddToQueueClick,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF0E2A3A))
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = tr("เพิ่มเข้าคิวเล่นต่อ", "Add to Play Next"),
+                            tint = AccentCyan,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
+                if (showDeleteAction) {
+                    IconButton(
+                        onClick = onDeleteOfflineClick,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF3B1518))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = tr("ลบวิดีโอ", "Delete"),
+                            tint = YouTubeRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else if (!video.isLive) {
+                    when {
+                        activeDownload != null -> {
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onCancelDownloadClick),
+                                color = Color(0xFF102A3D)
+                            ) {
+                                Text(
+                                    text = "${activeDownload.progressPercent}%",
+                                    color = AccentCyan,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        offlineEntry != null -> {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF0E2A1B)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDone,
+                                    contentDescription = "Offline Ready",
+                                    tint = Color(0xFF22C55E),
+                                    modifier = Modifier.padding(8.dp).size(20.dp)
+                                )
+                            }
+                        }
+                        else -> {
+                            IconButton(
+                                onClick = onDownloadClick,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(SurfaceElevated)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = tr("โหลดดู Offline", "Save Offline"),
+                                    tint = AccentCyan,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showQueueControls) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0B1324))
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onMoveToFirstClick,
+                        enabled = canMoveUp,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (canMoveUp) Color(0xFF102A3D) else Color.Transparent
+                        ),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VerticalAlignTop,
+                            contentDescription = tr("ขึ้น #1", "Top #1"),
+                            tint = if (canMoveUp) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = "#1",
+                            color = if (canMoveUp) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onMoveUpClick,
+                        enabled = canMoveUp,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = tr("เลื่อนขึ้น", "Move Up"),
+                            tint = if (canMoveUp) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = tr("ขึ้น", "Up"),
+                            color = if (canMoveUp) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onMoveDownClick,
+                        enabled = canMoveDown,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = tr("เลื่อนลง", "Move Down"),
+                            tint = if (canMoveDown) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text(
+                            text = tr("ลง", "Dn"),
+                            color = if (canMoveDown) AccentCyan else TextSecondary.copy(alpha = 0.4f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    IconButton(
+                        onClick = onRemoveFromQueueClick,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF3B1518))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = tr("นำออกจากคิว", "Remove"),
+                            tint = YouTubeRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+private fun extractYouTubeVideoKey(url: String): String {
+    Regex("""[?&]v=([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)?.let { return it }
+    Regex("""(?:youtu\.be|shorts|live|embed)/([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)?.let { return it }
+    return url.hashCode().toUInt().toString(16)
+}
+
+private fun formatSizeBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+    if (gb >= 1.0) return String.format(java.util.Locale.US, "%.2f GB", gb)
+    val mb = bytes / (1024.0 * 1024.0)
+    return String.format(java.util.Locale.US, "%.1f MB", mb)
 }
 
 @Composable
@@ -1150,6 +1825,7 @@ private fun feedTabIcon(tab: YouTubeFeedTab): ImageVector {
         YouTubeFeedTab.SUBSCRIPTIONS -> Icons.Default.Subscriptions
         YouTubeFeedTab.CHANNELS -> Icons.Default.VideoLibrary
         YouTubeFeedTab.HISTORY -> Icons.Default.History
+        YouTubeFeedTab.OFFLINE -> Icons.Default.DownloadForOffline
         YouTubeFeedTab.PLAY_NEXT -> Icons.Default.PlaylistPlay
         YouTubeFeedTab.THIS_CHANNEL -> Icons.Default.AccountBox
         YouTubeFeedTab.SEARCH_HISTORY -> Icons.Default.Search

@@ -49,6 +49,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Temporarily toggled during launcher refresh so LauncherApps sees a real CATEGORY_LAUNCHER change -->
+        <activity-alias
+            android:name=".LauncherRefreshAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_app_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@drawable/ic_app_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <service
             android:name=".player.PopupPlayerService"
             android:enabled="true"

@@ -424,14 +424,20 @@ private fun DhizukuHideAppsSection(
             onDismissRequest = { confirmSystemApp = null },
             containerColor = SurfaceDark,
             title = {
-                Text("ระวัง: นี่คือแอประบบ!", color = FavoriteGold, fontWeight = FontWeight.Bold)
+                Text(tr("ระวัง: นี่คือแอประบบ!", "Warning: System App!"), color = FavoriteGold, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
                     if (isForceStopAction) {
-                        "\"${target.label}\" (${target.packageName}) เป็นแอประบบ ต้องการบังคับปิด (Force Stop) แอปนี้ใช่ไหมครับ?"
+                        tr(
+                            "\"${target.label}\" (${target.packageName}) เป็นแอประบบ ต้องการบังคับปิด (Force Stop) แอปนี้ใช่ไหมครับ?",
+                            "\"${target.label}\" (${target.packageName}) is a system app. Force Stop it now?"
+                        )
                     } else {
-                        "\"${target.label}\" (${target.packageName}) เป็นแอประบบของรถ หากปิดผิดตัวอาจกระทบการทำงานของหน้าจอหรือแอร์ได้ ต้องการซ่อนแอปนี้ใช่ไหมครับ?"
+                        tr(
+                            "\"${target.label}\" (${target.packageName}) เป็นแอประบบของรถ หากปิดผิดตัวอาจกระทบการทำงานของหน้าจอหรือแอร์ได้ ต้องการซ่อนแอปนี้ใช่ไหมครับ?",
+                            "\"${target.label}\" (${target.packageName}) is a vehicle system app. Hiding critical apps may affect display or A/C. Hide it anyway?"
+                        )
                     },
                     color = TextSecondary,
                     fontSize = 14.sp
@@ -450,7 +456,7 @@ private fun DhizukuHideAppsSection(
                     colors = ButtonDefaults.buttonColors(containerColor = YouTubeRed)
                 ) {
                     Text(
-                        if (isForceStopAction) "ยืนยัน Force Stop" else "ยืนยันซ่อน",
+                        if (isForceStopAction) tr("ยืนยัน Force Stop", "Confirm Force Stop") else tr("ยืนยันซ่อน", "Confirm Hide"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -458,7 +464,7 @@ private fun DhizukuHideAppsSection(
             },
             dismissButton = {
                 TextButton(onClick = { confirmSystemApp = null }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -506,11 +512,26 @@ private fun DhizukuHideAppsSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = when {
-                            isDirectOwner -> "JaecooMedia เป็น Device Owner โดยตรง (สมบูรณ์)"
-                            dhizukuStatus == DhizukuStatus.READY -> "Dhizuku พร้อมใช้งาน (Device Owner ถาวร)"
-                            dhizukuStatus == DhizukuStatus.NEED_PERMISSION -> "ยังไม่ได้อนุญาตสิทธิ์ให้ JaecooMedia"
-                            dhizukuStatus == DhizukuStatus.NOT_DEVICE_OWNER -> "Dhizuku ยังไม่ได้ตั้งเป็น Device Owner"
-                            else -> "ยังไม่ได้ติดตั้งแอป Dhizuku"
+                            isDirectOwner -> tr(
+                                "JaecooMedia เป็น Device Owner โดยตรง (สมบูรณ์)",
+                                "JaecooMedia is Direct Device Owner (Full Control)"
+                            )
+                            dhizukuStatus == DhizukuStatus.READY -> tr(
+                                "Dhizuku พร้อมใช้งาน (Device Owner ถาวร)",
+                                "Dhizuku Ready (Persistent Device Owner)"
+                            )
+                            dhizukuStatus == DhizukuStatus.NEED_PERMISSION -> tr(
+                                "ยังไม่ได้อนุญาตสิทธิ์ให้ JaecooMedia",
+                                "Permission Not Granted to JaecooMedia"
+                            )
+                            dhizukuStatus == DhizukuStatus.NOT_DEVICE_OWNER -> tr(
+                                "Dhizuku ยังไม่ได้ตั้งเป็น Device Owner",
+                                "Dhizuku Not Set as Device Owner"
+                            )
+                            else -> tr(
+                                "ยังไม่ได้ติดตั้งแอป Dhizuku",
+                                "Dhizuku App Not Installed"
+                            )
                         },
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
@@ -518,8 +539,14 @@ private fun DhizukuHideAppsSection(
                     )
                     Text(
                         text = when {
-                            isDirectOwner -> "ทำงานเองโดยตรงทั้งเปิด Wi-Fi, ซ่อนแอป และอัปเดตเงียบหลังรีบูต"
-                            dhizukuStatus == DhizukuStatus.READY -> "ทำงานถาวรหลังรีบูต (แนะนำโอนสิทธิ์ใน Dhizuku > Activation by Dhizuku ให้ JaecooMedia เพื่อเปิด Wi-Fi อัตโนมัติได้)"
+                            isDirectOwner -> tr(
+                                "ทำงานเองโดยตรงทั้งเปิด Wi-Fi, ซ่อนแอป และอัปเดตเงียบหลังรีบูต",
+                                "Direct control over auto Wi-Fi, app hiding & silent updates across reboots"
+                            )
+                            dhizukuStatus == DhizukuStatus.READY -> tr(
+                                "ทำงานถาวรหลังรีบูต (แนะนำโอนสิทธิ์ใน Dhizuku > Activation by Dhizuku ให้ JaecooMedia เพื่อเปิด Wi-Fi อัตโนมัติได้)",
+                                "Persistent across reboots (Tip: transfer Device Owner to JaecooMedia in Dhizuku > Activation by Dhizuku for auto Wi-Fi)"
+                            )
                             dhizukuStatus == DhizukuStatus.NEED_PERMISSION -> tr("กดปุ่ม \"ขอสิทธิ์\" เพื่ออนุญาตให้ JaecooMedia ใช้ Dhizuku", "Tap \"Grant\" to allow JaecooMedia to use Dhizuku")
                             dhizukuStatus == DhizukuStatus.NOT_DEVICE_OWNER -> tr("เปิดแอป Dhizuku หรือตั้งค่า dpm set-device-owner ผ่าน ADB ครั้งเดียว", "Open Dhizuku or configure dpm set-device-owner once via ADB")
                             else -> tr("กรุณาติดตั้ง Dhizuku ก่อนใช้งานฟังก์ชันซ่อนแอป", "Please install Dhizuku before using app hiding")
@@ -555,43 +582,20 @@ private fun DhizukuHideAppsSection(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (dhizukuStatus == DhizukuStatus.READY) {
-                OutlinedButton(
-                    onClick = onRefreshHomeLauncher,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = tr("รีเฟรชหน้า Home (ดึงไอคอนกลับ)", "Refresh Home Launcher"),
-                        color = AccentCyan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (!hasUsageAccess) {
-                OutlinedButton(
-                    onClick = onOpenUsageAccess,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(
-                        text = tr("เปิดสิทธิ์เช็กแอปที่เปิดอยู่", "Grant Usage Access"),
-                        color = FavoriteGold,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+        if (!hasUsageAccess) {
+            OutlinedButton(
+                onClick = onOpenUsageAccess,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(
+                    text = tr("เปิดสิทธิ์เช็กแอปที่เปิดอยู่", "Grant Usage Access"),
+                    color = FavoriteGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -657,7 +661,7 @@ private fun DhizukuHideAppsSection(
                     onClick = { onFilterChange(mode) },
                     label = {
                         Text(
-                            text = mode.label,
+                            text = tr(mode.label, mode.labelEn),
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         )
@@ -674,7 +678,10 @@ private fun DhizukuHideAppsSection(
 
         if (appManagerUi.filterMode == AppFilterMode.ALL) {
             Text(
-                text = "คำแนะนำ: หลีกเลี่ยงการซ่อนแอประบบของรถ / แอร์ / Launcher เพื่อป้องกันปัญหาหน้าจอ",
+                text = tr(
+                    "คำแนะนำ: หลีกเลี่ยงการซ่อนแอประบบของรถ / แอร์ / Launcher เพื่อป้องกันปัญหาหน้าจอ",
+                    "Tip: Avoid hiding vehicle system / A/C / Launcher apps to prevent display issues."
+                ),
                 color = FavoriteGold,
                 fontSize = 12.sp
             )
@@ -784,7 +791,7 @@ private fun ManagedAppRow(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             Icons.Default.Lock,
-                            contentDescription = "ล็อกป้องกัน",
+                            contentDescription = tr("ล็อกป้องกัน", "Protected"),
                             tint = TextSecondary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -800,16 +807,16 @@ private fun ManagedAppRow(
                 val (runLabel, runColor) = when (item.runState) {
                     AppRunState.ACTIVE_NOW -> {
                         val suffix = item.lastActiveMinutes?.let { m ->
-                            if (m == 0) " (กำลังใช้อยู่)" else " (${m} นาทีก่อน)"
+                            if (m == 0) tr(" (กำลังใช้อยู่)", " (In use)") else tr(" (${m} นาทีก่อน)", " (${m}m ago)")
                         }.orEmpty()
-                        "● เปิดอยู่$suffix" to Color(0xFF22C55E)
+                        tr("● เปิดอยู่$suffix", "● Active$suffix") to Color(0xFF22C55E)
                     }
                     AppRunState.BACKGROUND_IDLE -> {
-                        val suffix = item.lastActiveMinutes?.let { m -> " (${m} นาทีก่อน)" }.orEmpty()
-                        "◐ เปิดค้าง / พร้อมทำงาน$suffix" to AccentCyan
+                        val suffix = item.lastActiveMinutes?.let { m -> tr(" (${m} นาทีก่อน)", " (${m}m ago)") }.orEmpty()
+                        tr("◐ เปิดค้าง / พร้อมทำงาน$suffix", "◐ Idle / Ready$suffix") to AccentCyan
                     }
-                    AppRunState.STOPPED -> "■ ปิดอยู่ (ถูกหยุดแล้ว)" to TextSecondary
-                    AppRunState.HIDDEN -> "ซ่อนจากหน้า Home" to YouTubeRed
+                    AppRunState.STOPPED -> tr("■ ปิดอยู่ (ถูกหยุดแล้ว)", "■ Stopped") to TextSecondary
+                    AppRunState.HIDDEN -> tr("ซ่อนจากหน้า Home", "Hidden from Home") to YouTubeRed
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -823,7 +830,7 @@ private fun ManagedAppRow(
                     )
                     if (item.isSystemApp) {
                         Text(
-                            text = "• แอประบบ",
+                            text = tr("• แอประบบ", "• System App"),
                             color = FavoriteGold,
                             fontSize = 11.sp
                         )
@@ -913,23 +920,26 @@ fun WebRemoteSection(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "เว็บรีโมตสำหรับ iPhone (Safari)",
+                        text = tr(
+                            "เว็บรีโมตสำหรับ มือถือ (ผ่านทาง IP Address)",
+                            "Mobile Web Remote (via IP Address)"
+                        ),
                         color = TextPrimary,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = if (status.isRunning) {
-                            "เปิดทำงานอยู่ (Port ${status.port})"
+                            tr("เปิดทำงานอยู่ (Port ${status.port})", "Active (Port ${status.port})")
                         } else {
-                            "ปิดอยู่"
+                            tr("ปิดอยู่", "Off")
                         },
                         color = if (status.isRunning) AccentCyan else TextSecondary,
                         fontSize = 12.sp
                     )
                 }
                 IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = "รีเฟรช IP", tint = AccentCyan)
+                    Icon(Icons.Default.Refresh, contentDescription = tr("รีเฟรช IP", "Refresh IP"), tint = AccentCyan)
                 }
                 Switch(
                     checked = status.isRunning,
@@ -980,7 +990,7 @@ fun WebRemoteSection(
                         ) {
                             Image(
                                 bitmap = qrBitmap,
-                                contentDescription = "QR Code สำหรับเปิดรีโมตบน iPhone",
+                                contentDescription = tr("QR Code สำหรับเปิดรีโมตบนมือถือ", "QR Code for Mobile Web Remote"),
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -994,24 +1004,36 @@ fun WebRemoteSection(
 
                         if (status.urls.size > 1) {
                             Text(
-                                text = "ลิงก์สำรอง: ${status.urls.drop(1).joinToString(" , ")}",
+                                text = tr(
+                                    "ลิงก์สำรอง: ${status.urls.drop(1).joinToString(" , ")}",
+                                    "Alternate URL: ${status.urls.drop(1).joinToString(" , ")}"
+                                ),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
                         }
                     } else {
                         Text(
-                            text = "ยังไม่พบ IP ของ Wi-Fi / Hotspot\nกรุณาต่อจอรถเข้ากับ Hotspot ของ iPhone หรือ Wi-Fi เดียวกัน แล้วกดปุ่มรีเฟรชด้านบน",
+                            text = tr(
+                                "ยังไม่พบ IP ของ Wi-Fi / Hotspot\nกรุณาต่อจอรถเข้ากับ Hotspot ของมือถือ หรือ Wi-Fi เดียวกัน แล้วกดปุ่มรีเฟรชด้านบน",
+                                "Wi-Fi / Hotspot IP not found yet.\nConnect your head unit to your mobile Hotspot or the same Wi-Fi, then tap Refresh above."
+                            ),
                             color = FavoriteGold,
                             fontSize = 14.sp
                         )
                     }
 
                     Text(
-                        text = "วิธีใช้จากเบาะหลัง:\n" +
-                            "1. ให้รถกับ iPhone อยู่ใน Wi-Fi หรือ Personal Hotspot วงเดียวกัน\n" +
-                            "2. เปิดกล้อง iPhone สแกน QR Code (หรือพิมพ์ลิงก์ด้านบนใน Safari)\n" +
-                            "3. สั่งเปลี่ยนช่อง M3U, พิมพ์ค้นหา YouTube, ย่อ Popup หรือปิดเสียงได้ทันที",
+                        text = tr(
+                            "วิธีใช้จากมือถือ:\n" +
+                                "1. ให้รถกับมือถืออยู่ใน Wi-Fi หรือ Personal Hotspot วงเดียวกัน\n" +
+                                "2. เปิดกล้องมือถือสแกน QR Code (หรือพิมพ์ลิงก์ด้านบนในเบราว์เซอร์มือถือ)\n" +
+                                "3. สั่งเปลี่ยนช่อง M3U, พิมพ์ค้นหา YouTube, ย่อ Popup หรือปิดเสียงได้ทันที",
+                            "How to use from mobile:\n" +
+                                "1. Connect your car head unit and mobile to the same Wi-Fi or Personal Hotspot.\n" +
+                                "2. Scan the QR Code with your mobile camera (or open the URL above in your mobile browser).\n" +
+                                "3. Switch M3U channels, search YouTube, minimize Popup, or mute/adjust volume anytime."
+                        ),
                         color = TextSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth()
@@ -1036,9 +1058,9 @@ private fun AudioSettingsSection(
 ) {
     val gainDb = playerState.audioGainDb
     val gainLabel = when {
-        gainDb > 0 -> "บูสต์เสียง +$gainDb dB (ดังเกิน 100%)"
-        gainDb < 0 -> "ลดเสียง $gainDb dB (เฉพาะแอปนี้)"
-        else -> "ปกติ (0 dB / 100%)"
+        gainDb > 0 -> tr("บูสต์เสียง +$gainDb dB (ดังเกิน 100%)", "Boost +$gainDb dB (Above 100%)")
+        gainDb < 0 -> tr("ลดเสียง $gainDb dB (เฉพาะแอปนี้)", "Cut $gainDb dB (App only)")
+        else -> tr("ปกติ (0 dB / 100%)", "Normal (0 dB / 100%)")
     }
 
     Column(
@@ -1063,13 +1085,19 @@ private fun AudioSettingsSection(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "ความชัดเริ่มต้น YouTube (แก้ปัญหาค้างช่วง ~10 วินาทีแรก)",
+                    text = tr(
+                        "ความชัดเริ่มต้น YouTube (แก้ปัญหาค้างช่วง ~10 วินาทีแรก)",
+                        "YouTube Initial Quality (Fixes ~10s Startup Stutter)"
+                    ),
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "ปรับการเชื่อมต่อแบบ HTTP/2 Connection Pool + บัฟเฟอร์ล่วงหน้าให้ลื่นขึ้น และเลือกวิธีไต่ความชัดตอนเริ่มคลิป:",
+                    text = tr(
+                        "ปรับการเชื่อมต่อแบบ HTTP/2 Connection Pool + บัฟเฟอร์ล่วงหน้าให้ลื่นขึ้น และเลือกวิธีไต่ความชัดตอนเริ่มคลิป:",
+                        "Optimized HTTP/2 Connection Pool + pre-buffering for smoother playback. Choose initial quality behavior:"
+                    ),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -1096,7 +1124,7 @@ private fun AudioSettingsSection(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = mode.label,
+                                    text = tr(mode.label, mode.labelEn),
                                     color = if (selected) AccentCyan else TextPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -1255,7 +1283,7 @@ private fun AudioSettingsSection(
                             Text("+10%", color = if (volFixed) TextSecondary else AccentCyan, fontSize = 12.sp)
                         }
                         IconButton(onClick = onRefreshSystemVolume) {
-                            Icon(Icons.Default.Refresh, contentDescription = "รีเฟรช", tint = TextSecondary)
+                            Icon(Icons.Default.Refresh, contentDescription = tr("รีเฟรช", "Refresh"), tint = TextSecondary)
                         }
                     }
                 }
@@ -1281,7 +1309,10 @@ private fun AudioSettingsSection(
                         color = SurfaceElevated
                     ) {
                         Text(
-                            text = "จอรถรุ่นนี้แยกคุมความดังลำโพงไว้ที่ระบบรถ (ปุ่มพวงมาลัย/ปุ่มบนจอรถ) และล็อกเสียง Android Media (STREAM_MUSIC) ไว้ที่ ${playerState.systemVolumePercent}% ตลอดเวลา จึงไม่สามารถเลื่อนหรือลดจากตรงนี้ได้ — แนะนำใช้แถบ \"บูสต์ / ลดความดังเฉพาะแอป (Pre-Amp)\" ด้านบนแทนครับ",
+                            text = tr(
+                                "จอรถรุ่นนี้แยกคุมความดังลำโพงไว้ที่ระบบรถ (ปุ่มพวงมาลัย/ปุ่มบนจอรถ) และล็อกเสียง Android Media (STREAM_MUSIC) ไว้ที่ ${playerState.systemVolumePercent}% ตลอดเวลา จึงไม่สามารถเลื่อนหรือลดจากตรงนี้ได้ — แนะนำใช้แถบ \"บูสต์ / ลดความดังเฉพาะแอป (Pre-Amp)\" ด้านบนแทนครับ",
+                                "This head unit controls speaker volume via vehicle hardware (steering wheel/screen controls) and locks Android Media (STREAM_MUSIC) at ${playerState.systemVolumePercent}%. Use the \"App Volume Boost / Cut (Pre-Amp)\" slider above instead."
+                            ),
                             color = TextSecondary,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
@@ -1296,16 +1327,22 @@ private fun AudioSettingsSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "ตั้งระดับเสียงรถอัตโนมัติเมื่อเปิดแอป",
+                            text = tr("ตั้งระดับเสียงรถอัตโนมัติเมื่อเปิดแอป", "Auto-Set Car Volume on App Launch"),
                             color = if (volFixed) TextSecondary else TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (volFixed) {
-                                "ไม่ต้องเปิดใช้งานเพราะระบบรถล็อกเสียง Android ไว้คงที่แล้ว"
+                                tr(
+                                    "ไม่ต้องเปิดใช้งานเพราะระบบรถล็อกเสียง Android ไว้คงที่แล้ว",
+                                    "Not needed because your vehicle locks Android Media volume at a fixed level."
+                                )
                             } else {
-                                "แก้ปัญหาจอรถรีเซ็ตเสียงลงต่ำหลังสตาร์ท เปิดแอปปุ๊บเด้งไปที่ ${playerState.targetSystemVolumePercent}% ทันที"
+                                tr(
+                                    "แก้ปัญหาจอรถรีเซ็ตเสียงลงต่ำหลังสตาร์ท เปิดแอปปุ๊บเด้งไปที่ ${playerState.targetSystemVolumePercent}% ทันที",
+                                    "Automatically restores car volume to ${playerState.targetSystemVolumePercent}% when launching the app."
+                                )
                             },
                             color = TextSecondary,
                             fontSize = 12.sp
@@ -1327,7 +1364,10 @@ private fun AudioSettingsSection(
                 if (playerState.autoSystemVolumeEnabled && !volFixed) {
                     Column {
                         Text(
-                            text = "ระดับเสียงเป้าหมายตอนเปิดแอป: ${playerState.targetSystemVolumePercent}%",
+                            text = tr(
+                                "ระดับเสียงเป้าหมายตอนเปิดแอป: ${playerState.targetSystemVolumePercent}%",
+                                "Target volume on app launch: ${playerState.targetSystemVolumePercent}%"
+                            ),
                             color = AccentCyan,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -1364,13 +1404,16 @@ private fun AudioSettingsSection(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "ทำไมต้องกดเพิ่มเสียงเยอะ & วิธีตั้งให้สบายที่สุด",
+                    text = tr("ทำไมต้องกดเพิ่มเสียงเยอะ & วิธีตั้งให้สบายที่สุด", "Why Boost Audio & Recommended Setup"),
                     color = AccentCyan,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "1. คลิป YouTube / IPTV มักมิกซ์เสียงเบากว่าวิทยุ/FM: แนะนำตั้ง Pre-Amp (PCM) บูสต์ไว้ที่ +12 dB ถึง +24 dB (สูงสุด +30 dB) ความดังจะพุ่งขึ้นมาใกล้เคียงวิทยุโดยมีตัวกันเสียงแตกในตัว\n2. ถ้าคลิปกดเปลี่ยนเสียงพากย์ได้: กดปุ่มรูปโลกข้างปุ่มความชัดใต้จอ YouTube เพื่อสลับแทร็กเสียง ไทย / ต้นฉบับ ได้ทันที\n3. บน iPhone Web Remote: มีปุ่มเพิ่ม/ลดทั้งเสียงรถและบูสต์ dB ให้กดจากเบาะหลังได้ตลอด",
+                    text = tr(
+                        "1. คลิป YouTube / IPTV มักมิกซ์เสียงเบากว่าวิทยุ/FM: แนะนำตั้ง Pre-Amp (PCM) บูสต์ไว้ที่ +12 dB ถึง +24 dB (สูงสุด +30 dB) ความดังจะพุ่งขึ้นมาใกล้เคียงวิทยุโดยมีตัวกันเสียงแตกในตัว\n2. ถ้าคลิปกดเปลี่ยนเสียงพากย์ได้: กดปุ่มรูปโลกข้างปุ่มความชัดใต้จอ YouTube เพื่อสลับแทร็กเสียง ไทย / ต้นฉบับ ได้ทันที\n3. บน Mobile Web Remote: มีปุ่มเพิ่ม/ลดทั้งเสียงรถและบูสต์ dB ให้กดจากเบาะหลังได้ตลอด",
+                        "1. YouTube / IPTV streams are often mixed quieter than FM/Radio: set Pre-Amp (PCM) boost to +12 dB – +24 dB (max +30 dB) with built-in Soft Limiter.\n2. Multi-audio videos: tap the globe button next to quality under YouTube to switch audio tracks anytime.\n3. On Mobile Web Remote: adjust both head-unit volume and dB boost remotely from any seat."
+                    ),
                     color = TextSecondary,
                     fontSize = 12.sp
                 )
@@ -1488,7 +1531,10 @@ private fun WifiSettingsSection(
                     )
                     if (isErr && !wifiState.isWifiEnabled) {
                         Text(
-                            text = "แตะตรงนี้เพื่อเปิดหน้าตั้งค่า Wi-Fi ของรถทันที →",
+                            text = tr(
+                                "แตะตรงนี้เพื่อเปิดหน้าตั้งค่า Wi-Fi ของรถทันที →",
+                                "Tap here to open car System Wi-Fi Settings →"
+                            ),
                             color = FavoriteGold,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -1543,7 +1589,7 @@ private fun WifiSettingsSection(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "รีเฟรช", tint = AccentCyan)
+                            Icon(Icons.Default.Refresh, contentDescription = tr("รีเฟรช", "Refresh"), tint = AccentCyan)
                         }
                         Switch(
                             checked = wifiState.isWifiEnabled,
@@ -1595,13 +1641,16 @@ private fun WifiSettingsSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "เปิด Wi-Fi อัตโนมัติเมื่อเปิดรถ / เปิดแอป",
+                            text = tr("เปิด Wi-Fi อัตโนมัติเมื่อเปิดรถ / เปิดแอป", "Auto-Enable Wi-Fi on Car / App Start"),
                             color = TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "สั่งเปิด Wi-Fi ทันทีเมื่อสตาร์ทรถ / เปิดแอป ผ่าน Dhizuku (Device Owner) พร้อมกัน Wi-Fi หลับ",
+                            text = tr(
+                                "สั่งเปิด Wi-Fi ทันทีเมื่อสตาร์ทรถ / เปิดแอป ผ่าน Dhizuku (Device Owner) พร้อมกัน Wi-Fi หลับ",
+                                "Automatically enables Wi-Fi on car start / app launch via Dhizuku (Device Owner) and keeps Wi-Fi awake."
+                            ),
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
@@ -1624,13 +1673,19 @@ private fun WifiSettingsSection(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "เปิดหน้าตั้งค่า Wi-Fi รถให้อัตโนมัติถ้าเปิดเองไม่ได้",
+                                text = tr(
+                                    "เปิดหน้าตั้งค่า Wi-Fi รถให้อัตโนมัติถ้าเปิดเองไม่ได้",
+                                    "Auto-Open System Wi-Fi if Toggle Fails"
+                                ),
                                 color = TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "หากเฟิร์มแวร์รถบล็อกหรือยังไม่มีสิทธิ์ และ Wi-Fi ปิดอยู่ จะเด้งไปหน้ากดเปิด Wi-Fi ทันที",
+                                text = tr(
+                                    "หากเฟิร์มแวร์รถบล็อกหรือยังไม่มีสิทธิ์ และ Wi-Fi ปิดอยู่ จะเด้งไปหน้ากดเปิด Wi-Fi ทันที",
+                                    "If firmware blocks silent toggle while Wi-Fi is off, jumps straight to System Wi-Fi settings."
+                                ),
                                 color = TextSecondary,
                                 fontSize = 11.sp
                             )
@@ -1652,13 +1707,16 @@ private fun WifiSettingsSection(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ต่อ Hotspot / Wi-Fi ประจำอัตโนมัติ",
+                                text = tr("ต่อ Hotspot / Wi-Fi ประจำอัตโนมัติ", "Auto-Connect Preferred Hotspot / Wi-Fi"),
                                 color = TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "หากยังไม่ต่อเน็ต ให้สั่งเชื่อมชื่อ Wi-Fi ด้านล่างอัตโนมัติ",
+                                text = tr(
+                                    "หากยังไม่ต่อเน็ต ให้สั่งเชื่อมชื่อ Wi-Fi ด้านล่างอัตโนมัติ",
+                                    "If offline, automatically connects to the saved SSID below."
+                                ),
                                 color = TextSecondary,
                                 fontSize = 11.sp
                             )
@@ -1677,7 +1735,7 @@ private fun WifiSettingsSection(
                         OutlinedTextField(
                             value = prefSsid,
                             onValueChange = { prefSsid = it },
-                            label = { Text("ชื่อ Hotspot / Wi-Fi (SSID)") },
+                            label = { Text(tr("ชื่อ Hotspot / Wi-Fi (SSID)", "Hotspot / Wi-Fi Name (SSID)")) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = AccentCyan,
@@ -1690,7 +1748,7 @@ private fun WifiSettingsSection(
                         OutlinedTextField(
                             value = prefPass,
                             onValueChange = { prefPass = it },
-                            label = { Text("รหัสผ่าน (เว้นว่างถ้าเป็น Open)") },
+                            label = { Text(tr("รหัสผ่าน (เว้นว่างถ้าเป็น Open)", "Password (leave blank if Open)")) },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = AccentCyan,
@@ -1709,7 +1767,7 @@ private fun WifiSettingsSection(
                             colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("บันทึก Wi-Fi ประจำ", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(tr("บันทึก Wi-Fi ประจำ", "Save Preferred Wi-Fi"), color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1729,7 +1787,10 @@ private fun WifiSettingsSection(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "สำคัญ: แอป Dhizuku ต้นฉบับไม่มีสิทธิ์ CHANGE_WIFI_STATE ในตัว จึงสั่งเปิด Wi-Fi ข้ามแอปไม่ได้\nวิธีแก้ถาวร (ทำครั้งเดียว ไม่ต้องใช้คอม): เปิดแอป Dhizuku -> แตะ \"Activation by Dhizuku\" -> เลือก JaecooMedia -> กด OK (โอนสิทธิ์ Device Owner ให้ JaecooMedia โดยตรง)",
+                                text = tr(
+                                    "สำคัญ: แอป Dhizuku ต้นฉบับไม่มีสิทธิ์ CHANGE_WIFI_STATE ในตัว จึงสั่งเปิด Wi-Fi ข้ามแอปไม่ได้\nวิธีแก้ถาวร (ทำครั้งเดียว ไม่ต้องใช้คอม): เปิดแอป Dhizuku -> แตะ \"Activation by Dhizuku\" -> เลือก JaecooMedia -> กด OK (โอนสิทธิ์ Device Owner ให้ JaecooMedia โดยตรง)",
+                                    "Important: Stock Dhizuku lacks CHANGE_WIFI_STATE permission to toggle Wi-Fi across apps.\nPermanent fix (one-time, no PC needed): Open Dhizuku -> tap \"Activation by Dhizuku\" -> select JaecooMedia -> OK to transfer Device Owner directly."
+                                ),
                                 color = FavoriteGold,
                                 fontSize = 12.sp
                             )
@@ -1737,13 +1798,16 @@ private fun WifiSettingsSection(
                                 onClick = { onOpenDhizuku() },
                                 colors = ButtonDefaults.buttonColors(containerColor = FavoriteGold)
                             ) {
-                                Text("เปิด Dhizuku เพื่อโอนสิทธิ์", color = Color(0xFF1F1600), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(tr("เปิด Dhizuku เพื่อโอนสิทธิ์", "Open Dhizuku to Transfer Ownership"), color = Color(0xFF1F1600), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
                 } else {
                     Text(
-                        text = "พร้อมสมบูรณ์: JaecooMedia เป็น Device Owner โดยตรง มีสิทธิ์เปิด Wi-Fi อัตโนมัติหลัง Cold Boot แล้วครับ",
+                        text = tr(
+                            "พร้อมสมบูรณ์: JaecooMedia เป็น Device Owner โดยตรง มีสิทธิ์เปิด Wi-Fi อัตโนมัติหลัง Cold Boot แล้วครับ",
+                            "Ready: JaecooMedia is direct Device Owner with permission to auto-enable Wi-Fi after cold boot."
+                        ),
                         color = Color(0xFF22C55E),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1767,7 +1831,7 @@ private fun WifiSettingsSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "เชื่อมต่อ Hotspot / Wi-Fi โดยตรง",
+                    text = tr("เชื่อมต่อ Hotspot / Wi-Fi โดยตรง", "Connect to Hotspot / Wi-Fi Directly"),
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -1775,7 +1839,7 @@ private fun WifiSettingsSection(
                 OutlinedTextField(
                     value = manualSsid,
                     onValueChange = { manualSsid = it },
-                    label = { Text("ชื่อ Hotspot / Wi-Fi (SSID)") },
+                    label = { Text(tr("ชื่อ Hotspot / Wi-Fi (SSID)", "Hotspot / Wi-Fi Name (SSID)")) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = AccentCyan,
@@ -1788,7 +1852,7 @@ private fun WifiSettingsSection(
                 OutlinedTextField(
                     value = manualPass,
                     onValueChange = { manualPass = it },
-                    label = { Text("รหัสผ่าน (เว้นว่างถ้าเป็น Open)") },
+                    label = { Text(tr("รหัสผ่าน (เว้นว่างถ้าเป็น Open)", "Password (leave blank if Open)")) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = AccentCyan,
@@ -1808,20 +1872,27 @@ private fun WifiSettingsSection(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("เชื่อมต่อเลย", color = Color(0xFF031525), fontWeight = FontWeight.Bold)
+                        Text(tr("เชื่อมต่อเลย", "Connect Now"), color = Color(0xFF031525), fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = onScanWifi,
                         enabled = dhizukuReady && !wifiState.isBusy,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(if (wifiState.isBusy) "กำลังทำงาน..." else "สแกน Wi-Fi", color = AccentCyan, fontSize = 12.sp)
+                        Text(
+                            text = if (wifiState.isBusy) tr("กำลังทำงาน...", "Working...") else tr("สแกน Wi-Fi", "Scan Wi-Fi"),
+                            color = AccentCyan,
+                            fontSize = 12.sp
+                        )
                     }
                 }
 
                 if (!dhizukuReady) {
                     Text(
-                        text = "ต้องอนุญาตสิทธิ์ Dhizuku ในแท็บ ซ่อน/ปิดแอป ก่อนจึงจะคุม Wi-Fi จากในแอปได้ (หรือกดปุ่มเปิด System Wi-Fi ด้านบนแทนได้ตลอด)",
+                        text = tr(
+                            "ต้องอนุญาตสิทธิ์ Dhizuku ในแท็บ ซ่อน/ปิดแอป ก่อนจึงจะคุม Wi-Fi จากในแอปได้ (หรือกดปุ่มเปิด System Wi-Fi ด้านบนแทนได้ตลอด)",
+                            "Grant Dhizuku permission in the Hide / Stop tab to manage Wi-Fi directly (or use Open System Wi-Fi above)."
+                        ),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -1866,7 +1937,7 @@ private fun WifiSettingsSection(
                                 )
                                 Text(
                                     text = "${net.security.uppercase()} • ${net.rssi} dBm • ${net.frequencyMhz} MHz" +
-                                        if (net.isConnected) " • เชื่อมต่ออยู่" else "",
+                                        if (net.isConnected) tr(" • เชื่อมต่ออยู่", " • Connected") else "",
                                     color = TextSecondary,
                                     fontSize = 11.sp
                                 )
@@ -2050,16 +2121,6 @@ private fun OtaUpdateSection(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    OutlinedButton(
-                        onClick = onRefreshHomeLauncher,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = AccentCyan)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(tr("รีเฟรชหน้า Home (ดึงไอคอนกลับ)", "Refresh Home Launcher"), color = AccentCyan, fontSize = 13.sp)
-                    }
-
                     if (isDirectOwner) {
                         OutlinedButton(
                             onClick = { showRebootConfirmDialog = true },
@@ -2068,7 +2129,14 @@ private fun OtaUpdateSection(
                         ) {
                             Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = FavoriteGold)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(tr("รีสตาร์ทจอรถ (กรณีหน้า Home ยังไม่โชว์ไอคอน)", "Reboot Head Unit (if Home icon missing)"), color = FavoriteGold, fontSize = 12.sp)
+                            Text(
+                                text = tr(
+                                    "รีสตาร์ทจอรถ (กรณีหน้า Home ยังไม่โชว์ไอคอน หลังจากที่ลง APP Version ใหม่)",
+                                    "Reboot Head Unit (if Home icon missing after installing a new App version)"
+                                ),
+                                color = FavoriteGold,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 } else {
@@ -2351,7 +2419,10 @@ private fun ServiceCenterSection(
             containerColor = SurfaceDark,
             title = {
                 Text(
-                    text = "เลือกแอปที่ต้องการสำรอง (${selectedPackages.size}/${serviceState.userApps.size})",
+                    text = tr(
+                        "เลือกแอปที่ต้องการสำรอง (${selectedPackages.size}/${serviceState.userApps.size})",
+                        "Select Apps to Back Up (${selectedPackages.size}/${serviceState.userApps.size})"
+                    ),
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
@@ -2370,19 +2441,22 @@ private fun ServiceCenterSection(
                             onClick = { selectedPackages = allUserPkgs },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("เลือกทั้งหมด", color = AccentCyan, fontSize = 12.sp)
+                            Text(tr("เลือกทั้งหมด", "Select All"), color = AccentCyan, fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = { selectedPackages = emptySet() },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("ไม่เลือกแอป", color = TextSecondary, fontSize = 12.sp)
+                            Text(tr("ไม่เลือกแอป", "Clear All"), color = TextSecondary, fontSize = 12.sp)
                         }
                     }
 
                     if (serviceState.userApps.isEmpty()) {
                         Text(
-                            text = "ไม่มีแอปเสริม (ระบบจะสำรองเฉพาะตั้งค่า M3U/วิทยุ/YouTube ของ JaecooMedia)",
+                            text = tr(
+                                "ไม่มีแอปเสริม (ระบบจะสำรองเฉพาะตั้งค่า M3U/วิทยุ/YouTube ของ JaecooMedia)",
+                                "No extra apps found (will back up JaecooMedia M3U/Radio/YouTube settings only)"
+                            ),
                             color = TextSecondary,
                             fontSize = 13.sp
                         )
@@ -2427,7 +2501,7 @@ private fun ServiceCenterSection(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = entry.label + if (entry.isHidden) " (ซ่อนอยู่)" else "",
+                                            text = entry.label + if (entry.isHidden) tr(" (ซ่อนอยู่)", " (Hidden)") else "",
                                             color = TextPrimary,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -2457,7 +2531,7 @@ private fun ServiceCenterSection(
                     colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
                 ) {
                     Text(
-                        text = "เริ่มสำรอง (${selectedPackages.size} แอป)",
+                        text = tr("เริ่มสำรอง (${selectedPackages.size} แอป)", "Start Backup (${selectedPackages.size} apps)"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -2465,7 +2539,7 @@ private fun ServiceCenterSection(
             },
             dismissButton = {
                 TextButton(onClick = { showBackupPickerDialog = false }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -2478,9 +2552,9 @@ private fun ServiceCenterSection(
             title = {
                 Text(
                     text = if (confirmMode == ServiceCleanMode.UNINSTALL_USER_APPS) {
-                        "ยืนยันลบแอปที่เลือกก่อนเข้าศูนย์?"
+                        tr("ยืนยันลบแอปที่เลือกก่อนเข้าศูนย์?", "Uninstall Selected Apps Before Service?")
                     } else {
-                        "ยืนยันซ่อนแอปที่เลือกชั่วคราว?"
+                        tr("ยืนยันซ่อนแอปที่เลือกชั่วคราว?", "Temporarily Hide Selected Apps?")
                     },
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
@@ -2489,10 +2563,17 @@ private fun ServiceCenterSection(
             text = {
                 Text(
                     text = if (confirmMode == ServiceCleanMode.UNINSTALL_USER_APPS) {
-                        "ระบบจะถอนการติดตั้งแอปที่เลือกไว้ (${selectedPackages.size}/${serviceState.userApps.size} แอป) ยกเว้น JaecooMedia และแอประบบ" +
-                            if (autoBackupBeforeClean) "\n\n(เปิดสำรองไฟล์ .zip ของแอปที่เลือกก่อนลบให้อัตโนมัติแล้ว)" else ""
+                        tr(
+                            "ระบบจะถอนการติดตั้งแอปที่เลือกไว้ (${selectedPackages.size}/${serviceState.userApps.size} แอป) ยกเว้น JaecooMedia และแอประบบ" +
+                                if (autoBackupBeforeClean) "\n\n(เปิดสำรองไฟล์ .zip ของแอปที่เลือกก่อนลบให้อัตโนมัติแล้ว)" else "",
+                            "Will uninstall selected apps (${selectedPackages.size}/${serviceState.userApps.size}) except JaecooMedia and system apps." +
+                                if (autoBackupBeforeClean) "\n\n(Auto-backup .zip enabled before uninstalling)" else ""
+                        )
                     } else {
-                        "ระบบจะซ่อนแอปที่เลือกไว้ (${selectedPackages.size}/${serviceState.userApps.size} แอป) จากหน้า Home โดยข้อมูลล็อกอินภายในแอปจะยังคงอยู่ครบ เมื่อกลับจากศูนย์กดคืนค่าได้ทันที"
+                        tr(
+                            "ระบบจะซ่อนแอปที่เลือกไว้ (${selectedPackages.size}/${serviceState.userApps.size} แอป) จากหน้า Home โดยข้อมูลล็อกอินภายในแอปจะยังคงอยู่ครบ เมื่อกลับจากศูนย์กดคืนค่าได้ทันที",
+                            "Will hide selected apps (${selectedPackages.size}/${serviceState.userApps.size}) from Home while keeping app logins & data intact. Restore anytime after service."
+                        )
                     },
                     color = TextSecondary,
                     fontSize = 14.sp
@@ -2509,12 +2590,12 @@ private fun ServiceCenterSection(
                         contentColor = if (confirmMode == ServiceCleanMode.UNINSTALL_USER_APPS) Color.White else Color(0xFF031525)
                     )
                 ) {
-                    Text("ยืนยันดำเนินการ", fontWeight = FontWeight.Bold)
+                    Text(tr("ยืนยันดำเนินการ", "Confirm"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingConfirmMode = null }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -2526,19 +2607,27 @@ private fun ServiceCenterSection(
             containerColor = SurfaceDark,
             title = {
                 Text(
-                    text = "ยืนยันคืนค่ารถกลับเป็นสภาพเดิม?",
+                    text = tr("ยืนยันคืนค่ารถกลับเป็นสภาพเดิม?", "Restore Vehicle to 100% Stock?"),
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "ระบบจะดำเนินการตามลำดับดังนี้:\n" +
-                        "1. สำรองแอปที่เลือก + ตั้งค่าเป็นไฟล์ .zip เก็บไว้ในโฟลเดอร์ Download (ไม่หายเมื่อลบแอป)\n" +
-                        "2. เปิดแสดงแอปที่เคยซ่อนไว้ทั้งหมด (รวมถึงแอประบบเดิม)\n" +
-                        "3. ลบแอปเสริมที่เลือกไว้ทั้งหมด + ลบ Dhizuku\n" +
-                        "4. ล้างสิทธิ์ Device Owner และเปิดหน้าต่างให้กดลบ JaecooMedia เพื่อกลับเป็นรถเดิมจากโรงงาน\n\n" +
-                        "(แนะนำโหลดไฟล์ .zip เก็บไว้ในคอมพ์ด้วยก่อนกดครับ)",
+                    text = tr(
+                        "ระบบจะดำเนินการตามลำดับดังนี้:\n" +
+                            "1. สำรองแอปที่เลือก + ตั้งค่าเป็นไฟล์ .zip เก็บไว้ในโฟลเดอร์ Download (ไม่หายเมื่อลบแอป)\n" +
+                            "2. เปิดแสดงแอปที่เคยซ่อนไว้ทั้งหมด (รวมถึงแอประบบเดิม)\n" +
+                            "3. ลบแอปเสริมที่เลือกไว้ทั้งหมด + ลบ Dhizuku\n" +
+                            "4. ล้างสิทธิ์ Device Owner และเปิดหน้าต่างให้กดลบ JaecooMedia เพื่อกลับเป็นรถเดิมจากโรงงาน\n\n" +
+                            "(แนะนำโหลดไฟล์ .zip เก็บไว้ในคอมพ์ด้วยก่อนกดครับ)",
+                        "Steps to be performed:\n" +
+                            "1. Back up selected apps + settings as a .zip in Download (safe even after uninstall)\n" +
+                            "2. Unhide all previously hidden apps (including stock system apps)\n" +
+                            "3. Uninstall selected extra apps + remove Dhizuku\n" +
+                            "4. Clear Device Owner & prompt to uninstall JaecooMedia for 100% factory stock\n\n" +
+                            "(Recommended: download the .zip to your computer first)"
+                    ),
                     color = TextSecondary,
                     fontSize = 13.sp
                 )
@@ -2551,12 +2640,12 @@ private fun ServiceCenterSection(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YouTubeRed, contentColor = Color.White)
                 ) {
-                    Text("ยืนยันคืนรถเดิม", fontWeight = FontWeight.Bold)
+                    Text(tr("ยืนยันคืนรถเดิม", "Confirm Factory Restore"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showFactoryResetDialog = false }) {
-                    Text("ยกเลิก", color = TextSecondary)
+                    Text(tr("ยกเลิก", "Cancel"), color = TextSecondary)
                 }
             }
         )
@@ -2638,7 +2727,7 @@ private fun ServiceCenterSection(
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onRefresh, enabled = !serviceState.isBusy) {
-                        Icon(Icons.Default.Refresh, contentDescription = "รีเฟรช", tint = AccentCyan)
+                        Icon(Icons.Default.Refresh, contentDescription = tr("รีเฟรช", "Refresh"), tint = AccentCyan)
                     }
                 }
 
@@ -2669,7 +2758,7 @@ private fun ServiceCenterSection(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = primaryUrl ?: tr("กรุณาต่อ Wi-Fi และเปิดรีโมต iPhone ก่อน", "Connect Wi-Fi and start Web Remote first"),
+                            text = primaryUrl ?: tr("กรุณาต่อ Wi-Fi และเปิดรีโมตมือถือก่อน", "Connect Wi-Fi and start Mobile Web Remote first"),
                             color = AccentCyan,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
@@ -2936,17 +3025,20 @@ private fun ServiceCenterSection(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "เลือกแอปเสริม (${selectedPackages.size}/${serviceState.userApps.size})",
+                            text = tr(
+                                "เลือกแอปเสริม (${selectedPackages.size}/${serviceState.userApps.size})",
+                                "Select Extra Apps (${selectedPackages.size}/${serviceState.userApps.size})"
+                            ),
                             color = TextPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { selectedPackages = allUserPkgs }) {
-                            Text("เลือกทั้งหมด", color = AccentCyan, fontSize = 12.sp)
+                            Text(tr("เลือกทั้งหมด", "Select All"), color = AccentCyan, fontSize = 12.sp)
                         }
                         TextButton(onClick = { selectedPackages = emptySet() }) {
-                            Text("ล้างทั้งหมด", color = TextSecondary, fontSize = 12.sp)
+                            Text(tr("ล้างทั้งหมด", "Clear All"), color = TextSecondary, fontSize = 12.sp)
                         }
                     }
                     serviceState.userApps.forEach { entry ->
@@ -2990,7 +3082,7 @@ private fun ServiceCenterSection(
                                 )
                             )
                             Text(
-                                text = "${entry.label}${if (entry.isCoreApp) " (แอปหลัก)" else ""}${if (entry.isHidden) " (ซ่อนอยู่)" else ""}",
+                                text = "${entry.label}${if (entry.isCoreApp) tr(" (แอปหลัก)", " (Core App)") else ""}${if (entry.isHidden) tr(" (ซ่อนอยู่)", " (Hidden)") else ""}",
                                 color = if (entry.isCoreApp) Color(0xFFFCA5A5) else TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = if (entry.isCoreApp) FontWeight.Bold else FontWeight.Normal,
@@ -3199,8 +3291,8 @@ private fun BuyMeCoffeeSection() {
                     )
                     Text(
                         text = tr(
-                            "หากถูกใจ YouTube ไร้โฆษณา, TV/Radio, รีโมต iPhone และโหมดเข้าศูนย์ สามารถสแกน PromptPay หรือ Ko-fi ด้านล่างเป็นกำลังใจได้ครับ",
-                            "Enjoying ad-free YouTube, TV/Radio, iPhone Remote & Service mode? Support via Ko-fi or PromptPay QR below."
+                            "หากถูกใจ YouTube ไร้โฆษณา, TV/Radio, รีโมตมือถือ และโหมดเข้าศูนย์ สามารถสแกน PromptPay หรือ Ko-fi ด้านล่างเป็นกำลังใจได้ครับ",
+                            "Enjoying ad-free YouTube, TV/Radio, Mobile Web Remote & Service mode? Support via Ko-fi or PromptPay QR below."
                         ),
                         color = CoffeeGoldSoft,
                         fontSize = 12.sp

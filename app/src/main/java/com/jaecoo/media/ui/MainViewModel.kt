@@ -11,6 +11,7 @@ import com.jaecoo.media.data.InstallEventBus
 import com.jaecoo.media.data.InstallSessionEvent
 import com.jaecoo.media.data.M3uChannel
 import com.jaecoo.media.data.M3uProfile
+import com.jaecoo.media.data.OfflineVideoItem
 import com.jaecoo.media.data.RadioStation
 import com.jaecoo.media.data.ServiceCleanMode
 import com.jaecoo.media.data.UpdateInfo
@@ -75,6 +76,7 @@ data class YouTubeUiState(
     val isLoadingList: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isExtractingStream: Boolean = false,
+    val statusMessage: String? = null,
     val errorMessage: String? = null
 ) {
     companion object {
@@ -106,11 +108,11 @@ data class UpdaterUiState(
     val errorMessage: String? = null
 )
 
-enum class AppFilterMode(val label: String) {
-    USER("แอปที่ติดตั้ง"),
-    RUNNING("ที่เปิดอยู่"),
-    HIDDEN("ที่ซ่อนอยู่"),
-    ALL("ทั้งหมด (รวมระบบ)")
+enum class AppFilterMode(val label: String, val labelEn: String) {
+    USER("แอปที่ติดตั้ง", "Installed Apps"),
+    RUNNING("ที่เปิดอยู่", "Running"),
+    HIDDEN("ที่ซ่อนอยู่", "Hidden"),
+    ALL("ทั้งหมด (รวมระบบ)", "All (Incl. System)")
 }
 
 data class AppManagerUiState(
@@ -129,6 +131,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val m3uRepository = app.m3uRepository
     private val radioRepository = app.radioRepository
     private val youTubeRepository = app.youTubeRepository
+    private val offlineVideoManager = app.offlineVideoManager
     private val authManager = app.smartTubeAuthManager
     private val appUpdater = app.appUpdater
     private val dhizukuAppManager = app.dhizukuAppManager
@@ -145,6 +148,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val wifiUiState = wifiControlManager.uiState
     val serviceCenterUi = serviceCenterManager.uiState
     val webRemoteStatus = webRemoteServer.status
+    val offlineVideos = offlineVideoManager.offlineVideos
+    val offlineDownloads = offlineVideoManager.activeDownloads
+    val offlineStorageInfo = offlineVideoManager.storageInfo
+    val watchProgressMap = youTubeRepository.watchProgressMap
 
     private val _selectedTab = MutableStateFlow(MainTab.M3U)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
@@ -288,6 +295,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     playPreviousYouTubeVideo()
                 } else {
                     playNextYouTubeVideo()
+                }
+            }
+        }
+        viewModelScope.launch {
+            playerManager.playNextQueue.collect { queue ->
+                _ytUi.update { cur ->
+                    if (cur.selectedFeedTab == YouTubeFeedTab.PLAY_NEXT && !cur.isSearchMode) {
+                        cur.copy(videos = queue)
+                    } else {
+                        cur
+                    }
                 }
             }
         }
@@ -646,13 +664,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     openedChannel = null,
                     currentPage = 1,
                     continuationToken = null,
-                    isLoadingList = tab != YouTubeFeedTab.SEARCH_HISTORY,
+                    isLoadingList = tab != YouTubeFeedTab.SEARCH_HISTORY && tab != YouTubeFeedTab.OFFLINE,
                     errorMessage = null
                 )
             }
             when (tab) {
                 YouTubeFeedTab.SEARCH_HISTORY -> {
                     _ytUi.update { it.copy(isLoadingList = false, searchHistory = loadSearchHistory()) }
+                }
+                YouTubeFeedTab.OFFLINE -> {
+                    offlineVideoManager.refreshAll()
+                    _ytUi.update {
+                        it.copy(
+                            isLoadingList = false,
+                            videos = offlineVideoManager.offlineVideos.value.map { item -> item.toYouTubeVideoItem() },
+                            currentPage = 1,
+                            continuationToken = null
+                        )
+                    }
                 }
                 YouTubeFeedTab.CHANNELS -> {
                     youTubeRepository.loadSubscribedChannels()
@@ -678,44 +707,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 YouTubeFeedTab.PLAY_NEXT -> {
                     val activeYt = playerManager.uiState.value.activeMedia as? ActiveMedia.YouTube
-                    if (activeYt == null) {
+                    val queue = playerManager.playNextQueue.value
+                        .filter { it.url.isNotBlank() && it.url != activeYt?.video?.url }
+                    if (queue.isNotEmpty() || activeYt == null) {
                         _ytUi.update {
                             it.copy(
                                 isLoadingList = false,
-                                videos = emptyList(),
+                                videos = queue,
+                                currentPage = 1,
                                 continuationToken = null
                             )
                         }
                     } else {
-                        val queue = activeYt.relatedVideos
-                            .filter { it.url != activeYt.video.url && it.url.isNotBlank() }
-                        if (queue.isNotEmpty()) {
-                            _ytUi.update {
-                                it.copy(
-                                    isLoadingList = false,
-                                    videos = queue,
-                                    currentPage = 1,
-                                    continuationToken = null
-                                )
+                        youTubeRepository.searchPaged(activeYt.video.title.take(40))
+                            .onSuccess { paged ->
+                                val filtered = paged.items.filter { it.url != activeYt.video.url && it.url.isNotBlank() }
+                                playerManager.updateYouTubeRelatedVideos(activeYt.video.url, filtered)
+                                _ytUi.update {
+                                    it.copy(
+                                        isLoadingList = false,
+                                        videos = playerManager.playNextQueue.value,
+                                        currentPage = 1,
+                                        continuationToken = paged.continuationToken,
+                                        continuationIsSearch = paged.continuationIsSearch
+                                    )
+                                }
                             }
-                        } else {
-                            youTubeRepository.searchPaged(activeYt.video.title.take(40))
-                                .onSuccess { paged ->
-                                    val filtered = paged.items.filter { it.url != activeYt.video.url }
-                                    _ytUi.update {
-                                        it.copy(
-                                            isLoadingList = false,
-                                            videos = filtered,
-                                            currentPage = 1,
-                                            continuationToken = paged.continuationToken,
-                                            continuationIsSearch = paged.continuationIsSearch
-                                        )
-                                    }
-                                }
-                                .onFailure {
-                                    _ytUi.update { it.copy(isLoadingList = false, videos = emptyList()) }
-                                }
-                        }
+                            .onFailure {
+                                _ytUi.update { it.copy(isLoadingList = false, videos = emptyList()) }
+                            }
                     }
                 }
                 YouTubeFeedTab.THIS_CHANNEL -> {
@@ -1024,14 +1044,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun playNextRandomYouTubeVideo(endedVideoUrl: String) {
         recordPlayedUrl(endedVideoUrl)
+        val queuedNext = playerManager.consumeNextFromPlayNextQueue(endedVideoUrl)
+        if (queuedNext != null) {
+            playYouTubeVideo(queuedNext)
+            return
+        }
+
         val activeYt = playerManager.uiState.value.activeMedia as? com.jaecoo.media.data.ActiveMedia.YouTube
         val related = activeYt?.relatedVideos.orEmpty().filter { it.url != endedVideoUrl && it.url.isNotBlank() }
 
-        // 1. Pick randomly from top related/similar videos for the currently playing video (avoiding recently played repeats)
+        // 1. Ordered fallback from related videos if not in queue
         if (related.isNotEmpty()) {
-            val freshRelated = related.filterNot { recentPlayedYouTubeUrls.contains(it.url) }
-            val pool = (if (freshRelated.isNotEmpty()) freshRelated else related).take(10)
-            playYouTubeVideo(pool.random())
+            playYouTubeVideo(related.first())
             return
         }
 
@@ -1067,11 +1091,101 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun playYouTubeVideo(video: YouTubeVideoItem) {
-        playYouTubeVideoInternal(video, pushHistory = true)
+    fun playYouTubeVideo(video: YouTubeVideoItem, startFromBeginning: Boolean = false) {
+        playYouTubeVideoInternal(video, pushHistory = true, startFromBeginning = startFromBeginning)
     }
 
-    private fun playYouTubeVideoInternal(video: YouTubeVideoItem, pushHistory: Boolean) {
+    fun playOfflineVideo(entry: OfflineVideoItem, startFromBeginning: Boolean = false) {
+        val video = entry.toYouTubeVideoItem()
+        val prev = currentPlayingYouTubeItem
+        if (prev != null && prev.url != video.url) {
+            youTubeBackStack.addLast(prev)
+            while (youTubeBackStack.size > 25) {
+                youTubeBackStack.removeFirst()
+            }
+        }
+        youTubeForwardStack.clear()
+        currentPlayingYouTubeItem = video
+        recordPlayedUrl(video.url)
+        val resumePos = if (startFromBeginning) 0L else youTubeRepository.getResumePositionMs(video.url)
+        val offlineOthers = offlineVideoManager.offlineVideos.value
+            .filter { it.videoId != entry.videoId }
+            .map { it.toYouTubeVideoItem() }
+        playerManager.playYouTube(
+            video = video,
+            options = listOf(
+                com.jaecoo.media.data.YouTubeStreamOption(
+                    label = "${entry.qualityLabel} (Offline)",
+                    height = 720,
+                    videoUrl = "file://${entry.filePath}",
+                    audioUrl = null,
+                    isHls = false
+                )
+            ),
+            relatedVideos = offlineOthers,
+            initialSeekPositionMs = resumePos,
+            isOffline = true
+        )
+    }
+
+    fun downloadVideoForOffline(video: YouTubeVideoItem) {
+        offlineVideoManager.startDownload(
+            video = video,
+            onError = { msg ->
+                _ytUi.update { it.copy(errorMessage = msg) }
+            }
+        )
+    }
+
+    fun cancelOfflineDownload(videoId: String) {
+        offlineVideoManager.cancelDownload(videoId)
+    }
+
+    fun deleteOfflineVideo(videoId: String) {
+        offlineVideoManager.deleteOfflineVideo(videoId)
+    }
+
+    fun deleteAllOfflineVideos() {
+        offlineVideoManager.deleteAllOfflineVideos()
+    }
+
+    fun addToPlayNextQueue(video: YouTubeVideoItem) {
+        val pos = playerManager.addToPlayNextQueue(video)
+        val msg = when {
+            pos > 0 -> "เพิ่ม \"${video.title}\" เข้าคิวเล่นต่อ (#$pos) แล้ว"
+            pos == 0 -> "คลิปนี้กำลังเล่นอยู่แล้ว"
+            else -> null
+        }
+        if (msg != null) {
+            _ytUi.update { it.copy(statusMessage = msg, errorMessage = null) }
+        }
+    }
+
+    fun movePlayNextItem(index: Int, delta: Int) {
+        playerManager.movePlayNextItem(index, delta)
+    }
+
+    fun movePlayNextToFirst(index: Int) {
+        playerManager.movePlayNextToFirst(index)
+    }
+
+    fun removeFromPlayNextQueue(index: Int, url: String) {
+        playerManager.removeFromPlayNextQueue(index, url)
+    }
+
+    fun clearPlayNextQueue() {
+        playerManager.clearPlayNextQueue(keepAutoRelated = false)
+    }
+
+    fun dismissYouTubeStatusBanner() {
+        _ytUi.update { it.copy(statusMessage = null) }
+    }
+
+    private fun playYouTubeVideoInternal(
+        video: YouTubeVideoItem,
+        pushHistory: Boolean,
+        startFromBeginning: Boolean = false
+    ) {
         if (pushHistory) {
             val prev = currentPlayingYouTubeItem
             if (prev != null && prev.url != video.url) {
@@ -1084,6 +1198,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         currentPlayingYouTubeItem = video
         recordPlayedUrl(video.url)
+        val resumePos = if (video.isLive || startFromBeginning) 0L else youTubeRepository.getResumePositionMs(video.url)
+        val existingOffline = if (!video.isLive) offlineVideoManager.getOfflineVideoByUrl(video.url) else null
+        if (existingOffline != null && !_ytUi.value.isSearchMode && _ytUi.value.selectedFeedTab == YouTubeFeedTab.OFFLINE) {
+            playOfflineVideo(existingOffline, startFromBeginning = startFromBeginning)
+            return
+        }
+
         val previousVideos = _ytUi.value.videos.filter { it.url != video.url && it.url.isNotBlank() }
         // Switch automatically to Play Next tab whenever a video is clicked/played
         _ytUi.update {
@@ -1119,7 +1240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             cur.copy(
                                 isExtractingStream = false,
                                 isLoadingList = false,
-                                videos = upNext,
+                                videos = playerManager.playNextQueue.value.ifEmpty { upNext },
                                 currentPage = 1,
                                 continuationToken = null
                             )
@@ -1134,6 +1255,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         selectedAudioIndex = extracted.selectedAudioIndex,
                         relatedVideos = upNext,
                         preferredHeight = 720,
+                        initialSeekPositionMs = resumePos,
                         tracking = extracted.tracking,
                         sourceClient = extracted.sourceClient
                     )
@@ -1148,7 +1270,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                         cur.selectedFeedTab == YouTubeFeedTab.PLAY_NEXT &&
                                         !cur.isSearchMode
                                     ) {
-                                        cur.copy(videos = fetched)
+                                        cur.copy(videos = playerManager.playNextQueue.value)
                                     } else {
                                         cur
                                     }
@@ -1158,11 +1280,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 .onFailure { err ->
-                    _ytUi.update {
-                        it.copy(
-                            isExtractingStream = false,
-                            errorMessage = formatNetworkError("ไม่สามารถดึงวิดีโอได้", err)
-                        )
+                    if (existingOffline != null) {
+                        _ytUi.update { it.copy(isExtractingStream = false, errorMessage = null) }
+                        playOfflineVideo(existingOffline, startFromBeginning = startFromBeginning)
+                    } else {
+                        _ytUi.update {
+                            it.copy(
+                                isExtractingStream = false,
+                                errorMessage = formatNetworkError("ไม่สามารถดึงวิดีโอได้", err)
+                            )
+                        }
                     }
                 }
         }

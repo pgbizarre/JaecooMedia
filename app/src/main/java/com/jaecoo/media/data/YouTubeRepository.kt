@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -35,7 +38,14 @@ class YouTubeRepository(
 ) {
     private val ytPrefs = context.applicationContext.getSharedPreferences("youtube_prefs", Context.MODE_PRIVATE)
     private val localHistoryLock = Any()
+    private val watchProgressLock = Any()
+    private val _watchProgressMap = MutableStateFlow<Map<String, WatchProgressEntry>>(emptyMap())
+    val watchProgressMap: StateFlow<Map<String, WatchProgressEntry>> = _watchProgressMap.asStateFlow()
     private val visionOsVisitorLock = Any()
+
+    init {
+        _watchProgressMap.value = loadWatchProgressMapLocked()
+    }
     @Volatile
     private var visionOsVisitorData: String? = null
     private val random = SecureRandom()
@@ -707,7 +717,10 @@ class YouTubeRepository(
                             height = height,
                             videoUrl = bestVideo.content,
                             audioUrl = bestAudioUrl,
-                            isHls = false
+                            isHls = false,
+                            container = if (bestVideo.format == MediaFormat.WEBM ||
+                                bestVideo.codec?.contains("vp", ignoreCase = true) == true
+                            ) "webm" else "mp4"
                         )
                     )
                 }
@@ -919,12 +932,16 @@ class YouTubeRepository(
                 )
                 sorted.firstNotNullOfOrNull { cand ->
                     val resolvedUrl = resolveFormatUrl(videoId, cand.formatObj) ?: return@firstNotNullOfOrNull null
+                    val trackContainer = if (cand.formatObj.optString("mimeType").contains("webm", ignoreCase = true) ||
+                        cand.formatObj.optString("mimeType").contains("opus", ignoreCase = true)
+                    ) "webm" else "mp4"
                     YouTubeAudioTrack(
                         id = cand.key,
                         label = cand.label,
                         audioUrl = resolvedUrl,
                         languageCode = cand.lang,
-                        isOriginal = cand.isOriginal
+                        isOriginal = cand.isOriginal,
+                        container = trackContainer
                     )
                 }
             }
@@ -965,10 +982,12 @@ class YouTubeRepository(
                     )
                     val winner = sorted.firstNotNullOfOrNull { cand ->
                         val url = resolveFormatUrl(videoId, cand.formatObj) ?: return@firstNotNullOfOrNull null
-                        cand.fps to url
+                        val isWebm = cand.formatObj.optString("mimeType").contains("webm", ignoreCase = true) ||
+                            cand.formatObj.optString("mimeType").contains("vp9", ignoreCase = true)
+                        Triple(cand.fps, url, if (isWebm) "webm" else "mp4")
                     }
                     if (winner != null) {
-                        val (fps, url) = winner
+                        val (fps, url, videoContainer) = winner
                         val suffix = if (fps > 30) "$fps" else ""
                         options.add(
                             YouTubeStreamOption(
@@ -976,7 +995,8 @@ class YouTubeRepository(
                                 height = h,
                                 videoUrl = url,
                                 audioUrl = bestAudioUrl,
-                                isHls = false
+                                isHls = false,
+                                container = videoContainer
                             )
                         )
                     }
@@ -1803,7 +1823,7 @@ class YouTubeRepository(
         }.getOrDefault(rawUrl)
     }
 
-    private fun extractVideoId(url: String): String? {
+    fun extractVideoId(url: String): String? {
         Regex("""[?&]v=([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)?.let { return it }
         Regex("""(?:youtu\.be|shorts|live|embed)/([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)?.let { return it }
         return null
@@ -1846,12 +1866,16 @@ class YouTubeRepository(
             val count = (usedLabels[baseLabel] ?: 0) + 1
             usedLabels[baseLabel] = count
             val finalLabel = if (count > 1) "$baseLabel ($count)" else baseLabel
+            val audioContainer = if (stream.format == MediaFormat.WEBM ||
+                stream.codec?.contains("opus", ignoreCase = true) == true
+            ) "webm" else "mp4"
             YouTubeAudioTrack(
                 id = stream.audioTrackId?.takeIf { it.isNotBlank() } ?: "${lang}_$idx",
                 label = finalLabel,
                 audioUrl = stream.content,
                 languageCode = lang,
-                isOriginal = stream.audioTrackType == AudioTrackType.ORIGINAL || stream.audioTrackType == null
+                isOriginal = stream.audioTrackType == AudioTrackType.ORIGINAL || stream.audioTrackType == null,
+                container = audioContainer
             )
         }
     }
@@ -2551,6 +2575,92 @@ class YouTubeRepository(
         }
     }
 
+    fun saveWatchProgress(videoUrl: String, positionMs: Long, durationMs: Long, isLive: Boolean) {
+        if (isLive || videoUrl.isBlank()) return
+        val key = extractVideoId(videoUrl) ?: videoUrl
+        val isCompleted = durationMs > 20_000L && positionMs >= durationMs - 12_000L
+        if (!isCompleted && positionMs < 4_000L) return
+
+        synchronized(watchProgressLock) {
+            val map = loadWatchProgressMapLocked().toMutableMap()
+            if (isCompleted) {
+                map.remove(key)
+            } else {
+                map[key] = WatchProgressEntry(
+                    videoId = key,
+                    positionMs = positionMs,
+                    durationMs = durationMs.coerceAtLeast(0L),
+                    updatedAt = System.currentTimeMillis()
+                )
+                if (map.size > MAX_WATCH_PROGRESS) {
+                    val trimmed = map.entries
+                        .sortedByDescending { it.value.updatedAt }
+                        .take(MAX_WATCH_PROGRESS)
+                    map.clear()
+                    trimmed.forEach { map[it.key] = it.value }
+                }
+            }
+            saveWatchProgressMapLocked(map)
+            _watchProgressMap.value = map
+        }
+    }
+
+    fun getResumePositionMs(videoUrl: String): Long {
+        if (videoUrl.isBlank()) return 0L
+        val key = extractVideoId(videoUrl) ?: videoUrl
+        val entry = _watchProgressMap.value[key] ?: return 0L
+        if (entry.positionMs < 4_000L) return 0L
+        if (entry.durationMs > 20_000L && entry.positionMs >= entry.durationMs - 12_000L) return 0L
+        return entry.positionMs
+    }
+
+    fun clearWatchProgress(videoUrl: String) {
+        if (videoUrl.isBlank()) return
+        val key = extractVideoId(videoUrl) ?: videoUrl
+        synchronized(watchProgressLock) {
+            val map = loadWatchProgressMapLocked().toMutableMap()
+            if (map.remove(key) != null) {
+                saveWatchProgressMapLocked(map)
+                _watchProgressMap.value = map
+            }
+        }
+    }
+
+    private fun loadWatchProgressMapLocked(): Map<String, WatchProgressEntry> {
+        val raw = ytPrefs.getString(KEY_WATCH_PROGRESS_JSON, null) ?: return emptyMap()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val result = linkedMapOf<String, WatchProgressEntry>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("videoId")
+                if (id.isBlank()) continue
+                result[id] = WatchProgressEntry(
+                    videoId = id,
+                    positionMs = obj.optLong("positionMs", 0L),
+                    durationMs = obj.optLong("durationMs", 0L),
+                    updatedAt = obj.optLong("updatedAt", 0L)
+                )
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveWatchProgressMapLocked(map: Map<String, WatchProgressEntry>) {
+        val arr = JSONArray()
+        map.values.sortedByDescending { it.updatedAt }.take(MAX_WATCH_PROGRESS).forEach { entry ->
+            arr.put(
+                JSONObject().apply {
+                    put("videoId", entry.videoId)
+                    put("positionMs", entry.positionMs)
+                    put("durationMs", entry.durationMs)
+                    put("updatedAt", entry.updatedAt)
+                }
+            )
+        }
+        ytPrefs.edit().putString(KEY_WATCH_PROGRESS_JSON, arr.toString()).apply()
+    }
+
     fun recordLocalWatchHistory(video: YouTubeVideoItem) {
         if (video.url.isBlank() || video.title.isBlank()) return
         val key = extractVideoId(video.url) ?: video.url
@@ -2736,7 +2846,9 @@ class YouTubeRepository(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private const val INITIAL_PREFETCH_TARGET = 40
         private const val MAX_LOCAL_WATCH_HISTORY = 100
+        private const val MAX_WATCH_PROGRESS = 200
         private const val KEY_LOCAL_WATCH_HISTORY = "local_watch_history_json"
+        private const val KEY_WATCH_PROGRESS_JSON = "watch_progress_v1_json"
         private const val KEY_VISIONOS_VISITOR_DATA = "visionos_visitor_data"
         private const val VISIONOS_USER_AGENT =
             "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; TH)"

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -819,6 +820,92 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
         }
     }
 
+    fun dismissCoffee() = Unit
+
+    fun openCarApp() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == InstallerLang.EN
+        if (ip.isBlank()) {
+            _ui.update { it.copy(statusText = if (isEn) "Please enter car IP first" else "กรุณาระบุ IP รถก่อน") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, statusText = if (isEn) "Opening JaecooMedia on car..." else "กำลังเปิดแอป JaecooMedia บนจอรถ...") }
+            client.openCarApp(ip)
+                .onSuccess {
+                    log("UTILITY", "Opened JaecooMedia on $ip")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Opened JaecooMedia on car screen" else "เปิดแอป JaecooMedia บนจอรถแล้ว") }
+                }
+                .onFailure { err ->
+                    log("ERR", "Open App failed: ${err.message}")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Open App failed: ${err.message}" else "เปิดแอปไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun goCarHome() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == InstallerLang.EN
+        if (ip.isBlank()) {
+            _ui.update { it.copy(statusText = if (isEn) "Please enter car IP first" else "กรุณาระบุ IP รถก่อน") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, statusText = if (isEn) "Returning to Car Home..." else "กำลังสลับกลับหน้าโฮมรถ...") }
+            client.goCarHome(ip)
+                .onSuccess {
+                    log("UTILITY", "Sent HOME keyevent to $ip")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Returned to Car Home" else "กลับหน้าโฮมรถแล้ว") }
+                }
+                .onFailure { err ->
+                    log("ERR", "Car Home failed: ${err.message}")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Return Home failed: ${err.message}" else "กลับหน้าโฮมไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun openCarWifiSettings() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == InstallerLang.EN
+        if (ip.isBlank()) {
+            _ui.update { it.copy(statusText = if (isEn) "Please enter car IP first" else "กรุณาระบุ IP รถก่อน") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, statusText = if (isEn) "Opening Car Wi-Fi Settings..." else "กำลังเปิดหน้าเลือก Wi-Fi บนจอรถ...") }
+            client.openCarWifiSettings(ip)
+                .onSuccess {
+                    log("UTILITY", "Opened Wi-Fi settings on $ip")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Opened Car Wi-Fi Settings" else "เปิดหน้าเลือก Wi-Fi บนจอรถแล้ว") }
+                }
+                .onFailure { err ->
+                    log("ERR", "Open Wi-Fi failed: ${err.message}")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Open Car Wi-Fi failed: ${err.message}" else "เปิดหน้าเลือก Wi-Fi ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
+    fun rebootCarHeadUnit() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == InstallerLang.EN
+        if (ip.isBlank()) {
+            _ui.update { it.copy(statusText = if (isEn) "Please enter car IP first" else "กรุณาระบุ IP รถก่อน") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, statusText = if (isEn) "Rebooting car head unit..." else "กำลังสั่งรีสตาร์ทจอรถ...") }
+            client.rebootCarHeadUnit(ip)
+                .onSuccess {
+                    log("UTILITY", "Sent reboot command to $ip")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Reboot command sent! Wait for head unit to restart." else "ส่งคำสั่งรีสตาร์ทจอรถแล้ว กรุณารอหน้าจอบูตใหม่") }
+                }
+                .onFailure { err ->
+                    log("ERR", "Reboot failed: ${err.message}")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Reboot failed: ${err.message}" else "สั่งรีสตาร์ทจอรถไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
     fun uploadBackupZip(uri: Uri) {
         val ip = _ui.value.ipInput.trim()
         if (ip.isBlank()) return
@@ -1054,6 +1141,7 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
 
     var showConfirmUninstallSelected by remember { mutableStateOf(false) }
     var showConfirmFactoryReset by remember { mutableStateOf(false) }
+    var showConfirmRebootCar by remember { mutableStateOf(false) }
     var showCoffeeDialog by remember { mutableStateOf(false) }
     var pendingUninstallApp by remember { mutableStateOf<MobileSvcAppItem?>(null) }
 
@@ -1295,6 +1383,47 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
         )
     }
 
+    if (showConfirmRebootCar) {
+        AlertDialog(
+            onDismissRequest = { showConfirmRebootCar = false },
+            containerColor = Color(0xFF0F172A),
+            title = {
+                Text(
+                    tr("ยืนยันรีสตาร์ทจอรถทันที?", "Confirm Head Unit Reboot?"),
+                    color = Color(0xFFF59E0B),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    tr(
+                        "จอรถ Jaecoo J5 จะรีบูตใหม่ 1 รอบ (เช่น กรณีหน้า Home ยังไม่โชว์ไอคอน JaecooMedia หลังจากที่ลงแอปเวอร์ชันใหม่) การเชื่อมต่อชั่วคราวจะตัดและกลับมาเมื่อรถบูตเสร็จ",
+                        "Your Jaecoo J5 head unit will reboot once (e.g. if the JaecooMedia icon is missing on Home after updating the app). Connection will drop until the screen finishes rebooting."
+                    ),
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmRebootCar = false
+                        vm.rebootCarHeadUnit()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFF59E0B),
+                        contentColor = Color(0xFF1F1400)
+                    )
+                ) { Text(tr("ยืนยันรีสตาร์ทจอรถ", "Confirm Reboot"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmRebootCar = false }) {
+                    Text(tr("ยกเลิก", "Cancel"), color = Color(0xFF94A3B8))
+                }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1462,7 +1591,7 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
             }
         }
 
-        // 2-Tab Switcher
+        // 3-Tab Switcher
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1472,7 +1601,7 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-                MobileInstallerTab.entries.forEach { tab ->
+            MobileInstallerTab.entries.forEach { tab ->
                 val selected = ui.activeTab == tab
                 Box(
                     modifier = Modifier
@@ -1480,20 +1609,21 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) Color(0xFF7C3AED) else Color.Transparent)
                         .clickable { vm.selectTab(tab) }
-                        .padding(vertical = 10.dp),
+                        .padding(horizontal = 4.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     val tabLabel = when (tab) {
                         MobileInstallerTab.INSTALLER -> tr("🚀 ติดตั้ง", "🚀 Install")
                         MobileInstallerTab.SERVICE -> tr("🔧 เข้าศูนย์", "🔧 Service")
-                        MobileInstallerTab.MEDIA -> "📺 M3U / Media"
+                        MobileInstallerTab.MEDIA -> "📺 M3U/Media"
                     }
                     Text(
                         tabLabel,
-                        color = if (selected) Color.White else Color(0xFF94A3B8),
-                        fontSize = 11.5.sp,
+                        color = if (selected) Color.White else Color(0xFFCBD5E1),
+                        fontSize = 14.5.sp,
                         maxLines = 1,
-                        fontWeight = FontWeight.Bold
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -1502,14 +1632,38 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
         when (ui.activeTab) {
             MobileInstallerTab.INSTALLER -> {
                 // --- Tab 1: Installer & Provisioner ---
-                Button(
-                    onClick = vm::installAllInOne,
-                    enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
+                val heroEnabled = !ui.isBusy && ui.ipInput.isNotBlank()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 58.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (heroEnabled) {
+                                Brush.horizontalGradient(listOf(Color(0xFF22D3EE), Color(0xFF34D399)))
+                            } else {
+                                Brush.horizontalGradient(listOf(Color(0xFF1E3A4C), Color(0xFF1A3D37)))
+                            }
+                        )
+                        .border(
+                            1.5.dp,
+                            if (heroEnabled) Color(0xFFA5F3FC) else Color(0x33FFFFFF),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .clickable(enabled = heroEnabled) { vm.installAllInOne() }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(tr("ติดตั้ง JaecooMedia + ตั้ง Device Owner ครบชุด", "Install JaecooMedia + Set Device Owner"), fontWeight = FontWeight.Bold)
+                    Text(
+                        text = tr(
+                            "🚀 ติดตั้ง JaecooMedia + ตั้ง Device Owner ครบชุด",
+                            "🚀 Install JaecooMedia + Set Device Owner"
+                        ),
+                        color = if (heroEnabled) Color(0xFF021824) else Color(0xFF64748B),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1554,6 +1708,79 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(tr("อัปโหลดไฟล์สำรอง .zip จากมือถือคืนค่ารถ", "Upload Backup .zip to Restore Car"))
+                }
+
+                // Utility Card (matching JaecooStudio Desktop Utility)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0F172A))
+                        .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("UTILITY", color = Color(0xFF22D3EE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr("สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ", "Launch App / Car Home / Wi-Fi"),
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr(
+                            "สั่งเปิดแอป JaecooMedia กลับหน้าโฮม เปิดหน้าเลือก Wi-Fi หรือรีสตาร์ทจอรถทันที",
+                            "Open JaecooMedia, return Home, open Wi-Fi picker, or reboot the car screen"
+                        ),
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = vm::openCarApp,
+                            enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(tr("▶ เปิดแอป", "▶ Open App"), fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = vm::goCarHome,
+                            enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(tr("🏠 โฮมรถ", "🏠 Home"), fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                    Button(
+                        onClick = vm::openCarWifiSettings,
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF06B6D4),
+                            contentColor = Color(0xFF031525)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            tr("📶 เปิดหน้าเลือก Wi-Fi บนรถ", "📶 Open Car Wi-Fi Settings"),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Button(
+                        onClick = { showConfirmRebootCar = true },
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFF59E0B),
+                            contentColor = Color(0xFF1F1400)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            tr("⚡ รีสตาร์ทจอรถ", "⚡ Reboot Head Unit"),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
             MobileInstallerTab.SERVICE -> {

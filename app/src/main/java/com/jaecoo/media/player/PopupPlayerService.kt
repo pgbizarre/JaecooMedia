@@ -486,15 +486,24 @@ class PopupPlayerService : Service() {
         }
         if (primaryUrl != null) {
             urlView.text = primaryUrl
-            hintView.text = "สแกน QR ด้วยกล้อง iPhone ในวง Wi-Fi / Hotspot เดียวกัน"
+            hintView.text = com.jaecoo.media.i18n.AppLangManager.pick(
+                "สแกน QR ด้วยกล้องมือถือในวง Wi-Fi / Hotspot เดียวกัน",
+                "Scan QR with your mobile camera on the same Wi-Fi / Hotspot"
+            )
             qrView.visibility = View.VISIBLE
             if (primaryUrl != lastQrUrl) {
                 lastQrUrl = primaryUrl
                 qrView.setImageBitmap(QrCodeHelper.generateQrBitmap(primaryUrl, 720))
             }
         } else {
-            urlView.text = "ยังไม่พบ IP Wi-Fi / Hotspot"
-            hintView.text = "ต่อ Wi-Fi หรือ Hotspot ของ iPhone แล้วกดปุ่มรีเฟรชด้านบน"
+            urlView.text = com.jaecoo.media.i18n.AppLangManager.pick(
+                "ยังไม่พบ IP Wi-Fi / Hotspot",
+                "Wi-Fi / Hotspot IP not found"
+            )
+            hintView.text = com.jaecoo.media.i18n.AppLangManager.pick(
+                "ต่อ Wi-Fi หรือ Hotspot ของมือถือ แล้วกดปุ่มรีเฟรชด้านบน",
+                "Connect to your mobile Wi-Fi or Hotspot, then tap Refresh above"
+            )
             qrView.visibility = View.INVISIBLE
             lastQrUrl = null
         }

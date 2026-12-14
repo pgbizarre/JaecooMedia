@@ -2,9 +2,11 @@ package com.jaecoo.media.ui.components
 
 import android.app.Activity
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
@@ -33,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloseFullscreen
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -85,6 +89,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.jaecoo.media.data.ActiveMedia
+import com.jaecoo.media.data.OfflineDownloadProgress
 import com.jaecoo.media.data.PlayerDisplayMode
 import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.player.PlayerUiState
@@ -114,7 +119,11 @@ fun VideoPlayerSection(
     onSelectQuality: (Int) -> Unit,
     onSelectAudioTrack: (Int) -> Unit,
     onSkipPrevious: () -> Unit = {},
-    onSkipNext: () -> Unit = {}
+    onSkipNext: () -> Unit = {},
+    isOfflineDownloaded: Boolean = false,
+    offlineDownloadProgress: OfflineDownloadProgress? = null,
+    onDownloadOffline: () -> Unit = {},
+    onCancelOfflineDownload: (String) -> Unit = {}
 ) {
     val activeMedia = playerState.activeMedia ?: return
     var isFullscreen by remember { mutableStateOf(false) }
@@ -773,6 +782,82 @@ fun VideoPlayerSection(
 
                         Spacer(modifier = Modifier.weight(1f))
 
+                        if (activeMedia is ActiveMedia.YouTube && !activeMedia.video.isLive) {
+                            when {
+                                offlineDownloadProgress != null -> {
+                                    Button(
+                                        onClick = { onCancelOfflineDownload(offlineDownloadProgress.videoId) },
+                                        modifier = Modifier.height(42.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF102A3D)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = AccentCyan,
+                                            modifier = Modifier.size(14.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "${offlineDownloadProgress.progressPercent}%",
+                                            color = AccentCyan,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                isOfflineDownloaded || activeMedia.isOffline -> {
+                                    Surface(
+                                        modifier = Modifier
+                                            .height(42.dp)
+                                            .border(1.dp, Color(0xFF22C55E), RoundedCornerShape(21.dp)),
+                                        shape = RoundedCornerShape(21.dp),
+                                        color = Color(0xFF0E2A1B)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CloudDone,
+                                                contentDescription = null,
+                                                tint = Color(0xFF22C55E),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Offline",
+                                                color = Color(0xFF22C55E),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    Button(
+                                        onClick = onDownloadOffline,
+                                        modifier = Modifier.height(42.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = SurfaceElevated),
+                                        contentPadding = PaddingValues(horizontal = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Download,
+                                            contentDescription = tr("โหลดดู Offline", "Save Offline"),
+                                            tint = AccentCyan,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = tr("โหลด Offline", "Offline"),
+                                            color = AccentCyan,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Button(
                             onClick = { onChangeDisplayMode(PlayerDisplayMode.MINI) },
                             modifier = Modifier.height(42.dp),
@@ -908,6 +993,30 @@ fun ExoPlayerSurface(
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 this.player = wrappedPlayer
 
+                // Swap small Media3 DefaultTimeBar for a large Popup-style cyan SeekBar
+                val density = ctx.resources.displayMetrics.density
+                fun dpVal(value: Int): Int = (value * density).roundToInt()
+                val exoProgress = findViewById<View>(androidx.media3.ui.R.id.exo_progress)
+                val progressParent = exoProgress?.parent as? ViewGroup
+                if (exoProgress != null && progressParent != null) {
+                    val idx = progressParent.indexOfChild(exoProgress)
+                    val oldLp = exoProgress.layoutParams
+                    exoProgress.visibility = View.GONE
+                    val customBar = CyanSeekTimeBar(ctx).apply {
+                        id = View.generateViewId()
+                        tag = "jaecoo_cyan_seekbar"
+                        bindPlayer(wrappedPlayer)
+                    }
+                    val newLp = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dpVal(62)
+                    ).apply {
+                        gravity = Gravity.BOTTOM
+                        bottomMargin = (oldLp as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: dpVal(54)
+                    }
+                    progressParent.addView(customBar, idx, newLp)
+                }
+
                 // Ensure rewind/fast-forward second buttons stay hidden
                 findViewById<View>(androidx.media3.ui.R.id.exo_rew_with_amount)?.visibility = View.GONE
                 findViewById<View>(androidx.media3.ui.R.id.exo_ffwd_with_amount)?.visibility = View.GONE
@@ -984,6 +1093,7 @@ fun ExoPlayerSurface(
         update = { view ->
             if (view.player !== wrappedPlayer) {
                 view.player = wrappedPlayer
+                view.findViewWithTag<CyanSeekTimeBar>("jaecoo_cyan_seekbar")?.bindPlayer(wrappedPlayer)
             }
             val prevNextKey = (if (canSkipPrevious) 1 else 0) or (if (canSkipNext) 2 else 0)
             if (view.tag != prevNextKey) {
@@ -993,6 +1103,7 @@ fun ExoPlayerSurface(
             }
         },
         onRelease = { view ->
+            view.findViewWithTag<CyanSeekTimeBar>("jaecoo_cyan_seekbar")?.release()
             view.setOnTouchListener(null)
             view.player = null
         }

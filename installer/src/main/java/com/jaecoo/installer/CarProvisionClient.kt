@@ -302,6 +302,82 @@ class CarProvisionClient(private val context: Context) {
         false
     }
 
+    suspend fun openCarApp(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            AdbTcpClient(context, cleanIp).use { adb ->
+                adb.connect(12_000)
+                val out = adb.runShell("am start -n com.jaecoo.media/.MainActivity")
+                if (out.contains("Error", ignoreCase = true)) {
+                    error(out.trim())
+                }
+            }
+            Unit
+        }
+    }
+
+    suspend fun goCarHome(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            AdbTcpClient(context, cleanIp).use { adb ->
+                adb.connect(12_000)
+                adb.runShell("input keyevent 3")
+            }
+            Unit
+        }
+    }
+
+    suspend fun openCarWifiSettings(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            var adbOk = false
+            var adbErr = ""
+            if (isPortOpen(cleanIp, 5555, 450)) {
+                val res = runCatching {
+                    AdbTcpClient(context, cleanIp).use { adb ->
+                        adb.connect(12_000)
+                        val out = adb.runShell("am start -a android.settings.WIFI_SETTINGS")
+                        if (out.contains("Error", ignoreCase = true)) error(out.trim())
+                    }
+                }
+                adbOk = res.isSuccess
+                if (res.isFailure) adbErr = res.exceptionOrNull()?.message.orEmpty()
+            }
+            if (!adbOk) {
+                val httpRes = postServiceJson(cleanIp, "/api/system/wifi-settings", JSONObject())
+                if (httpRes.isFailure) {
+                    val httpErr = httpRes.exceptionOrNull()?.message.orEmpty()
+                    error(adbErr.ifBlank { httpErr }.ifBlank { "Unable to open Car Wi-Fi Settings" })
+                }
+            }
+        }
+    }
+
+    suspend fun rebootCarHeadUnit(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            var adbOk = false
+            var adbErr = ""
+            if (isPortOpen(cleanIp, 5555, 450)) {
+                val res = runCatching {
+                    AdbTcpClient(context, cleanIp).use { adb ->
+                        adb.connect(12_000)
+                        adb.runShell("svc power reboot || reboot")
+                    }
+                }
+                adbOk = res.isSuccess
+                if (res.isFailure) adbErr = res.exceptionOrNull()?.message.orEmpty()
+            }
+            if (!adbOk) {
+                val httpRes = postServiceJson(cleanIp, "/api/ota/reboot", JSONObject())
+                if (httpRes.isFailure) {
+                    val httpErr = httpRes.exceptionOrNull()?.message.orEmpty()
+                    error(adbErr.ifBlank { httpErr }.ifBlank { "Unable to reboot head unit" })
+                }
+            }
+        }
+    }
+
     // --- Service Center (เข้าศูนย์) HTTP + ADB Operations ---
 
     suspend fun fetchServiceStatus(ip: String): Result<MobileServiceStatus> = withContext(Dispatchers.IO) {

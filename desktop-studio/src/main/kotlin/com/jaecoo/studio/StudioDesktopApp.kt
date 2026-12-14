@@ -168,6 +168,14 @@ fun main() = application {
     }
 }
 
+private fun loadStudioVersion(): String {
+    return runCatching {
+        StudioViewModel::class.java.getResourceAsStream("/bundled/studio-version.txt")?.use { stream ->
+            stream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() }
+        }
+    }.getOrNull() ?: "1.0.10"
+}
+
 private fun loadStudioLogoPainter(): BitmapPainter? {
     return runCatching {
         StudioViewModel::class.java.getResourceAsStream("/icons/jaecoo-studio.png")?.use { stream ->
@@ -697,6 +705,18 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                 )
             }
         }
+
+        val studioVer = remember { loadStudioVersion() }
+        Text(
+            text = "Version v$studioVer",
+            color = p.muted.copy(alpha = 0.72f),
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp)
+        )
     }
 }
 
@@ -788,6 +808,54 @@ private fun StudioCenterCanvas(
 
 @Composable
 private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
+    var showRebootConfirmDialog by remember { mutableStateOf(false) }
+
+    if (showRebootConfirmDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showRebootConfirmDialog = false },
+            containerColor = p.surface,
+            title = {
+                Text(
+                    tr("ยืนยันรีสตาร์ทจอรถทันที?", "Confirm Head Unit Reboot?"),
+                    color = AmberAccent,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    tr(
+                        "จอรถ Jaecoo J5 จะรีบูตใหม่ 1 รอบ (เช่น กรณีหน้า Home ยังไม่โชว์ไอคอน JaecooMedia หลังจากที่ลงแอปเวอร์ชันใหม่) การเชื่อมต่อชั่วคราวจะตัดและกลับมาเมื่อรถบูตเสร็จ",
+                        "Your Jaecoo J5 head unit will reboot once (e.g. if the JaecooMedia icon is missing on Home after updating the app). Connection will drop until the screen finishes rebooting."
+                    ),
+                    color = p.muted,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRebootConfirmDialog = false
+                        vm.rebootHeadUnit()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AmberAccent,
+                        contentColor = Color(0xFF1F1400)
+                    )
+                ) {
+                    Text(
+                        tr("ยืนยันรีสตาร์ทจอรถ", "Confirm Reboot"),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showRebootConfirmDialog = false }) {
+                    Text(tr("ยกเลิก", "Cancel"), color = p.muted)
+                }
+            }
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -911,7 +979,7 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                 Text("UTILITY", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(tr("สั่งเปิดแอป / หน้าโฮม / Wi-Fi รถ", "Launch App / Car Home / Wi-Fi"), color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(tr("สั่งเปิดแอป JaecooMedia กลับหน้าโฮม หรือเปิดหน้าเลือก Wi-Fi บนจอรถทันที", "Open JaecooMedia, return Home, or open Wi-Fi picker on car screen"), color = p.muted, fontSize = 11.5.sp)
+                Text(tr("สั่งเปิดแอป JaecooMedia กลับหน้าโฮม เปิดหน้าเลือก Wi-Fi หรือรีสตาร์ทจอรถทันที", "Open JaecooMedia, return Home, open Wi-Fi picker, or reboot head unit"), color = p.muted, fontSize = 11.5.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -935,6 +1003,17 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(tr("📶 เปิดหน้าเลือก Wi-Fi บนรถ", "📶 Open Car Wi-Fi Settings"), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { showRebootConfirmDialog = true },
+                    enabled = ui.isConnected && !ui.isBusy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AmberAccent,
+                        contentColor = Color(0xFF1F1400)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(tr("⚡ รีสตาร์ทจอรถ", "⚡ Reboot Head Unit"), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) }
             }
         }
 
@@ -1722,7 +1801,7 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
 
     GlassCard(p, Modifier.fillMaxWidth()) {
         Text("ANDROID COMPANION APK", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(tr("JaecooInstaller-v1.0.8.apk (ฝัง JaecooMedia v3.7.19 ไว้ในตัวแล้ว)", "JaecooInstaller-v1.0.8.apk (bundles JaecooMedia v3.7.19)"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(tr("JaecooInstaller-v1.0.12.apk (ฝัง JaecooMedia v3.7.26 ไว้ในตัวแล้ว)", "JaecooInstaller-v1.0.12.apk (bundles JaecooMedia v3.7.26)"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             tr(
@@ -1742,7 +1821,7 @@ private fun AndroidCompanionPane(vm: StudioViewModel, ui: StudioUiState, p: Stud
             Button(
                 onClick = {
                     val dir = pickLocalDirectory("Select folder to save JaecooInstaller.apk")
-                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.8.apk"))
+                    if (dir != null) vm.exportCompanionApkTo(File(dir, "JaecooInstaller-v1.0.12.apk"))
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = VioletAccent)
             ) { Text(tr("💾 บันทึก JaecooInstaller.apk ลงเครื่อง", "💾 Save JaecooInstaller.apk")) }

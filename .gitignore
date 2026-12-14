@@ -9,8 +9,7 @@
 .externalNativeBuild
 .cxx
 *.apk
-!apk/JaecooMedia-v3.7.19.apk
-!apk/JaecooInstaller-v1.0.8.apk
+!apk/*.apk
 *.aab
 *.jks
 keystore/
