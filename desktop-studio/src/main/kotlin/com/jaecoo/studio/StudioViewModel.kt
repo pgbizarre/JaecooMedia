@@ -340,35 +340,62 @@ class StudioViewModel {
 
     fun installBundled(which: String) {
         val ip = _ui.value.ipInput.trim()
-        if (ip.isEmpty()) return toast("กรุณากรอก IP รถก่อน")
-        scope.launch {
-            val apk = bridge.resolveBundledApkFile(which)
-            if (apk == null || !apk.exists()) {
-                _ui.update { it.copy(statusToast = "ไม่พบไฟล์ APK ที่ฝังไว้ในโปรแกรม") }
-                return@launch
+        if (ip.isEmpty()) return toast(if (_ui.value.lang == StudioLang.EN) "Please enter car IP first" else "กรุณากรอก IP รถก่อน")
+        val apk = bridge.resolveBundledApkFile(which)
+        if (apk == null || !apk.exists()) {
+            _ui.update {
+                it.copy(
+                    statusToast = if (it.lang == StudioLang.EN) "Bundled APK file not found" else "ไม่พบไฟล์ APK ที่ฝังไว้ในโปรแกรม"
+                )
             }
+            return
+        }
+        launchSingleApkInstall(ip, apk)
+    }
+
+    fun installCustomApk(file: File) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return toast(if (_ui.value.lang == StudioLang.EN) "Please enter car IP first" else "กรุณากรอก IP รถก่อน")
+        if (!file.exists()) {
+            val isEn = _ui.value.lang == StudioLang.EN
+            return toast(if (isEn) "File not found: ${file.name}" else "ไม่พบไฟล์ ${file.name}")
+        }
+        launchSingleApkInstall(ip, file)
+    }
+
+    private fun launchSingleApkInstall(ip: String, apk: File) {
+        scope.launch {
+            val isEn = _ui.value.lang == StudioLang.EN
             _ui.update {
                 it.copy(
                     isBusy = true,
                     deployActive = true,
-                    deployPercent = 0.45f,
-                    deployTitle = "กำลังติดตั้ง ${apk.name}",
-                    deployDetail = "กำลังส่งไฟล์ผ่าน Wi-Fi ADB และติดตั้งลงจอรถ (อาจใช้เวลา 15–30 วินาที)...",
-                    deployStepNotes = listOf("⏳ กำลังติดตั้ง ${apk.name}..."),
+                    deployPercent = 0f,
+                    deployTitle = if (isEn) "Installing ${apk.name}" else "กำลังติดตั้ง ${apk.name}",
+                    deployDetail = if (isEn) "Preparing Wi-Fi ADB upload..." else "กำลังเตรียมส่งไฟล์ผ่าน Wi-Fi ADB...",
+                    deployStepNotes = listOf(if (isEn) "⏳ Preparing ${apk.name}..." else "⏳ กำลังเตรียมส่ง ${apk.name}..."),
                     deployResultMsg = null,
                     deployIsError = false,
-                    statusToast = "กำลังติดตั้ง ${apk.name} ผ่าน Wi-Fi..."
+                    statusToast = if (isEn) "Installing ${apk.name} to $ip..." else "กำลังติดตั้ง ${apk.name} ไปยัง $ip..."
                 )
             }
-            val res = bridge.installApk(ip, apk)
+            val res = installApkWithLiveProgress(ip, apk, 0f, 1f)
             val ok = res.ok() && res.output().contains("Success", ignoreCase = true)
-            val msg = if (ok) "ติดตั้ง ${apk.name} ลงจอรถสำเร็จ!" else "ติดตั้ง ${apk.name} ไม่สำเร็จ: ${res.output()}"
+            val enNow = _ui.value.lang == StudioLang.EN
+            val msg = if (ok) {
+                if (enNow) "Installed ${apk.name} successfully!" else "ติดตั้ง ${apk.name} ลงจอรถสำเร็จ!"
+            } else {
+                if (enNow) "Failed to install ${apk.name}: ${res.output()}" else "ติดตั้ง ${apk.name} ไม่สำเร็จ: ${res.output()}"
+            }
             _ui.update {
                 it.copy(
                     isBusy = false,
                     deployActive = false,
                     deployPercent = if (ok) 1f else 0f,
-                    deployStepNotes = listOf(if (ok) "✓ ติดตั้ง ${apk.name} สำเร็จ" else "✗ ${res.output()}"),
+                    deployStepNotes = listOf(
+                        if (ok) (if (enNow) "✓ Installed ${apk.name}" else "✓ ติดตั้ง ${apk.name} สำเร็จ")
+                        else "✗ ${res.output()}"
+                    ),
                     deployResultMsg = msg,
                     deployIsError = !ok,
                     logs = bridge.getLogs(),
@@ -379,40 +406,61 @@ class StudioViewModel {
         }
     }
 
-    fun installCustomApk(file: File) {
-        val ip = _ui.value.ipInput.trim()
-        if (ip.isEmpty()) return toast("กรุณากรอก IP รถก่อน")
-        if (!file.exists()) return toast("ไม่พบไฟล์ ${file.name}")
-        scope.launch {
+    private fun installApkWithLiveProgress(
+        ip: String,
+        apk: File,
+        startFraction: Float,
+        endFraction: Float,
+        completedSteps: List<String> = emptyList(),
+        stepPrefix: String = ""
+    ): AdbBridge.CmdResult {
+        return bridge.installApk(ip, apk) { overallPercent, stage, sentBytes, totalBytes, mbps ->
+            val isEn = _ui.value.lang == StudioLang.EN
+            val mapped = (startFraction + (endFraction - startFraction) * (overallPercent.coerceIn(0, 100) / 100f))
+                .coerceIn(0f, 1f)
+            val sentMb = sentBytes / (1024.0 * 1024.0)
+            val totalMb = totalBytes / (1024.0 * 1024.0)
+            val detail: String
+            val note: String
+            if (stage == AdbBridge.STAGE_UPLOAD) {
+                val uploadPct = ((overallPercent.coerceIn(0, 85) * 100f) / 85f).toInt().coerceIn(0, 100)
+                detail = if (isEn) {
+                    String.format(
+                        java.util.Locale.US,
+                        "Uploading %s via Wi-Fi ADB: %.1f / %.1f MB (%.1f MB/s)",
+                        apk.name, sentMb, totalMb, mbps
+                    )
+                } else {
+                    String.format(
+                        java.util.Locale.US,
+                        "กำลังส่งไฟล์ %s ผ่าน Wi-Fi ADB: %.1f / %.1f MB (%.1f MB/s)",
+                        apk.name, sentMb, totalMb, mbps
+                    )
+                }
+                note = if (isEn) {
+                    String.format(java.util.Locale.US, "⏳ %sUploading %s (%d%% • %.1f/%.1f MB)", stepPrefix, apk.name, uploadPct, sentMb, totalMb)
+                } else {
+                    String.format(java.util.Locale.US, "⏳ %sกำลังส่ง %s (%d%% • %.1f/%.1f MB)", stepPrefix, apk.name, uploadPct, sentMb, totalMb)
+                }
+            } else {
+                detail = if (isEn) {
+                    "Installing ${apk.name} on car head-unit ($overallPercent%)..."
+                } else {
+                    "กำลังติดตั้ง ${apk.name} ลงจอรถ ($overallPercent%)..."
+                }
+                note = if (isEn) {
+                    "⏳ ${stepPrefix}Installing ${apk.name} on head-unit ($overallPercent%)..."
+                } else {
+                    "⏳ ${stepPrefix}กำลังติดตั้ง ${apk.name} ลงจอรถ ($overallPercent%)..."
+                }
+            }
             _ui.update {
                 it.copy(
-                    isBusy = true,
-                    deployActive = true,
-                    deployPercent = 0.45f,
-                    deployTitle = "กำลังติดตั้ง ${file.name}",
-                    deployDetail = "กำลังส่งไฟล์ .apk จากคอมพิวเตอร์ลงจอรถผ่าน Wi-Fi ADB...",
-                    deployStepNotes = listOf("⏳ กำลังติดตั้ง ${file.name}..."),
-                    deployResultMsg = null,
-                    deployIsError = false,
-                    statusToast = "กำลังติดตั้ง ${file.name} ไปยัง $ip..."
+                    deployPercent = mapped,
+                    deployDetail = detail,
+                    deployStepNotes = completedSteps + note
                 )
             }
-            val res = bridge.installApk(ip, file)
-            val ok = res.ok() && res.output().contains("Success", ignoreCase = true)
-            val msg = if (ok) "ติดตั้ง ${file.name} ลงจอรถสำเร็จ!" else "ติดตั้ง ${file.name} ไม่สำเร็จ: ${res.output()}"
-            _ui.update {
-                it.copy(
-                    isBusy = false,
-                    deployActive = false,
-                    deployPercent = if (ok) 1f else 0f,
-                    deployStepNotes = listOf(if (ok) "✓ ติดตั้ง ${file.name} สำเร็จ" else "✗ ${res.output()}"),
-                    deployResultMsg = msg,
-                    deployIsError = !ok,
-                    logs = bridge.getLogs(),
-                    statusToast = msg
-                )
-            }
-            connectBothChannels()
         }
     }
 
@@ -512,15 +560,23 @@ class StudioViewModel {
                 return@launch
             }
             _ui.update {
+                val isEn = it.lang == StudioLang.EN
                 it.copy(
-                    deployPercent = 0.40f,
-                    deployTitle = "กำลังติดตั้งครบชุดอัตโนมัติ (ขั้นตอน 2/4)",
-                    deployDetail = "กำลังส่งและติดตั้ง ${apk.name} ลงจอรถ (อาจใช้เวลา 15–30 วินาที)...",
-                    deployStepNotes = steps + "⏳ 2/4 กำลังติดตั้ง ${apk.name}...",
+                    deployPercent = 0.20f,
+                    deployTitle = if (isEn) "Auto Full Install (Step 2/4)" else "กำลังติดตั้งครบชุดอัตโนมัติ (ขั้นตอน 2/4)",
+                    deployDetail = if (isEn) "Preparing ${apk.name} upload..." else "กำลังเตรียมส่ง ${apk.name} ผ่าน Wi-Fi ADB...",
+                    deployStepNotes = steps + "⏳ 2/4 กำลังเตรียมส่ง ${apk.name}...",
                     statusToast = "2/4 กำลังติดตั้ง ${apk.name}..."
                 )
             }
-            val insRes = bridge.installApk(ip, apk)
+            val insRes = installApkWithLiveProgress(
+                ip = ip,
+                apk = apk,
+                startFraction = 0.20f,
+                endFraction = 0.70f,
+                completedSteps = steps.toList(),
+                stepPrefix = "2/4 "
+            )
             val insOk = insRes.ok() && insRes.output().contains("Success", ignoreCase = true)
             if (!insOk) {
                 val err = "2/4 ติดตั้ง ${apk.name} ไม่สำเร็จ: ${insRes.output()}"

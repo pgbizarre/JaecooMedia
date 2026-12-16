@@ -173,7 +173,7 @@ private fun loadStudioVersion(): String {
         StudioViewModel::class.java.getResourceAsStream("/bundled/studio-version.txt")?.use { stream ->
             stream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() }
         }
-    }.getOrNull() ?: "1.0.10"
+    }.getOrNull() ?: "1.0.11"
 }
 
 private fun loadStudioLogoPainter(): BitmapPainter? {

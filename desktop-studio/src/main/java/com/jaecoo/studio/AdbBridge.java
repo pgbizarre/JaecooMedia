@@ -39,6 +39,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Dual-channel bridge managing Wi-Fi ADB (:5555) and JaecooMedia HTTP API (:8088).
@@ -47,6 +48,13 @@ public class AdbBridge {
 
     public static final int DEFAULT_ADB_PORT = 5555;
     public static final int DEFAULT_HTTP_PORT = 8088;
+    public static final int STAGE_UPLOAD = 1;
+    public static final int STAGE_INSTALL = 2;
+
+    @FunctionalInterface
+    public interface InstallProgressListener {
+        void onProgress(int overallPercent, int stage, long sentBytes, long totalBytes, double mbps);
+    }
 
     private final File workDir;
     private final File adbExecutable;
@@ -330,9 +338,246 @@ public class AdbBridge {
     }
 
     public CmdResult installApk(String ip, File apkFile) {
+        return installApk(ip, apkFile, null);
+    }
+
+    /**
+     * Pushes the APK to /data/local/tmp and installs it via pm install -r -g while
+     * reporting live upload bytes (0-85%) and install stage progress (85-100%).
+     */
+    public CmdResult installApk(String ip, File apkFile, InstallProgressListener listener) {
+        if (!isAdbAvailable()) {
+            String msg = "ไม่พบโปรแกรม adb ในเครื่อง (" + getAdbPath() + ")";
+            log("ADB", msg);
+            return new CmdResult(-1, msg);
+        }
+        if (apkFile == null || !apkFile.isFile()) {
+            String msg = "ไม่พบไฟล์ APK: " + (apkFile == null ? "null" : apkFile.getAbsolutePath());
+            log("ADB", msg);
+            return new CmdResult(-1, msg);
+        }
+
         String target = normalizeTarget(ip);
         connectWifiAdb(ip);
-        return runAdb(180, "-s", target, "install", "-r", "-g", apkFile.getAbsolutePath());
+
+        long totalBytes = Math.max(1L, apkFile.length());
+        String remoteTmp = "/data/local/tmp/jaecoo_studio_install.apk";
+        runAdbQuiet(8, "-s", target, "shell", "rm", "-f", remoteTmp);
+
+        if (listener != null) {
+            listener.onProgress(0, STAGE_UPLOAD, 0L, totalBytes, 0.0);
+        }
+
+        try {
+            UploadMonitorResult pushRes = pushApkWithProgress(target, apkFile, remoteTmp, totalBytes, listener);
+            if (!pushRes.result.ok()) {
+                return pushRes.result;
+            }
+
+            if (listener != null) {
+                listener.onProgress(85, STAGE_INSTALL, totalBytes, totalBytes, pushRes.lastMbps);
+            }
+
+            CmdResult installRes = runPmInstallWithTicker(target, remoteTmp, totalBytes, pushRes.lastMbps, listener);
+            boolean installOk = installRes.ok() && installRes.output().toLowerCase(Locale.ROOT).contains("success");
+            if (installOk && listener != null) {
+                listener.onProgress(100, STAGE_INSTALL, totalBytes, totalBytes, pushRes.lastMbps);
+            }
+            if (!installOk && installRes.exitCode() == 0) {
+                return new CmdResult(-3, installRes.output());
+            }
+            return installRes;
+        } finally {
+            runAdbQuiet(8, "-s", target, "shell", "rm", "-f", remoteTmp);
+        }
+    }
+
+    private record UploadMonitorResult(CmdResult result, double lastMbps) {}
+
+    private UploadMonitorResult pushApkWithProgress(
+        String target,
+        File apkFile,
+        String remoteTmp,
+        long totalBytes,
+        InstallProgressListener listener
+    ) {
+        List<String> cmd = List.of(
+            adbExecutable.getAbsolutePath(),
+            "-s", target,
+            "push", apkFile.getAbsolutePath(), remoteTmp
+        );
+        log("ADB", "$ adb -s " + target + " push " + apkFile.getAbsolutePath() + " " + remoteTmp);
+
+        long pushTimeoutMs = Math.max(240_000L, Math.min(600_000L, (totalBytes / (256L * 1024L) + 90L) * 1000L));
+        long startNs = System.nanoTime();
+        StringBuilder out = new StringBuilder();
+        AtomicLong stdoutBytes = new AtomicLong(0L);
+
+        try {
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+
+            Thread reader = new Thread(() -> readPushOutput(p, out, totalBytes, stdoutBytes), "adb-push-reader");
+            reader.setDaemon(true);
+            reader.start();
+
+            long maxSent = 0L;
+            int lastPct = -1;
+            double lastMbps = 0.0;
+            String statCmd = "stat -c %s " + remoteTmp + " 2>/dev/null";
+
+            while (p.isAlive()) {
+                long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+                if (elapsedMs > pushTimeoutMs) {
+                    p.destroyForcibly();
+                    reader.interrupt();
+                    String msg = "ADB push timeout after " + (pushTimeoutMs / 1000L) + "s";
+                    log("ADB", msg);
+                    return new UploadMonitorResult(new CmdResult(-2, msg), lastMbps);
+                }
+
+                long polled = parsePositiveLong(runAdbQuiet(4, "-s", target, "shell", statCmd).output());
+                long observed = Math.max(polled, stdoutBytes.get());
+                maxSent = Math.min(totalBytes, Math.max(maxSent, observed));
+
+                int pct = (int) Math.min(85, Math.round((maxSent * 85.0) / totalBytes));
+                double sec = Math.max(0.25, (System.nanoTime() - startNs) / 1_000_000_000.0);
+                lastMbps = maxSent > 0 ? (maxSent / (1024.0 * 1024.0)) / sec : 0.0;
+
+                if (listener != null && (pct != lastPct || maxSent > 0)) {
+                    lastPct = pct;
+                    listener.onProgress(pct, STAGE_UPLOAD, maxSent, totalBytes, lastMbps);
+                }
+
+                try {
+                    Thread.sleep(450);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    p.destroyForcibly();
+                    return new UploadMonitorResult(new CmdResult(-1, "ถูกยกเลิก"), lastMbps);
+                }
+            }
+
+            try {
+                reader.join(1_000);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+
+            int exit = p.exitValue();
+            String text;
+            synchronized (out) {
+                text = out.toString().trim();
+            }
+            if (!text.isEmpty()) {
+                log("ADB", text);
+            }
+            double totalSec = Math.max(0.25, (System.nanoTime() - startNs) / 1_000_000_000.0);
+            double finalMbps = (totalBytes / (1024.0 * 1024.0)) / totalSec;
+            return new UploadMonitorResult(new CmdResult(exit, text), finalMbps);
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            String msg = "ADB push error: " + e.getMessage();
+            log("ADB", msg);
+            return new UploadMonitorResult(new CmdResult(-1, msg), 0.0);
+        }
+    }
+
+    private CmdResult runPmInstallWithTicker(
+        String target,
+        String remoteTmp,
+        long totalBytes,
+        double uploadMbps,
+        InstallProgressListener listener
+    ) {
+        final CmdResult[] holder = {null};
+        Thread installThread = new Thread(
+            () -> holder[0] = runAdb(180, "-s", target, "shell", "pm", "install", "-r", "-g", remoteTmp),
+            "adb-pm-install"
+        );
+        installThread.setDaemon(true);
+        installThread.start();
+
+        int pct = 86;
+        while (installThread.isAlive()) {
+            if (listener != null) {
+                listener.onProgress(pct, STAGE_INSTALL, totalBytes, totalBytes, uploadMbps);
+            }
+            if (pct < 98) {
+                pct++;
+            }
+            try {
+                installThread.join(1_200);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return holder[0] != null ? holder[0] : new CmdResult(-1, "Installation interrupted");
+    }
+
+    private static void readPushOutput(Process p, StringBuilder out, long totalBytes, AtomicLong stdoutBytes) {
+        try (InputStream is = p.getInputStream()) {
+            byte[] buf = new byte[512];
+            StringBuilder token = new StringBuilder();
+            int r;
+            while ((r = is.read(buf)) != -1) {
+                String chunk = new String(buf, 0, r, StandardCharsets.UTF_8);
+                synchronized (out) {
+                    out.append(chunk);
+                }
+                for (int i = 0; i < chunk.length(); i++) {
+                    char c = chunk.charAt(i);
+                    if (c == '\r' || c == '\n') {
+                        updateStdoutPercent(token.toString(), totalBytes, stdoutBytes);
+                        token.setLength(0);
+                    } else {
+                        token.append(c);
+                    }
+                }
+                updateStdoutPercent(token.toString(), totalBytes, stdoutBytes);
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static void updateStdoutPercent(String line, long totalBytes, AtomicLong stdoutBytes) {
+        int pctIdx = line.indexOf('%');
+        if (pctIdx <= 0) return;
+        int start = pctIdx - 1;
+        while (start >= 0 && Character.isDigit(line.charAt(start))) {
+            start--;
+        }
+        String digits = line.substring(start + 1, pctIdx).trim();
+        if (digits.isEmpty()) return;
+        try {
+            int p = Math.max(0, Math.min(100, Integer.parseInt(digits)));
+            long est = (totalBytes * p) / 100L;
+            stdoutBytes.accumulateAndGet(est, Math::max);
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
+    private static long parsePositiveLong(String raw) {
+        if (raw == null) return 0L;
+        StringBuilder digits = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (Character.isDigit(c)) {
+                digits.append(c);
+            } else if (!digits.isEmpty()) {
+                break;
+            }
+        }
+        if (digits.isEmpty()) return 0L;
+        try {
+            return Long.parseLong(digits.toString());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     public CmdResult setupDeviceOwnerAndPermissions(String ip) {
