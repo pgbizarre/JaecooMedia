@@ -203,8 +203,10 @@ class AppUpdater(private val context: Context) {
         }
     }
 
-    fun launchInstaller(apkFile: File): Result<String> = runCatching {
-        OtaPostUpdateHelper.markPendingOta(context, refreshLauncher = true)
+    fun launchInstaller(apkFile: File, markSelfOta: Boolean = true): Result<String> = runCatching {
+        if (markSelfOta) {
+            OtaPostUpdateHelper.markPendingOta(context, refreshLauncher = true)
+        }
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",

@@ -41,7 +41,7 @@ export async function onRequestPut(context) {
       fileName,
       sizeBytes: body.byteLength,
       storage: "r2",
-      url: `/api/files/${key}`
+      url: key.startsWith("private-premium/") ? null : `/api/files/${key}`
     });
   }
 

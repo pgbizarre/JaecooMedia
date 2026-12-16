@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>JaecooGMaps & Music Remote</title>
+  <style>
+    :root {
+      --bg: #090e1a;
+      --card: #111827;
+      --card2: #172033;
+      --border: #24324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --mint: #10b981;
+      --violet: #8b5cf6;
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(135deg, #111c33, #0f172a);
+      border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px;
+    }
+    .hdr h1 { margin: 0; font-size: 18px; color: var(--cyan); }
+    .hdr p { margin: 2px 0 0; font-size: 12px; color: var(--muted); word-break: break-all; }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+      background: rgba(16, 185, 129, 0.16); color: var(--mint); border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--card2); color: var(--text);
+      font-size: 15px; outline: none;
+    }
+    input:focus { border-color: var(--cyan); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, .link-btn {
+      border: 0; border-radius: 12px; padding: 11px 14px; font-size: 14px; font-weight: 700;
+      cursor: pointer; color: #06121e; background: var(--cyan); flex: 1; min-width: 100px;
+      text-align: center; text-decoration: none; display: inline-block;
+    }
+    button:active { transform: scale(0.98); }
+    button.mint, .link-btn.mint { background: var(--mint); color: #032016; }
+    button.violet { background: var(--violet); color: #ffffff; }
+    button.rose { background: var(--rose); color: #ffffff; }
+    button.amber { background: var(--amber); color: #1f1400; }
+    button.ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    button.chip {
+      flex: 0 1 auto; min-width: 0; padding: 8px 12px; font-size: 12px;
+      background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .now-box {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    }
+    .now-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .now-artist { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .code-box {
+      background: #0b1326; border: 1px dashed var(--cyan); border-radius: 12px;
+      padding: 12px; text-align: center;
+    }
+    .code-val { font-size: 26px; font-weight: 800; letter-spacing: 4px; color: var(--cyan); margin: 4px 0; }
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: #0f172a; color: var(--cyan); border: 1px solid var(--cyan);
+      padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      display: none; z-index: 99; max-width: 92vw; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <div>
+        <h1>JaecooGMaps & Music</h1>
+        <p id="currentUrl">เชื่อมต่อจอรถแล้ว</p>
+      </div>
+      <span class="pill">● PORT 8089</span>
+    </div>
+
+    <!-- 1. YouTube Music Remote -->
+    <div class="card">
+      <div class="card-title">🎵 ควบคุม YouTube Music บนจอรถ (ไม่มีโฆษณา)</div>
+      <div class="now-box">
+        <div id="musicTitle" class="now-title">ยังไม่ได้เล่นเพลง</div>
+        <div id="musicArtist" class="now-artist">ค้นหาเพลงหรือวางลิงก์ด้านล่างได้เลย</div>
+      </div>
+
+      <div class="row">
+        <button class="ghost" onclick="sendCmd('music_prev')">⏮ ก่อนหน้า</button>
+        <button id="musicPlayBtn" class="mint" onclick="sendCmd('music_toggle')">▶ / ⏸</button>
+        <button class="ghost" onclick="sendCmd('music_next')">⏭ ถัดไป</button>
+      </div>
+      <div class="row">
+        <button id="popupBtn" class="violet" onclick="sendCmd('music_popup_toggle')">🪟 เปิด/ปิด Popup ลอย</button>
+        <button class="ghost" onclick="sendCmd('music_stop')">⏹ หยุดเพลง</button>
+      </div>
+
+      <input id="musicInput" type="text" placeholder="ค้นหาเพลง / ศิลปิน หรือวางลิงก์เพลง / เพลย์ลิสต์" />
+      <div class="row">
+        <button class="mint" onclick="sendMusic(false)">▶ เล่นทันที</button>
+        <button class="ghost" onclick="sendMusic(true)">+ เพิ่มเข้าคิว</button>
+      </div>
+      <div class="row">
+        <button class="chip" onclick="quickMusic('เพลงฮิตไทย 2026')">🔥 ฮิตไทย</button>
+        <button class="chip" onclick="quickMusic('เพลงสากลฟังสบายขับรถ')">🚗 ขับรถชิล</button>
+        <button class="chip" onclick="quickMusic('Lo-Fi chill beats')">🎧 Lo-Fi</button>
+        <button class="chip" onclick="quickMusic('เพลงลูกทุ่งยอดนิยม')">🎤 ลูกทุ่ง</button>
+      </div>
+
+      <!-- Playlists Section -->
+      <div class="now-box" style="display:flex; flex-direction:column; gap:8px;">
+        <div class="card-title" style="font-size:13px;">📂 เพลย์ลิสต์ YouTube Music</div>
+        <input id="playlistInput" type="text" placeholder="ค้นหาเพลย์ลิสต์ หรือวางลิงก์ playlist?list=..." />
+        <div class="row">
+          <button class="ghost" onclick="loadPlaylists(false)">🔄 โหลดเพลย์ลิสต์ของฉัน</button>
+          <button onclick="loadPlaylists(true)">🔍 ค้นหาเพลย์ลิสต์</button>
+        </div>
+        <div id="playlistList" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+      </div>
+
+      <!-- TV Code Login for YouTube Music -->
+      <div class="now-box" style="display:flex; flex-direction:column; gap:8px;">
+        <div id="ytAuthStatus" class="sub">สถานะบัญชี YouTube Music: กำลังตรวจ...</div>
+        <div id="ytCodeBox" class="code-box" style="display:none;">
+          <div class="sub">รหัสยืนยัน TV Code (นำไปกรอกที่ google.com/device)</div>
+          <div id="ytCodeText" class="code-val">--------</div>
+          <a id="ytVerifyLink" class="link-btn mint" href="https://www.google.com/device" target="_blank" rel="noopener noreferrer">
+            🔗 กดยืนยัน Login บนมือถือทันที
+          </a>
+        </div>
+        <div class="row">
+          <button id="ytLoginBtn" class="amber" onclick="sendCmd('music_login_start')">🔑 ขอรหัส Login (TV Code)</button>
+          <button id="ytCancelBtn" class="ghost" style="display:none;" onclick="sendCmd('music_login_cancel')">ยกเลิก</button>
+          <button id="ytSignOutBtn" class="rose" style="display:none;" onclick="sendCmd('music_sign_out')">ออกจากระบบ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Search & Send Place / Link (Google Maps) -->
+    <div class="card">
+      <div class="card-title">📍 ค้นหาสถานที่ / ส่งปลายทาง Google Maps</div>
+      <div class="sub">พิมพ์ชื่อสถานที่, พิกัด หรือกด "แชร์" จากแอป Google Maps บนมือถือแล้ววางลิงก์ที่นี่</div>
+      <input id="placeInput" type="text" placeholder="เช่น เซ็นทรัล เวสต์เกต หรือวางลิงก์ Google Maps" />
+      <div class="row">
+        <button class="mint" onclick="sendPlace(false)">🔍 ค้นหาบนจอรถ</button>
+        <button onclick="sendPlace(true)">🧭 หาเส้นทางไปที่นี่</button>
+      </div>
+      <div class="row">
+        <button class="chip" onclick="quickSearch('ปั๊มน้ำมัน ใกล้ฉัน')">⛽ ปั๊มน้ำมัน</button>
+        <button class="chip" onclick="quickSearch('สถานีชาร์จ EV ใกล้ฉัน')">⚡ ชาร์จ EV</button>
+        <button class="chip" onclick="quickSearch('ร้านอาหาร ใกล้ฉัน')">🍽️ ร้านอาหาร</button>
+        <button class="chip" onclick="quickSearch('ที่จอดรถ ใกล้ฉัน')">🅿️ ที่จอดรถ</button>
+        <button class="chip" onclick="quickSearch('โรงพยาบาล ใกล้ฉัน')">🏥 โรงพยาบาล</button>
+      </div>
+    </div>
+
+    <!-- 3. Remote Login / Keyboard for Google Maps Web -->
+    <div class="card">
+      <div class="card-title">🔐 ช่วยพิมพ์ Login บัญชี Google Maps บนจอรถ</div>
+      <div class="sub">เปิดหน้าลงชื่อเข้าใช้บนจอรถ แล้วพิมพ์อีเมล / รหัสผ่านจากมือถือส่งเข้าช่องกรอกบนจอรถได้ทันที</div>
+      <div class="row">
+        <button class="violet" onclick="sendCmd('open_login')">👤 เปิดหน้า Login Maps</button>
+        <button class="ghost" onclick="sendCmd('open_maps')">🗺️ กลับหน้า Maps</button>
+      </div>
+
+      <input id="emailInput" type="email" autocomplete="email" placeholder="อีเมล Google หรือข้อความทั่วไป..." />
+      <div class="row">
+        <button class="ghost" onclick="sendText('emailInput', 'email', false)">ส่งข้อความอย่างเดียว</button>
+        <button onclick="sendText('emailInput', 'email', true)">ส่ง + กดถัดไป</button>
+      </div>
+
+      <input id="pwInput" type="password" autocomplete="current-password" placeholder="รหัสผ่าน Google (ซ่อนตัวอักษร)..." />
+      <div class="row">
+        <button class="ghost" onclick="sendText('pwInput', 'password', false)">ส่งรหัสอย่างเดียว</button>
+        <button class="mint" onclick="sendText('pwInput', 'password', true)">ส่งรหัส + กดถัดไป</button>
+      </div>
+    </div>
+
+    <!-- 4. Web Browser Remote -->
+    <div class="card">
+      <div class="card-title">🌐 เปิดเว็บไซต์บนจอรถ (Web Browser)</div>
+      <div class="sub">พิมพ์ URL เว็บไซต์หรือคำค้นหา Google จากมือถือแล้วส่งไปเปิดบนเบราว์เซอร์ GeckoView ในรถได้ทันที</div>
+      <input id="webUrlInput" type="text" placeholder="เช่น www.google.com หรือคำค้นหา..." />
+      <div class="row">
+        <button onclick="openWebUrl()">🌐 เปิดเว็บนี้บนจอรถ</button>
+        <button class="ghost" onclick="sendCmd('open_browser')">🏠 หน้าแรกเว็บ</button>
+      </div>
+      <div class="row">
+        <button class="chip" onclick="quickWeb('https://www.google.com/?hl=th')">Google</button>
+        <button class="chip" onclick="quickWeb('https://www.youtube.com')">YouTube Web</button>
+        <button class="chip" onclick="quickWeb('https://www.thairath.co.th')">ไทยรัฐ</button>
+        <button class="chip" onclick="quickWeb('https://pantip.com')">Pantip</button>
+      </div>
+    </div>
+
+    <!-- 5. Navigation Controls -->
+    <div class="card">
+      <div class="card-title">🎛️ ควบคุมหน้าจอรถ</div>
+      <div class="row">
+        <button class="ghost" onclick="sendCmd('back')">◀ ย้อนกลับ</button>
+        <button class="ghost" onclick="sendCmd('forward')">▶ ถัดไป</button>
+        <button class="ghost" onclick="sendCmd('reload')">↻ รีเฟรช</button>
+        <button class="ghost" onclick="sendCmd('open_maps')">🗺️ Maps</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    async function postAction(payload) {
+      try {
+        const res = await fetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showToast(data.message || (data.ok ? "ส่งคำสั่งแล้ว" : "ไม่สำเร็จ"));
+        setTimeout(refreshStatus, 500);
+      } catch (e) {
+        showToast("เชื่อมต่อจอรถไม่ได้ กรุณาเช็ก Wi-Fi วงเดียวกัน");
+      }
+    }
+
+    function sendMusic(queueOnly) {
+      const q = document.getElementById("musicInput").value.trim();
+      if (!q) { showToast("กรุณาพิมพ์ชื่อเพลงหรือวางลิงก์ก่อน"); return; }
+      postAction({ action: "music_play_query", query: q, queueOnly });
+    }
+
+    function quickMusic(q) {
+      document.getElementById("musicInput").value = q;
+      postAction({ action: "music_play_query", query: q, queueOnly: false });
+    }
+
+    function sendPlace(navigate) {
+      const q = document.getElementById("placeInput").value.trim();
+      if (!q) { showToast("กรุณาพิมพ์สถานที่หรือวางลิงก์ก่อน"); return; }
+      postAction({ action: navigate ? "navigate" : "search", query: q });
+    }
+
+    function quickSearch(q) {
+      document.getElementById("placeInput").value = q;
+      postAction({ action: "search", query: q });
+    }
+
+    function sendText(inputId, fieldHint, submit) {
+      const el = document.getElementById(inputId);
+      const val = el.value;
+      if (!val) { showToast("กรุณาพิมพ์ข้อความก่อนส่ง"); return; }
+      postAction({ action: "type", text: val, fieldHint, submit });
+      if (inputId === "pwInput") el.value = "";
+    }
+
+    function sendCmd(action) {
+      postAction({ action });
+    }
+
+    function openWebUrl() {
+      const q = document.getElementById("webUrlInput").value.trim();
+      postAction({ action: "open_browser", url: q });
+    }
+
+    function quickWeb(url) {
+      document.getElementById("webUrlInput").value = url;
+      postAction({ action: "open_browser", url });
+    }
+
+    async function loadPlaylists(useQuery) {
+      const listEl = document.getElementById("playlistList");
+      const q = useQuery ? document.getElementById("playlistInput").value.trim() : "";
+      listEl.textContent = "กำลังโหลดเพลย์ลิสต์...";
+      try {
+        const url = q ? ("/api/playlists?q=" + encodeURIComponent(q)) : "/api/playlists";
+        const res = await fetch(url);
+        const data = await res.json();
+        listEl.textContent = "";
+        const items = data.playlists || [];
+        if (items.length === 0) {
+          listEl.textContent = "ไม่พบเพลย์ลิสต์ ลองค้นหาหรือวางลิงก์ playlist?list=...";
+          return;
+        }
+        items.forEach((pl) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:#0f172a; border:1px solid #24324a;";
+          const info = document.createElement("div");
+          info.style.cssText = "flex:1; min-width:0;";
+          const title = document.createElement("div");
+          title.textContent = pl.title || "เพลย์ลิสต์";
+          title.style.cssText = "font-size:13px; font-weight:700; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+          const sub = document.createElement("div");
+          sub.textContent = [pl.author, pl.trackCountText].filter(Boolean).join(" • ");
+          sub.style.cssText = "font-size:11px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+          info.appendChild(title);
+          info.appendChild(sub);
+
+          const btn = document.createElement("button");
+          btn.textContent = "▶ เล่น";
+          btn.className = "mint";
+          btn.style.cssText = "flex:0 0 auto; min-width:68px; padding:8px 10px; font-size:12px;";
+          btn.onclick = () => postAction({ action: "music_play_playlist", url: pl.url, playlistId: pl.playlistId });
+
+          row.appendChild(info);
+          row.appendChild(btn);
+          listEl.appendChild(row);
+        });
+      } catch (e) {
+        listEl.textContent = "โหลดเพลย์ลิสต์ไม่สำเร็จ";
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        if (data.url) {
+          document.getElementById("currentUrl").textContent = data.url;
+        }
+        if (data.music) {
+          const m = data.music;
+          document.getElementById("musicTitle").textContent = m.title
+            ? (m.isBuffering ? "⏳ " + m.title : (m.isPlaying ? "▶ " + m.title : "⏸ " + m.title))
+            : "ยังไม่ได้เล่นเพลง";
+          document.getElementById("musicArtist").textContent = m.artist || "ค้นหาเพลงหรือวางลิงก์ด้านล่างได้เลย";
+          document.getElementById("musicPlayBtn").textContent = m.isPlaying ? "⏸ พัก" : "▶ เล่น";
+          document.getElementById("popupBtn").textContent = m.isPopupActive ? "🪟 ปิด Popup ลอย" : "🪟 เปิด Popup ลอย";
+        }
+        if (data.auth) {
+          const a = data.auth;
+          const statusEl = document.getElementById("ytAuthStatus");
+          const codeBox = document.getElementById("ytCodeBox");
+          const loginBtn = document.getElementById("ytLoginBtn");
+          const cancelBtn = document.getElementById("ytCancelBtn");
+          const signOutBtn = document.getElementById("ytSignOutBtn");
+
+          if (a.isLoggedIn) {
+            statusEl.textContent = "บัญชี YouTube Music: ✓ " + (a.accountName || "เข้าสู่ระบบแล้ว") + (a.accountEmail ? " (" + a.accountEmail + ")" : "");
+            codeBox.style.display = "none";
+            loginBtn.style.display = "none";
+            cancelBtn.style.display = "none";
+            signOutBtn.style.display = "inline-block";
+          } else if (a.isPollingLogin && a.userCode) {
+            statusEl.textContent = "กำลังรอยืนยันรหัสจาก Google...";
+            codeBox.style.display = "block";
+            document.getElementById("ytCodeText").textContent = a.userCode;
+            document.getElementById("ytVerifyLink").href = a.verificationUrl || ("https://www.google.com/device?user_code=" + encodeURIComponent(a.userCode));
+            loginBtn.style.display = "none";
+            cancelBtn.style.display = "inline-block";
+            signOutBtn.style.display = "none";
+          } else if (a.isStartingLogin) {
+            statusEl.textContent = "กำลังขอรหัส TV Code...";
+            codeBox.style.display = "none";
+            loginBtn.style.display = "none";
+            cancelBtn.style.display = "inline-block";
+            signOutBtn.style.display = "none";
+          } else {
+            statusEl.textContent = a.authError ? ("⚠ " + a.authError) : "ยังไม่ได้เข้าสู่ระบบ YouTube Music (เล่นเพลงทั่วไปได้ทันที)";
+            codeBox.style.display = "none";
+            loginBtn.style.display = "inline-block";
+            cancelBtn.style.display = "none";
+            signOutBtn.style.display = "none";
+          }
+        }
+      } catch (_) {}
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 2500);
+  </script>
+</body>
+</html>

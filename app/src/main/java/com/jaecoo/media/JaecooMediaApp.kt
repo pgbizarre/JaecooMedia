@@ -13,6 +13,7 @@ import com.jaecoo.media.data.YouTubeRepository
 import com.jaecoo.media.dhizuku.DhizukuAppManager
 import com.jaecoo.media.player.PlayerManager
 import com.jaecoo.media.player.YouTubeWatchEvent
+import com.jaecoo.media.premium.PremiumManager
 import com.jaecoo.media.remote.WebRemoteServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,9 @@ class JaecooMediaApp : Application() {
     lateinit var webRemoteServer: WebRemoteServer
         private set
 
+    lateinit var premiumManager: PremiumManager
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -70,6 +74,7 @@ class JaecooMediaApp : Application() {
         offlineVideoManager = OfflineVideoManager(this, youTubeRepository)
         appUpdater = AppUpdater(this)
         dhizukuAppManager = DhizukuAppManager(this)
+        premiumManager = PremiumManager(this, appUpdater, dhizukuAppManager)
         wifiControlManager = WifiControlManager(this, dhizukuAppManager)
         serviceCenterManager = ServiceCenterManager(
             context = this,

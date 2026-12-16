@@ -34,7 +34,7 @@ export async function onRequestPost(context) {
       key,
       fileName,
       sizeBytes,
-      url: `/api/files/${key}`
+      url: key.startsWith("private-premium/") ? null : `/api/files/${key}`
     });
   }
 

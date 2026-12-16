@@ -16,6 +16,9 @@ export async function onRequestGet(context) {
   }
   const key = Array.isArray(params.path) ? params.path.join("/") : params.path;
   if (!key) return new Response("Not found", { status: 404 });
+  if (key.startsWith("private-premium/") || key === "private-premium") {
+    return new Response("Forbidden: Premium files require authenticated device token", { status: 403 });
+  }
 
   // 1) Try R2 first if configured
   if (env.JAECOO_R2) {

@@ -41,6 +41,7 @@ enum class MainTab {
     M3U,
     YOUTUBE,
     RADIO,
+    PREMIUM,
     UPDATE
 }
 
@@ -135,6 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val authManager = app.smartTubeAuthManager
     private val appUpdater = app.appUpdater
     private val dhizukuAppManager = app.dhizukuAppManager
+    private val premiumManager = app.premiumManager
     private val wifiControlManager = app.wifiControlManager
     private val serviceCenterManager = app.serviceCenterManager
     private val webRemoteServer = app.webRemoteServer
@@ -148,6 +150,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val wifiUiState = wifiControlManager.uiState
     val serviceCenterUi = serviceCenterManager.uiState
     val webRemoteStatus = webRemoteServer.status
+    val premiumUiState = premiumManager.uiState
     val offlineVideos = offlineVideoManager.offlineVideos
     val offlineDownloads = offlineVideoManager.activeDownloads
     val offlineStorageInfo = offlineVideoManager.storageInfo
@@ -373,6 +376,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (tab == MainTab.YOUTUBE && !hasLoadedInitialYouTube) {
             hasLoadedInitialYouTube = true
             selectYouTubeFeedTab(YouTubeFeedTab.HOME)
+        }
+        if (tab == MainTab.PREMIUM) {
+            premiumManager.refreshInstalledStatus()
+            viewModelScope.launch {
+                if (premiumUiState.value.isLoggedIn) {
+                    premiumManager.verifySession()
+                }
+            }
         }
         if (tab == MainTab.UPDATE) {
             refreshDhizukuAndApps()
@@ -1800,5 +1811,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissWifiBanner() {
         wifiControlManager.dismissBanner()
+    }
+
+    // --- Premium & JaecooGMaps Delivery Actions ---
+
+    fun loginPremium(email: String, password: String) {
+        viewModelScope.launch {
+            premiumManager.login(email, password)
+        }
+    }
+
+    fun verifyPremiumSession() {
+        viewModelScope.launch {
+            premiumManager.verifySession()
+        }
+    }
+
+    fun requestPremiumPasswordReset(email: String) {
+        viewModelScope.launch {
+            premiumManager.requestPasswordReset(email)
+        }
+    }
+
+    fun confirmPremiumPasswordReset(email: String, code: String, newPassword: String) {
+        viewModelScope.launch {
+            premiumManager.confirmPasswordReset(email, code, newPassword)
+        }
+    }
+
+    fun downloadAndInstallGmaps() {
+        viewModelScope.launch {
+            premiumManager.downloadAndInstallGmaps()
+        }
+    }
+
+    fun openInstalledGmaps() {
+        premiumManager.openInstalledGmaps()
+    }
+
+    fun updatePremiumServerUrl(url: String) {
+        premiumManager.updateServerUrl(url)
+    }
+
+    fun logoutPremium() {
+        premiumManager.logout()
+    }
+
+    fun refreshPremiumInstalled() {
+        premiumManager.refreshInstalledStatus()
+    }
+
+    fun dismissPremiumBanner() {
+        premiumManager.clearBanner()
     }
 }

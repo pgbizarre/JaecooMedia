@@ -45,3 +45,43 @@ CREATE TABLE IF NOT EXISTS donations (
 CREATE INDEX IF NOT EXISTS idx_logs_day ON event_logs(day DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_daily_ym ON daily_stats(year, month, day);
 CREATE INDEX IF NOT EXISTS idx_donations_day ON donations(day DESC, id DESC);
+
+-- Premium Users (1 Account = 1 Device License for JaecooGMaps)
+CREATE TABLE IF NOT EXISTS premium_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  display_name TEXT NOT NULL DEFAULT '',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  expires_at TEXT,
+  bound_device_id TEXT,
+  bound_device_label TEXT NOT NULL DEFAULT '',
+  bound_at TEXT,
+  reset_code_hash TEXT,
+  reset_code_hint TEXT,
+  reset_expires_at TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  last_login_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS premium_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  device_id TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS premium_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  gmaps_apk_key TEXT NOT NULL DEFAULT '',
+  gmaps_version_name TEXT NOT NULL DEFAULT '',
+  gmaps_version_code INTEGER NOT NULL DEFAULT 0,
+  gmaps_size_bytes INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_premium_users_email ON premium_users(email);
+CREATE INDEX IF NOT EXISTS idx_premium_sessions_user ON premium_sessions(user_id);

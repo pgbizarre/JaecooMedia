@@ -8,6 +8,7 @@ import {
   showToast
 } from "./store.js";
 import { initAnalyticsDashboard, refreshAnalytics } from "./analytics.js";
+import { initPremiumAdmin, refreshPremiumAdmin } from "./premium-admin.js";
 import { translateTextsBatch } from "./i18n.js";
 
 initThemeToggle();
@@ -418,6 +419,9 @@ function bindTabs() {
       }
       if (target === "dashboard") {
         refreshAnalytics();
+      }
+      if (target === "premium") {
+        refreshPremiumAdmin();
       }
     });
   });
@@ -3308,6 +3312,7 @@ async function tryLogin(token) {
     analyticsStarted = true;
     initAnalyticsDashboard(() => adminToken);
   }
+  initPremiumAdmin(() => adminToken);
 }
 
 async function main() {

@@ -1,0 +1,26 @@
+{
+  "manifest_version": 2,
+  "name": "JaecooGMaps Remote Helper",
+  "version": "1.0.0",
+  "description": "Allows mobile remote text input on Google Sign-In and Google Maps inside JaecooGMaps.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "jaecoo-gmaps-remote@jaecoo.com"
+    }
+  },
+  "permissions": [
+    "geckoViewAddons",
+    "nativeMessaging",
+    "nativeMessagingFromContent"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.google.com/*",
+        "https://google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

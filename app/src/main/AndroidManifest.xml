@@ -27,6 +27,14 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <permission
+        android:name="com.jaecoo.permission.PREMIUM_BRIDGE"
+        android:protectionLevel="signature" />
+
+    <queries>
+        <package android:name="com.jaecoo.gmaps" />
+    </queries>
+
     <application
         android:name=".JaecooMediaApp"
         android:allowBackup="true"
@@ -79,6 +87,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <provider
+            android:name=".premium.PremiumBridgeProvider"
+            android:authorities="com.jaecoo.media.premium.bridge"
+            android:exported="true"
+            android:permission="com.jaecoo.permission.PREMIUM_BRIDGE" />
 
         <receiver
             android:name=".data.InstallResultReceiver"

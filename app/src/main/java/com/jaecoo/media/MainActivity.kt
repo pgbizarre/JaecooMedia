@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +80,7 @@ import com.jaecoo.media.ui.MainTab
 import com.jaecoo.media.ui.MainViewModel
 import com.jaecoo.media.ui.components.VideoPlayerSection
 import com.jaecoo.media.ui.screens.M3uScreen
+import com.jaecoo.media.ui.screens.PremiumScreen
 import com.jaecoo.media.ui.screens.RadioScreen
 import com.jaecoo.media.ui.screens.UpdateScreen
 import com.jaecoo.media.ui.screens.WebRemoteSection
@@ -86,6 +88,7 @@ import com.jaecoo.media.ui.screens.YouTubeScreen
 import com.jaecoo.media.ui.theme.AccentCyan
 import com.jaecoo.media.ui.theme.BgDark
 import com.jaecoo.media.ui.theme.BorderSubtle
+import com.jaecoo.media.ui.theme.FavoriteGold
 import com.jaecoo.media.ui.theme.JaecooMediaTheme
 import com.jaecoo.media.ui.theme.LocalBaseDensity
 import com.jaecoo.media.ui.theme.SurfaceDark
@@ -190,6 +193,7 @@ private fun MainActivity.JaecooMediaRoot(
     val appManagerUi by viewModel.appManagerUi.collectAsState()
     val managedApps by viewModel.filteredManagedApps.collectAsState()
     val webRemoteStatus by viewModel.webRemoteStatus.collectAsState()
+    val premiumUiState by viewModel.premiumUiState.collectAsState()
     val channels by viewModel.filteredChannels.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val radioUi by viewModel.radioUi.collectAsState()
@@ -388,6 +392,14 @@ private fun MainActivity.JaecooMediaRoot(
                     onClick = { viewModel.selectTab(MainTab.RADIO) },
                     modifier = Modifier.weight(1f)
                 )
+                TopNavTabButton(
+                    label = "Premium",
+                    icon = Icons.Default.WorkspacePremium,
+                    selected = selectedTab == MainTab.PREMIUM,
+                    accentColor = FavoriteGold,
+                    onClick = { viewModel.selectTab(MainTab.PREMIUM) },
+                    modifier = Modifier.weight(1f)
+                )
                 TopRemoteIconButton(
                     active = webRemoteStatus.isRunning,
                     selected = showRemoteDialog,
@@ -563,6 +575,21 @@ private fun MainActivity.JaecooMediaRoot(
                         onPlayStation = viewModel::playRadioStation,
                         onRefreshStations = viewModel::refreshRadioStations,
                         onDismissBanner = viewModel::dismissRadioBanner
+                    )
+                }
+                MainTab.PREMIUM -> {
+                    PremiumScreen(
+                        uiState = premiumUiState,
+                        onLogin = viewModel::loginPremium,
+                        onVerifySession = viewModel::verifyPremiumSession,
+                        onRequestPasswordReset = viewModel::requestPremiumPasswordReset,
+                        onConfirmPasswordReset = viewModel::confirmPremiumPasswordReset,
+                        onDownloadGmaps = viewModel::downloadAndInstallGmaps,
+                        onOpenGmaps = viewModel::openInstalledGmaps,
+                        onUpdateServerUrl = viewModel::updatePremiumServerUrl,
+                        onLogout = viewModel::logoutPremium,
+                        onRefreshInstalled = viewModel::refreshPremiumInstalled,
+                        onClearBanner = viewModel::dismissPremiumBanner
                     )
                 }
                 MainTab.UPDATE -> {

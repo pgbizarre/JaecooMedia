@@ -72,6 +72,7 @@
         <button class="admin-nav-btn" data-panel="faq">🎯 จัดการ Tips</button>
         <button class="admin-nav-btn" data-panel="goodies">⚡ ของดีบอกต่อ</button>
         <button class="admin-nav-btn" data-panel="releases">📦 ไฟล์ Install &amp; สลับเวอร์ชัน</button>
+        <button class="admin-nav-btn" data-panel="premium" style="color:#fde68a;">👑 Premium &amp; GMaps APK</button>
         <button class="admin-nav-btn" data-panel="backup">⚙️ Export / Import Config</button>
         <hr style="border:none;border-top:1px solid var(--border);margin:5px 0;" />
         <button id="logoutBtn" class="admin-nav-btn" style="color:#fda4af;">🚪 ออกจากระบบ</button>
@@ -782,6 +783,101 @@
               </thead>
               <tbody id="releasesTableBody"></tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- Panel: Premium Users & Private JaecooGMaps APK -->
+        <div id="panel-premium" class="admin-tab-panel" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 style="font-size:17px;">👑 จัดการสมาชิก Premium &amp; ไฟล์ JaecooGMaps (Private R2)</h2>
+              <p style="color:var(--muted);font-size:11.5px;">
+                สร้างบัญชีลูกค้าหลังโอน PromptPay • จำกัด 1 บัญชี / 1 เครื่อง • ไฟล์ .apk เก็บแบบ Private ใน R2 โหลดได้เฉพาะผู้ล็อกอินเท่านั้น
+              </p>
+            </div>
+            <button id="premiumRefreshBtn" class="btn">🔄 รีเฟรชข้อมูล</button>
+          </div>
+
+          <!-- Private APK Upload Card -->
+          <div class="glass-card" style="padding:14px;margin-bottom:16px;">
+            <h3 style="font-size:14.5px;margin-bottom:8px;">📦 อัปโหลดไฟล์ JaecooGMaps.apk (เก็บแบบ Private R2)</h3>
+            <div id="premiumApkStatus" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+              กำลังตรวจสอบสถานะไฟล์ JaecooGMaps บน R2...
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">
+              <div class="field" style="margin:0;">
+                <label>Version Name (เช่น 1.3.0)</label>
+                <input id="premiumApkVerName" class="input" placeholder="1.3.0" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Version Code (เช่น 6)</label>
+                <input id="premiumApkVerCode" class="input" type="number" placeholder="6" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>เลือกไฟล์ JaecooGMaps (.apk)</label>
+                <input id="premiumApkFileInput" class="input" type="file" accept=".apk" />
+              </div>
+            </div>
+            <div id="premiumUploadProgressWrap" style="display:none;margin-bottom:10px;">
+              <div style="height:8px;border-radius:999px;background:#1e293b;overflow:hidden;">
+                <div id="premiumUploadProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#22d3ee,#10b981);"></div>
+              </div>
+              <div id="premiumUploadProgressText" style="font-size:11px;color:#22d3ee;margin-top:4px;">กำลังอัปโหลด...</div>
+            </div>
+            <button id="premiumUploadApkBtn" class="btn btn-cyan">⬆️ อัปโหลด JaecooGMaps APK ขึ้น Private R2</button>
+          </div>
+
+          <!-- Create Premium Account Card -->
+          <div class="glass-card" style="padding:14px;margin-bottom:16px;">
+            <h3 style="font-size:14.5px;margin-bottom:8px;">➕ สร้างบัญชี Premium ใหม่ (หลังลูกค้าโอน PromptPay)</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px;">
+              <div class="field" style="margin:0;">
+                <label>อีเมลลูกค้า *</label>
+                <input id="premNewEmail" class="input" type="email" placeholder="customer@email.com" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>รหัสผ่านเริ่มต้น (อย่างน้อย 6 ตัว) *</label>
+                <div style="display:flex;gap:6px;">
+                  <input id="premNewPassword" class="input" type="text" placeholder="ตั้งรหัสผ่าน" />
+                  <button id="premGenPwBtn" type="button" class="btn">🎲 สุ่ม</button>
+                </div>
+              </div>
+              <div class="field" style="margin:0;">
+                <label>ชื่อเรียก / ชื่อใน LINE</label>
+                <input id="premNewName" class="input" placeholder="เช่น คุณต้น J5" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>วันหมดอายุ (ว่าง = ตลอดชีพ)</label>
+                <input id="premNewExpires" class="input" type="date" />
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label>หมายเหตุ (สลิป PromptPay / LINE ID)</label>
+              <input id="premNewNote" class="input" placeholder="เช่น โอน PromptPay 15/12/2026 เวลา 14:30" />
+            </div>
+            <button id="premCreateUserBtn" class="btn btn-mint">✅ สร้างบัญชี Premium</button>
+          </div>
+
+          <!-- Users List Table -->
+          <div class="glass-card" style="padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+              <h3 style="font-size:14.5px;margin:0;">👥 รายชื่อลูกค้า Premium (<span id="premUserCount">0</span>)</h3>
+              <input id="premSearchInput" class="input" style="max-width:260px;" placeholder="🔍 ค้นหาอีเมล / ชื่อ / หมายเหตุ..." />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>อีเมล / ชื่อ</th>
+                    <th>สถานะ &amp; วันหมดอายุ</th>
+                    <th>เครื่องที่ผูก (1 Device)</th>
+                    <th>หมายเหตุ &amp; OTP</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="premUsersTbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 

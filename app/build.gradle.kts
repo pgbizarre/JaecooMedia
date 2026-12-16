@@ -14,8 +14,12 @@ android {
         applicationId = "com.jaecoo.media"
         minSdk = 26
         targetSdk = 35
-        versionCode = 67
-        versionName = "3.7.26"
+        versionCode = 68
+        versionName = "3.7.27"
+
+        val premiumBaseUrl = (project.findProperty("PREMIUM_BASE_URL") as? String)
+            ?: "https://jaecoo-studio-portal.pages.dev"
+        buildConfigField("String", "PREMIUM_BASE_URL", "\"$premiumBaseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
