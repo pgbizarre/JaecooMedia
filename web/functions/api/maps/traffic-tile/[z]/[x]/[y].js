@@ -1,4 +1,4 @@
-import { authenticatePremiumSession, requireDb } from "../../../_premium.js";
+import { authenticatePremiumSession, requireDb } from "../../../../_premium.js";
 
 // Transparent 1x1 PNG fallback when TOMTOM_API_KEY is not configured yet
 const TRANSPARENT_PNG = Uint8Array.from([
