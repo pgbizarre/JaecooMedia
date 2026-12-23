@@ -23,22 +23,31 @@ function translateOsrmManeuver(type = "", modifier = "", roadName = "") {
   return `${action}${road}`;
 }
 
-async function routeViaOrs(fromLat, fromLon, toLat, toLon, apiKey) {
+async function routeViaOrs(fromLat, fromLon, toLat, toLon, apiKey, avoidTolls, avoidFerries) {
   if (!apiKey) return null;
+  const avoidFeatures = [];
+  if (avoidTolls) avoidFeatures.push("tollways");
+  if (avoidFerries) avoidFeatures.push("ferries");
+
+  const payload = {
+    coordinates: [
+      [fromLon, fromLat],
+      [toLon, toLat]
+    ],
+    instructions: true,
+    language: "en"
+  };
+  if (avoidFeatures.length > 0) {
+    payload.options = { avoid_features: avoidFeatures };
+  }
+
   const res = await fetch("https://api.openrouteservice.org/v2/directions/driving-car/geojson", {
     method: "POST",
     headers: {
       Authorization: apiKey,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-      coordinates: [
-        [fromLon, fromLat],
-        [toLon, toLat]
-      ],
-      instructions: true,
-      language: "en"
-    })
+    body: JSON.stringify(payload)
   });
   if (!res.ok) return null;
   const data = await res.json().catch(() => null);
@@ -71,12 +80,17 @@ async function routeViaOrs(fromLat, fromLon, toLat, toLon, apiKey) {
   };
 }
 
-async function routeViaOsrm(fromLat, fromLon, toLat, toLon) {
+async function routeViaOsrm(fromLat, fromLon, toLat, toLon, avoidTolls, avoidFerries) {
+  const excludes = [];
+  if (avoidTolls) excludes.push("toll");
+  if (avoidFerries) excludes.push("ferry");
+  const excludeParam = excludes.length > 0 ? `&exclude=${excludes.join(",")}` : "";
+
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
-    `${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson&steps=true`;
+    `${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson&steps=true${excludeParam}`;
   const res = await fetch(url, {
-    headers: { "User-Agent": "JaecooGMaps/1.4" }
+    headers: { "User-Agent": "JaecooGMaps/1.5" }
   });
   if (!res.ok) return null;
   const data = await res.json().catch(() => null);
@@ -124,6 +138,8 @@ export async function onRequestGet(context) {
   const fromLon = Number(url.searchParams.get("fromLon"));
   const toLat = Number(url.searchParams.get("toLat"));
   const toLon = Number(url.searchParams.get("toLon"));
+  const avoidTolls = url.searchParams.get("avoidTolls") === "1";
+  const avoidFerries = url.searchParams.get("avoidFerries") === "1";
 
   if (
     !Number.isFinite(fromLat) ||
@@ -134,9 +150,16 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, error: "พิกัดต้นทางหรือปลายทางไม่ถูกต้อง" }, 400);
   }
 
-  let route = await routeViaOsrm(fromLat, fromLon, toLat, toLon).catch(() => null);
+  // Prefer ORS when avoidance flags are set (ORS respects tollways/ferries accurately), fallback to OSRM
+  let route = null;
+  if ((avoidTolls || avoidFerries) && env.ORS_API_KEY) {
+    route = await routeViaOrs(fromLat, fromLon, toLat, toLon, env.ORS_API_KEY, avoidTolls, avoidFerries).catch(() => null);
+  }
+  if (!route) {
+    route = await routeViaOsrm(fromLat, fromLon, toLat, toLon, avoidTolls, avoidFerries).catch(() => null);
+  }
   if (!route && env.ORS_API_KEY) {
-    route = await routeViaOrs(fromLat, fromLon, toLat, toLon, env.ORS_API_KEY).catch(() => null);
+    route = await routeViaOrs(fromLat, fromLon, toLat, toLon, env.ORS_API_KEY, avoidTolls, avoidFerries).catch(() => null);
   }
 
   if (!route) {

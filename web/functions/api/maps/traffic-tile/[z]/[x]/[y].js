@@ -1,6 +1,6 @@
 import { authenticatePremiumSession, requireDb } from "../../../../_premium.js";
 
-// Transparent 1x1 PNG fallback when TOMTOM_API_KEY is not configured yet
+// Transparent 1x1 PNG fallback when TOMTOM_API_KEY is missing or upstream fails
 const TRANSPARENT_PNG = Uint8Array.from([
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0,
   0, 31, 21, 196, 137, 0, 0, 0, 11, 73, 68, 65, 84, 120, 156, 99, 96, 0, 2, 0, 0, 5, 0, 1, 13, 10,
@@ -29,31 +29,39 @@ export async function onRequestGet(context) {
       status: 200,
       headers: {
         "Content-Type": "image/png",
-        "Cache-Control": "public, max-age=300"
+        "Cache-Control": "public, max-age=300",
+        "X-Traffic-Status": "missing-key"
       }
     });
   }
 
-  const upstreamUrl =
-    `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${z}/${x}/${y}.png` +
-    `?key=${encodeURIComponent(env.TOMTOM_API_KEY)}&tileSize=256&thickness=8`;
+  const key = encodeURIComponent(env.TOMTOM_API_KEY);
+  const candidates = [
+    `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/${z}/${x}/${y}.png?key=${key}&tileSize=256&thickness=10`,
+    `https://api.tomtom.com/maps/orbis/traffic/tile/flow/${z}/${x}/${y}.png?apiVersion=1&key=${key}&style=relative0&tileSize=256`
+  ];
 
-  const upstream = await fetch(upstreamUrl, {
-    cf: { cacheTtl: 90, cacheEverything: true }
+  let lastStatus = 0;
+  for (const upstreamUrl of candidates) {
+    const upstream = await fetch(upstreamUrl, {
+      headers: { "User-Agent": "JaecooGMaps/1.5" }
+    }).catch(() => null);
+    if (upstream && upstream.ok) {
+      const headers = new Headers();
+      headers.set("Content-Type", upstream.headers.get("Content-Type") || "image/png");
+      headers.set("Cache-Control", "public, max-age=90");
+      headers.set("X-Traffic-Status", "ok");
+      return new Response(upstream.body, { status: 200, headers });
+    }
+    if (upstream) lastStatus = upstream.status;
+  }
+
+  return new Response(TRANSPARENT_PNG, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "no-store",
+      "X-Traffic-Status": `upstream-${lastStatus || "err"}`
+    }
   });
-
-  if (!upstream.ok) {
-    return new Response(TRANSPARENT_PNG, {
-      status: 200,
-      headers: {
-        "Content-Type": "image/png",
-        "Cache-Control": "no-store"
-      }
-    });
-  }
-
-  const headers = new Headers();
-  headers.set("Content-Type", upstream.headers.get("Content-Type") || "image/png");
-  headers.set("Cache-Control", "public, max-age=90");
-  return new Response(upstream.body, { status: 200, headers });
 }

@@ -29,13 +29,40 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function detectCategoryTag(query) {
+  const q = String(query || "").toLowerCase();
+  if (q.includes("ev") || q.includes("ชาร์จ")) {
+    return { osmFilter: '["amenity"="charging_station"]', photonQ: "EV charging station", longdoTag: "ev" };
+  }
+  if (q.includes("ปั๊ม") || q.includes("น้ำมัน") || q.includes("gas") || q.includes("fuel")) {
+    return { osmFilter: '["amenity"="fuel"]', photonQ: "gas station", longdoTag: "gas" };
+  }
+  if (q.includes("อาหาร") || q.includes("restaurant")) {
+    return { osmFilter: '["amenity"="restaurant"]', photonQ: "restaurant", longdoTag: "restaurant" };
+  }
+  if (q.includes("คาเฟ่") || q.includes("กาแฟ") || q.includes("cafe") || q.includes("coffee")) {
+    return { osmFilter: '["amenity"="cafe"]', photonQ: "cafe", longdoTag: "cafe" };
+  }
+  if (q.includes("จอดรถ") || q.includes("parking")) {
+    return { osmFilter: '["amenity"="parking"]', photonQ: "parking", longdoTag: "parking" };
+  }
+  if (q.includes("โรงพยาบาล") || q.includes("hospital")) {
+    return { osmFilter: '["amenity"="hospital"]', photonQ: "hospital", longdoTag: "hospital" };
+  }
+  if (q.includes("ห้าง") || q.includes("mall") || q.includes("shopping") || q.includes("เซ็นทรัล")) {
+    return { osmFilter: '["shop"="mall"]', photonQ: "shopping mall", longdoTag: "mall" };
+  }
+  return null;
+}
+
 async function searchLongdo(query, lat, lon, apiKey) {
   if (!apiKey) return [];
   const params = new URLSearchParams({
     keyword: query,
     key: apiKey,
-    limit: "15",
-    locale: "th"
+    limit: "25",
+    locale: "th",
+    span: "25km"
   });
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
     params.set("lat", String(lat));
@@ -43,7 +70,7 @@ async function searchLongdo(query, lat, lon, apiKey) {
   }
   const url = `https://search.longdo.com/mapsearch/json/search?${params.toString()}`;
   const res = await fetch(url, {
-    headers: { "User-Agent": "JaecooGMaps/1.4" }
+    headers: { "User-Agent": "JaecooGMaps/1.5" }
   });
   if (!res.ok) return [];
   const data = await res.json().catch(() => null);
@@ -65,10 +92,47 @@ async function searchLongdo(query, lat, lon, apiKey) {
     .filter(Boolean);
 }
 
+async function searchOverpassCategory(osmFilter, lat, lon) {
+  if (!osmFilter || !Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+  const ql = `[out:json][timeout:6];(node${osmFilter}(around:12000,${lat},${lon});way${osmFilter}(around:12000,${lat},${lon}););out center 25;`;
+  const res = await fetch("https://overpass-api.de/api/interpreter", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "JaecooGMaps/1.5"
+    },
+    body: `data=${encodeURIComponent(ql)}`
+  });
+  if (!res.ok) return [];
+  const data = await res.json().catch(() => null);
+  const elems = Array.isArray(data?.elements) ? data.elements : [];
+  return elems
+    .map((el) => {
+      const pLat = Number(el.lat ?? el.center?.lat);
+      const pLon = Number(el.lon ?? el.center?.lon);
+      if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return null;
+      const tags = el.tags || {};
+      const name = String(tags["name:th"] || tags.name || tags.brand || tags.operator || "").trim();
+      if (!name) return null;
+      const addr = [tags.operator, tags["addr:street"], tags["addr:subdistrict"], tags["addr:district"]]
+        .filter(Boolean)
+        .join(" • ");
+      return {
+        name,
+        address: addr,
+        lat: pLat,
+        lon: pLon,
+        source: "osm-poi",
+        category: String(tags.amenity || tags.shop || "").trim()
+      };
+    })
+    .filter(Boolean);
+}
+
 async function searchPhoton(query, lat, lon) {
   const params = new URLSearchParams({
     q: query,
-    limit: "12"
+    limit: "15"
   });
   if (Number.isFinite(lat) && Number.isFinite(lon)) {
     params.set("lat", String(lat));
@@ -76,7 +140,7 @@ async function searchPhoton(query, lat, lon) {
   }
   const url = `https://photon.komoot.io/api/?${params.toString()}`;
   const res = await fetch(url, {
-    headers: { "User-Agent": "JaecooGMaps/1.4" }
+    headers: { "User-Agent": "JaecooGMaps/1.5" }
   });
   if (!res.ok) return [];
   const data = await res.json().catch(() => null);
@@ -118,7 +182,10 @@ function deduplicatePlaces(list, refLat, refLon) {
       out.push({ ...item, distanceMeters });
     }
   }
-  return out.slice(0, 20);
+  if (Number.isFinite(refLat) && Number.isFinite(refLon)) {
+    out.sort((a, b) => (a.distanceMeters ?? 9999999) - (b.distanceMeters ?? 9999999));
+  }
+  return out.slice(0, 30);
 }
 
 export async function onRequestGet(context) {
@@ -142,10 +209,9 @@ export async function onRequestGet(context) {
   const lat = latRaw !== null && latRaw !== "" ? Number(latRaw) : NaN;
   const lon = lonRaw !== null && lonRaw !== "" ? Number(lonRaw) : NaN;
 
-  // Bucket coordinates to ~1km for better D1 cache hit rate
   const latBucket = Number.isFinite(lat) ? lat.toFixed(2) : "none";
   const lonBucket = Number.isFinite(lon) ? lon.toFixed(2) : "none";
-  const cacheKey = await sha256Hex(`search:v1:${q.toLowerCase()}:${latBucket}:${lonBucket}`);
+  const cacheKey = await sha256Hex(`search:v2:${q.toLowerCase()}:${latBucket}:${lonBucket}`);
 
   const db = env.JAECOO_DB;
   await ensureMapsCacheTable(db);
@@ -160,12 +226,21 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: true, cached: true, results: parsed });
   }
 
-  const [longdoResults, photonResults] = await Promise.all([
+  const catInfo = detectCategoryTag(q);
+  const tasks = [
     searchLongdo(q, lat, lon, env.LONGDO_API_KEY).catch(() => []),
     searchPhoton(q, lat, lon).catch(() => [])
-  ]);
+  ];
+  if (catInfo) {
+    tasks.push(searchOverpassCategory(catInfo.osmFilter, lat, lon).catch(() => []));
+    if (catInfo.photonQ) {
+      tasks.push(searchPhoton(catInfo.photonQ, lat, lon).catch(() => []));
+    }
+  }
 
-  const combined = deduplicatePlaces([...longdoResults, ...photonResults], lat, lon);
+  const settled = await Promise.all(tasks);
+  const merged = settled.flat();
+  const combined = deduplicatePlaces(merged, lat, lon);
 
   if (combined.length > 0) {
     const now = new Date().toISOString();
