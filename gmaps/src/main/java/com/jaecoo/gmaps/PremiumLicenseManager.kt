@@ -142,6 +142,13 @@ class PremiumLicenseManager(private val context: Context) {
         _ui.update { it.copy(serverUrl = normalized, statusMessage = "บันทึก Server URL แล้ว", errorMessage = null) }
     }
 
+    fun getAuthCredentials(): Triple<String, String, String> {
+        val serverUrl = normalizeUrl(prefs.getString(KEY_SERVER_URL, BuildConfig.PREMIUM_BASE_URL).orEmpty())
+        val token = prefs.getString(KEY_TOKEN, "").orEmpty()
+        val deviceId = resolveDeviceId()
+        return Triple(serverUrl, token, deviceId)
+    }
+
     suspend fun verifyOnStartup(): Boolean = withContext(Dispatchers.IO) {
         syncFromJaecooMediaBridge()
         val deviceId = resolveDeviceId()

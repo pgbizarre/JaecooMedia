@@ -85,3 +85,11 @@ CREATE TABLE IF NOT EXISTS premium_config (
 
 CREATE INDEX IF NOT EXISTS idx_premium_users_email ON premium_users(email);
 CREATE INDEX IF NOT EXISTS idx_premium_sessions_user ON premium_sessions(user_id);
+
+-- Cached Place Search results to minimize external API quota (Longdo / Photon)
+CREATE TABLE IF NOT EXISTS maps_cache (
+  cache_key TEXT PRIMARY KEY,
+  payload_json TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

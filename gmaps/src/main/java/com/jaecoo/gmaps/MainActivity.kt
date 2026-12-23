@@ -87,10 +87,17 @@ import com.jaecoo.gmaps.music.PopupMusicService
 import com.jaecoo.gmaps.music.SmartTubeAuthManager
 import com.jaecoo.gmaps.music.YouTubeMusicRepository
 import com.jaecoo.gmaps.music.YouTubeMusicSheet
+import com.jaecoo.gmaps.nav.AppDisplayMode
+import com.jaecoo.gmaps.nav.MapLibreMapScreen
+import com.jaecoo.gmaps.nav.MapLibreNavController
+import com.jaecoo.gmaps.nav.MapsApiClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate
 import org.mozilla.geckoview.GeckoView
@@ -98,8 +105,13 @@ import org.mozilla.geckoview.GeckoView
 class MainActivity : ComponentActivity() {
 
     private lateinit var controller: GeckoMapsController
+    private lateinit var mapsApiClient: MapsApiClient
+    private lateinit var navController: MapLibreNavController
     private lateinit var remoteServer: MapsRemoteServer
     private var pendingGeckoAndroidPermCallback: PermissionDelegate.Callback? = null
+
+    private val _displayMode = MutableStateFlow(AppDisplayMode.MAPLIBRE)
+    private val displayModeFlow: StateFlow<AppDisplayMode> = _displayMode.asStateFlow()
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tvLoginJob: Job? = null
@@ -112,6 +124,9 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         controller.onLocationPermissionResult()
+        if (controller.checkLocationPermission()) {
+            navController.onPermissionGranted()
+        }
     }
 
     private val genericPermissionLauncher = registerForActivityResult(
@@ -148,9 +163,16 @@ class MainActivity : ComponentActivity() {
             }
         )
 
+        mapsApiClient = MapsApiClient(appInstance.premiumLicenseManager)
+        navController = MapLibreNavController(applicationContext, mapsApiClient)
+
         remoteServer = MapsRemoteServer(
             context = applicationContext,
             controller = controller,
+            navController = navController,
+            mapsApiClient = mapsApiClient,
+            displayModeFlow = displayModeFlow,
+            onSwitchDisplayMode = { mode -> switchDisplayMode(mode) },
             authManager = appInstance.authManager,
             musicRepository = appInstance.musicRepository,
             musicPlayer = appInstance.musicPlayerManager,
@@ -216,8 +238,12 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 } else {
+                    val activeDisplayMode by displayModeFlow.collectAsState()
                     JaecooGMapsScreen(
                         controller = controller,
+                        navController = navController,
+                        displayMode = activeDisplayMode,
+                        onSwitchDisplayMode = { mode -> switchDisplayMode(mode) },
                         remoteServer = remoteServer,
                         authManager = appInstance.authManager,
                         musicRepository = appInstance.musicRepository,
@@ -298,10 +324,20 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    private fun switchDisplayMode(mode: AppDisplayMode) {
+        _displayMode.value = mode
+        when (mode) {
+            AppDisplayMode.MAPLIBRE -> Unit
+            AppDisplayMode.GOOGLE_WEB -> controller.loadMapsOnMain()
+            AppDisplayMode.BROWSER -> controller.openBrowserHomeOnMain()
+        }
+    }
+
     override fun onDestroy() {
         pendingGeckoAndroidPermCallback?.reject()
         pendingGeckoAndroidPermCallback = null
         remoteServer.stop()
+        navController.release()
         controller.release()
         super.onDestroy()
     }
@@ -319,6 +355,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun JaecooGMapsScreen(
     controller: GeckoMapsController,
+    navController: MapLibreNavController,
+    displayMode: AppDisplayMode,
+    onSwitchDisplayMode: (AppDisplayMode) -> Unit,
     remoteServer: MapsRemoteServer,
     authManager: SmartTubeAuthManager,
     musicRepository: YouTubeMusicRepository,
@@ -449,53 +488,71 @@ private fun JaecooGMapsScreen(
 
                             Spacer(Modifier.width(2.dp))
 
-                            OutlinedButton(
-                                onClick = { controller.goBack() },
-                                enabled = ui.canGoBack,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
-                            }
+                            if (displayMode != AppDisplayMode.MAPLIBRE) {
+                                OutlinedButton(
+                                    onClick = { controller.goBack() },
+                                    enabled = ui.canGoBack,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
+                                }
 
-                            OutlinedButton(
-                                onClick = { controller.goForward() },
-                                enabled = ui.canGoForward,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", modifier = Modifier.size(18.dp))
-                            }
+                                OutlinedButton(
+                                    onClick = { controller.goForward() },
+                                    enabled = ui.canGoForward,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", modifier = Modifier.size(18.dp))
+                                }
 
-                            OutlinedButton(
-                                onClick = { controller.reload() },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Reload", modifier = Modifier.size(18.dp))
+                                OutlinedButton(
+                                    onClick = { controller.reload() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Reload", modifier = Modifier.size(18.dp))
+                                }
                             }
 
                             FilledTonalButton(
                                 onClick = {
                                     showMusicSheet = false
-                                    controller.loadMaps()
+                                    onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
                                 },
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (ui.browserMode == BrowserMode.MAPS) mint.copy(alpha = 0.28f) else Color(0xFF1E293B),
-                                    contentColor = if (ui.browserMode == BrowserMode.MAPS) mint else Color(0xFFCBD5E1)
+                                    containerColor = if (displayMode == AppDisplayMode.MAPLIBRE) mint.copy(alpha = 0.28f) else Color(0xFF1E293B),
+                                    contentColor = if (displayMode == AppDisplayMode.MAPLIBRE) mint else Color(0xFFCBD5E1)
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Maps", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Text("แผนที่หลัก", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
                                 onClick = {
                                     showMusicSheet = false
-                                    controller.openBrowserHome()
+                                    onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB)
                                 },
                                 colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (ui.browserMode == BrowserMode.BROWSER) cyan.copy(alpha = 0.28f) else Color(0xFF1E293B),
-                                    contentColor = if (ui.browserMode == BrowserMode.BROWSER) cyan else Color(0xFFCBD5E1)
+                                    containerColor = if (displayMode == AppDisplayMode.GOOGLE_WEB) amber.copy(alpha = 0.28f) else Color(0xFF1E293B),
+                                    contentColor = if (displayMode == AppDisplayMode.GOOGLE_WEB) amber else Color(0xFFCBD5E1)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Google Maps", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                            }
+
+                            FilledTonalButton(
+                                onClick = {
+                                    showMusicSheet = false
+                                    onSwitchDisplayMode(AppDisplayMode.BROWSER)
+                                },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = if (displayMode == AppDisplayMode.BROWSER) cyan.copy(alpha = 0.28f) else Color(0xFF1E293B),
+                                    contentColor = if (displayMode == AppDisplayMode.BROWSER) cyan else Color(0xFFCBD5E1)
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
@@ -538,6 +595,7 @@ private fun JaecooGMapsScreen(
                             FilledTonalButton(
                                 onClick = {
                                     showMusicSheet = false
+                                    onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB)
                                     controller.loadGoogleLogin()
                                 },
                                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -609,7 +667,7 @@ private fun JaecooGMapsScreen(
                             }
                         }
 
-                        if (ui.browserMode == BrowserMode.BROWSER) {
+                        if (displayMode == AppDisplayMode.BROWSER) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -709,7 +767,7 @@ private fun JaecooGMapsScreen(
                             }
                         }
 
-                        if (ui.isLoading) {
+                        if (displayMode != AppDisplayMode.MAPLIBRE && ui.isLoading) {
                             LinearProgressIndicator(
                                 progress = { (ui.progress / 100f).coerceIn(0f, 1f) },
                                 modifier = Modifier
@@ -727,15 +785,55 @@ private fun JaecooGMapsScreen(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            GeckoView(ctx).apply {
-                                keepScreenOn = true
-                                setSession(controller.session)
+                    if (displayMode == AppDisplayMode.MAPLIBRE) {
+                        MapLibreMapScreen(
+                            navController = navController,
+                            onFallbackGoogleSearch = { query ->
+                                onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB)
+                                if (query.isNotBlank()) {
+                                    controller.openPlaceOrLinkOnMain(query, navigate = false)
+                                }
+                            }
+                        )
+                    } else {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                GeckoView(ctx).apply {
+                                    keepScreenOn = true
+                                    setSession(controller.session)
+                                }
+                            }
+                        )
+
+                        val parsedGoogle = remember(ui.currentUrl) {
+                            MapsApiClient.parseGoogleMapsCoordinates(ui.currentUrl)
+                        }
+                        if (displayMode == AppDisplayMode.GOOGLE_WEB && parsedGoogle != null) {
+                            Button(
+                                onClick = {
+                                    navController.routeToCoordinates(
+                                        parsedGoogle.lat,
+                                        parsedGoogle.lon,
+                                        parsedGoogle.label
+                                    )
+                                    onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 18.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = mint, contentColor = Color(0xFF032016)),
+                                shape = RoundedCornerShape(999.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = "🚗 นำทางด้วยแผนที่ลื่น (${parsedGoogle.label})",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                )
                             }
                         }
-                    )
+                    }
 
                     if (showMusicSheet) {
                         YouTubeMusicSheet(

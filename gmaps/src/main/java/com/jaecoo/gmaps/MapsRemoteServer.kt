@@ -4,6 +4,9 @@ import android.content.Context
 import com.jaecoo.gmaps.music.MusicPlayerManager
 import com.jaecoo.gmaps.music.SmartTubeAuthManager
 import com.jaecoo.gmaps.music.YouTubeMusicRepository
+import com.jaecoo.gmaps.nav.AppDisplayMode
+import com.jaecoo.gmaps.nav.MapLibreNavController
+import com.jaecoo.gmaps.nav.MapsApiClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,6 +39,10 @@ data class MapsRemoteStatus(
 class MapsRemoteServer(
     private val context: Context,
     private val controller: GeckoMapsController,
+    private val navController: MapLibreNavController,
+    private val mapsApiClient: MapsApiClient,
+    private val displayModeFlow: StateFlow<AppDisplayMode>,
+    private val onSwitchDisplayMode: (AppDisplayMode) -> Unit,
     private val authManager: SmartTubeAuthManager,
     private val musicRepository: YouTubeMusicRepository,
     private val musicPlayer: MusicPlayerManager,
@@ -127,6 +134,13 @@ class MapsRemoteServer(
                         } else ""
                         writeResponse(s, 200, "application/json; charset=utf-8", buildPlaylistsJson(q).toByteArray())
                     }
+                    req.method == "GET" && path == "/api/maps/search" -> {
+                        val rawQ = req.path.substringAfter("q=", "").substringBefore('&')
+                        val q = if (rawQ.isNotBlank()) {
+                            runCatching { URLDecoder.decode(rawQ, StandardCharsets.UTF_8.name()) }.getOrDefault("")
+                        } else ""
+                        writeResponse(s, 200, "application/json; charset=utf-8", buildMapsSearchJson(q).toByteArray())
+                    }
                     req.method == "POST" && path == "/api/action" -> {
                         val respJson = handleAction(req.bodyText)
                         writeResponse(s, 200, "application/json; charset=utf-8", respJson.toByteArray())
@@ -142,9 +156,14 @@ class MapsRemoteServer(
     private fun buildStatusJson(): String {
         val ms = musicPlayer.state.value
         val auth = authManager.accountState.value
+        val nav = navController.ui.value
         return JSONObject()
             .put("ok", true)
             .put("url", controller.ui.value.currentUrl)
+            .put("displayMode", displayModeFlow.value.name)
+            .put("trafficEnabled", nav.trafficEnabled)
+            .put("isNavigating", nav.isNavigating)
+            .put("activeDestination", nav.selectedPlace?.name ?: "")
             .put("port", _status.value.port)
             .put(
                 "music",
@@ -191,19 +210,102 @@ class MapsRemoteServer(
             .toString()
     }
 
+    private fun buildMapsSearchJson(query: String): String {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            return JSONObject().put("ok", false).put("error", "กรุณาระบุคำค้นหา").toString()
+        }
+        val st = navController.ui.value
+        val res = runBlocking {
+            mapsApiClient.searchPlaces(q, st.currentLat, st.currentLon)
+        }
+        val list = res.getOrDefault(emptyList())
+        val arr = JSONArray()
+        list.forEach { p ->
+            arr.put(
+                JSONObject()
+                    .put("name", p.name)
+                    .put("address", p.address)
+                    .put("lat", p.lat)
+                    .put("lon", p.lon)
+                    .put("source", p.source)
+                    .put("distanceText", p.distanceText())
+            )
+        }
+        return JSONObject()
+            .put("ok", res.isSuccess)
+            .put("error", res.exceptionOrNull()?.message ?: "")
+            .put("results", arr)
+            .toString()
+    }
+
     private fun handleAction(bodyText: String): String {
         val json = runCatching { JSONObject(bodyText) }.getOrNull()
             ?: return JSONObject().put("ok", false).put("message", "ข้อมูลไม่ถูกต้อง").toString()
 
         val action = json.optString("action")
         return when (action) {
+            "nav_to_coords" -> {
+                val lat = json.optDouble("lat", Double.NaN)
+                val lon = json.optDouble("lon", Double.NaN)
+                val name = json.optString("name", "ปลายทาง").ifBlank { "ปลายทาง" }
+                if (lat.isNaN() || lon.isNaN()) {
+                    JSONObject().put("ok", false).put("message", "พิกัดไม่ถูกต้อง").toString()
+                } else {
+                    scope.launch(Dispatchers.Main) {
+                        onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                        navController.routeToCoordinates(lat, lon, name)
+                    }
+                    JSONObject().put("ok", true).put("message", "กำลังนำทางไปยัง \"$name\" บนแผนที่ลื่น").toString()
+                }
+            }
+            "switch_mode" -> {
+                val modeName = json.optString("mode").lowercase()
+                val target = when (modeName) {
+                    "google_web" -> AppDisplayMode.GOOGLE_WEB
+                    "browser" -> AppDisplayMode.BROWSER
+                    else -> AppDisplayMode.MAPLIBRE
+                }
+                scope.launch(Dispatchers.Main) { onSwitchDisplayMode(target) }
+                JSONObject().put("ok", true).put("message", "สลับโหมดหน้าจอบนรถแล้ว").toString()
+            }
+            "toggle_traffic" -> {
+                scope.launch(Dispatchers.Main) { navController.toggleTraffic() }
+                JSONObject().put("ok", true).put("message", "สลับการแสดงเส้นรถติด (TomTom Traffic) แล้ว").toString()
+            }
             "search" -> {
                 val q = json.optString("query").trim()
                 if (q.isEmpty()) {
                     JSONObject().put("ok", false).put("message", "กรุณาพิมพ์สถานที่ก่อน").toString()
                 } else {
-                    controller.openPlaceOrLinkOnMain(q, navigate = false)
-                    JSONObject().put("ok", true).put("message", "กำลังค้นหา \"$q\" บนจอรถ").toString()
+                    val direct = MapsApiClient.parseGoogleMapsCoordinates(q)
+                    if (direct != null) {
+                        scope.launch(Dispatchers.Main) {
+                            onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                            navController.routeToCoordinates(direct.lat, direct.lon, direct.label)
+                        }
+                        JSONObject().put("ok", true).put("message", "ส่งพิกัดเข้า MapLibre แล้ว").toString()
+                    } else if (q.startsWith("http://") || q.startsWith("https://")) {
+                        scope.launch {
+                            val resolved = mapsApiClient.resolveGoogleUrlOrText(q)
+                            if (resolved != null) {
+                                launch(Dispatchers.Main) {
+                                    onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                                    navController.routeToCoordinates(resolved.lat, resolved.lon, resolved.label)
+                                }
+                            } else {
+                                launch(Dispatchers.Main) { onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB) }
+                                controller.openPlaceOrLinkOnMain(q, navigate = false)
+                            }
+                        }
+                        JSONObject().put("ok", true).put("message", "กำลังแกะพิกัดจากลิงก์ Google Maps...").toString()
+                    } else {
+                        scope.launch(Dispatchers.Main) {
+                            onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                            navController.search(q)
+                        }
+                        JSONObject().put("ok", true).put("message", "กำลังค้นหา \"$q\" บนแผนที่รถ").toString()
+                    }
                 }
             }
             "navigate" -> {
@@ -211,8 +313,28 @@ class MapsRemoteServer(
                 if (q.isEmpty()) {
                     JSONObject().put("ok", false).put("message", "กรุณาพิมพ์จุดหมายก่อน").toString()
                 } else {
-                    controller.openPlaceOrLinkOnMain(q, navigate = true)
-                    JSONObject().put("ok", true).put("message", "กำลังเปิดเส้นทางไป \"$q\" บนจอรถ").toString()
+                    scope.launch {
+                        val resolved = mapsApiClient.resolveGoogleUrlOrText(q)
+                        if (resolved != null) {
+                            launch(Dispatchers.Main) {
+                                onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                                navController.routeToCoordinates(resolved.lat, resolved.lon, resolved.label)
+                            }
+                        } else {
+                            val st = navController.ui.value
+                            val first = mapsApiClient.searchPlaces(q, st.currentLat, st.currentLon).getOrNull()?.firstOrNull()
+                            if (first != null) {
+                                launch(Dispatchers.Main) {
+                                    onSwitchDisplayMode(AppDisplayMode.MAPLIBRE)
+                                    navController.selectAndRoute(first)
+                                }
+                            } else {
+                                launch(Dispatchers.Main) { onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB) }
+                                controller.openPlaceOrLinkOnMain(q, navigate = true)
+                            }
+                        }
+                    }
+                    JSONObject().put("ok", true).put("message", "กำลังคำนวณเส้นทางไป \"$q\" บนจอรถ").toString()
                 }
             }
             "type" -> {
@@ -230,15 +352,17 @@ class MapsRemoteServer(
                 }
             }
             "open_login" -> {
+                scope.launch(Dispatchers.Main) { onSwitchDisplayMode(AppDisplayMode.GOOGLE_WEB) }
                 controller.loadGoogleLoginOnMain()
                 JSONObject().put("ok", true).put("message", "กำลังเปิดหน้าบัญชี Google บนจอรถ").toString()
             }
             "open_maps" -> {
-                controller.loadMapsOnMain()
-                JSONObject().put("ok", true).put("message", "กำลังเปิด Google Maps บนจอรถ").toString()
+                scope.launch(Dispatchers.Main) { onSwitchDisplayMode(AppDisplayMode.MAPLIBRE) }
+                JSONObject().put("ok", true).put("message", "เปิดแผนที่หลัก MapLibre บนจอรถแล้ว").toString()
             }
             "open_browser" -> {
                 val url = json.optString("url").trim()
+                scope.launch(Dispatchers.Main) { onSwitchDisplayMode(AppDisplayMode.BROWSER) }
                 if (url.isNotEmpty()) {
                     controller.openBrowserUrlOnMain(url)
                     JSONObject().put("ok", true).put("message", "กำลังเปิดเว็บไซต์ \"$url\" บนจอรถ").toString()

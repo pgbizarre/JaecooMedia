@@ -153,21 +153,27 @@
       </div>
     </div>
 
-    <!-- 2. Search & Send Place / Link (Google Maps) -->
+    <!-- 2. Search & Send Place / Link (Longdo + OSM + Google Link) -->
     <div class="card">
-      <div class="card-title">📍 ค้นหาสถานที่ / ส่งปลายทาง Google Maps</div>
-      <div class="sub">พิมพ์ชื่อสถานที่, พิกัด หรือกด "แชร์" จากแอป Google Maps บนมือถือแล้ววางลิงก์ที่นี่</div>
+      <div class="card-title">📍 ค้นหาสถานที่ &amp; นำทางเข้า MapLibre (ลื่น 60fps)</div>
+      <div class="sub">พิมพ์ชื่อร้าน/สถานที่เพื่อดูรายการผลลัพธ์บนมือถือแล้วกดเลือกนำทาง หรือวางลิงก์แชร์จาก Google Maps</div>
       <input id="placeInput" type="text" placeholder="เช่น เซ็นทรัล เวสต์เกต หรือวางลิงก์ Google Maps" />
       <div class="row">
-        <button class="mint" onclick="sendPlace(false)">🔍 ค้นหาบนจอรถ</button>
-        <button onclick="sendPlace(true)">🧭 หาเส้นทางไปที่นี่</button>
+        <button class="mint" onclick="searchPlacesOnPhone()">🔍 ค้นหาบนมือถือ</button>
+        <button onclick="sendPlace(true)">🧭 นำทางเลย</button>
+      </div>
+      <div id="placeResults" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto;"></div>
+      <div class="row">
+        <button class="chip" onclick="quickSearch('ปั๊มน้ำมัน')">⛽ ปั๊มน้ำมัน</button>
+        <button class="chip" onclick="quickSearch('สถานีชาร์จ EV')">⚡ ชาร์จ EV</button>
+        <button class="chip" onclick="quickSearch('ร้านอาหาร')">🍽️ ร้านอาหาร</button>
+        <button class="chip" onclick="quickSearch('ที่จอดรถ')">🅿️ ที่จอดรถ</button>
+        <button class="chip" onclick="quickSearch('โรงพยาบาล')">🏥 โรงพยาบาล</button>
       </div>
       <div class="row">
-        <button class="chip" onclick="quickSearch('ปั๊มน้ำมัน ใกล้ฉัน')">⛽ ปั๊มน้ำมัน</button>
-        <button class="chip" onclick="quickSearch('สถานีชาร์จ EV ใกล้ฉัน')">⚡ ชาร์จ EV</button>
-        <button class="chip" onclick="quickSearch('ร้านอาหาร ใกล้ฉัน')">🍽️ ร้านอาหาร</button>
-        <button class="chip" onclick="quickSearch('ที่จอดรถ ใกล้ฉัน')">🅿️ ที่จอดรถ</button>
-        <button class="chip" onclick="quickSearch('โรงพยาบาล ใกล้ฉัน')">🏥 โรงพยาบาล</button>
+        <button class="ghost" onclick="sendCmd('switch_mode', {mode:'maplibre'})">🗺️ แผนที่หลัก</button>
+        <button class="ghost" onclick="sendCmd('switch_mode', {mode:'google_web'})">🚦 Google เช็กจราจร</button>
+        <button id="trafficBtn" class="amber" onclick="sendCmd('toggle_traffic')">🚦 เส้นรถติด</button>
       </div>
     </div>
 
@@ -266,9 +272,56 @@
       postAction({ action: navigate ? "navigate" : "search", query: q });
     }
 
+    async function searchPlacesOnPhone() {
+      const q = document.getElementById("placeInput").value.trim();
+      if (!q) { showToast("กรุณาพิมพ์สถานที่ก่อน"); return; }
+      if (q.startsWith("http://") || q.startsWith("https://")) {
+        postAction({ action: "navigate", query: q });
+        return;
+      }
+      const box = document.getElementById("placeResults");
+      box.textContent = "กำลังค้นหาจาก Longdo + OSM...";
+      try {
+        const res = await fetch("/api/maps/search?q=" + encodeURIComponent(q));
+        const data = await res.json();
+        box.textContent = "";
+        const items = data.results || [];
+        if (items.length === 0) {
+          box.textContent = data.error || "ไม่พบผลลัพธ์ ลองกดปุ่ม 'นำทางเลย' หรือค้นจาก Google Maps";
+          return;
+        }
+        items.forEach((p) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:#0f172a; border:1px solid #24324a;";
+          const info = document.createElement("div");
+          info.style.cssText = "flex:1; min-width:0;";
+          const title = document.createElement("div");
+          title.textContent = p.name || "สถานที่";
+          title.style.cssText = "font-size:13px; font-weight:700; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+          const sub = document.createElement("div");
+          sub.textContent = [p.distanceText, p.address].filter(Boolean).join(" • ");
+          sub.style.cssText = "font-size:11px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;";
+          info.appendChild(title);
+          info.appendChild(sub);
+
+          const btn = document.createElement("button");
+          btn.textContent = "🧭 นำทาง";
+          btn.className = "mint";
+          btn.style.cssText = "flex:0 0 auto; min-width:74px; padding:8px 10px; font-size:12px;";
+          btn.onclick = () => postAction({ action: "nav_to_coords", lat: p.lat, lon: p.lon, name: p.name });
+
+          row.appendChild(info);
+          row.appendChild(btn);
+          box.appendChild(row);
+        });
+      } catch (e) {
+        box.textContent = "ค้นหาไม่สำเร็จ กรุณาเช็กเน็ตบนจอรถ";
+      }
+    }
+
     function quickSearch(q) {
       document.getElementById("placeInput").value = q;
-      postAction({ action: "search", query: q });
+      searchPlacesOnPhone();
     }
 
     function sendText(inputId, fieldHint, submit) {
@@ -279,8 +332,8 @@
       if (inputId === "pwInput") el.value = "";
     }
 
-    function sendCmd(action) {
-      postAction({ action });
+    function sendCmd(action, extra) {
+      postAction(Object.assign({ action }, extra || {}));
     }
 
     function openWebUrl() {
@@ -342,6 +395,9 @@
         const data = await res.json();
         if (data.url) {
           document.getElementById("currentUrl").textContent = data.url;
+        }
+        if (typeof data.trafficEnabled === "boolean") {
+          document.getElementById("trafficBtn").textContent = data.trafficEnabled ? "🚦 รถติด: เปิด" : "🚦 รถติด: ปิด";
         }
         if (data.music) {
           const m = data.music;

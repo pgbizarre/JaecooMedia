@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.gmaps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.4.0"
 
         val premiumBaseUrl = (project.findProperty("PREMIUM_BASE_URL") as? String)
             ?: "https://jaecoo-studio-portal.pages.dev"
@@ -119,4 +119,7 @@ dependencies {
 
     // Mozilla GeckoView (independent browser engine — does NOT use Android System WebView)
     implementation("org.mozilla.geckoview:geckoview-arm64-v8a:140.0.20250707120347")
+
+    // MapLibre Native GL SDK (60fps native vector map without Google Play Services)
+    implementation("org.maplibre.gl:android-sdk:11.8.8")
 }
