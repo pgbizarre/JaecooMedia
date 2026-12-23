@@ -32,25 +32,60 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
 function detectCategoryTag(query) {
   const q = String(query || "").toLowerCase();
   if (q.includes("ev") || q.includes("ชาร์จ")) {
-    return { osmFilter: '["amenity"="charging_station"]', photonQ: "EV charging station", longdoTag: "ev" };
+    return {
+      osmFilter: '["amenity"="charging_station"]',
+      photonQ: "EV charging station",
+      extraLongdoKeywords: ["EV", "สถานีชาร์จ", "PEA VOLTA", "PTT EV", "Elexa", "EV Station"]
+    };
   }
   if (q.includes("ปั๊ม") || q.includes("น้ำมัน") || q.includes("gas") || q.includes("fuel")) {
-    return { osmFilter: '["amenity"="fuel"]', photonQ: "gas station", longdoTag: "gas" };
+    return {
+      osmFilter: '["amenity"="fuel"]',
+      photonQ: "gas station",
+      extraLongdoKeywords: ["ปั๊มน้ำมัน", "ปตท", "บางจาก", "เชลล์"]
+    };
+  }
+  if (q.includes("สะดวกซื้อ") || q.includes("7-11") || q.includes("เซเว่น")) {
+    return {
+      osmFilter: '["shop"="convenience"]',
+      photonQ: "7-Eleven",
+      extraLongdoKeywords: ["7-Eleven", "Lotus's go fresh", "Mini Big C"]
+    };
   }
   if (q.includes("อาหาร") || q.includes("restaurant")) {
-    return { osmFilter: '["amenity"="restaurant"]', photonQ: "restaurant", longdoTag: "restaurant" };
+    return {
+      osmFilter: '["amenity"="restaurant"]',
+      photonQ: "restaurant",
+      extraLongdoKeywords: ["ร้านอาหาร"]
+    };
   }
   if (q.includes("คาเฟ่") || q.includes("กาแฟ") || q.includes("cafe") || q.includes("coffee")) {
-    return { osmFilter: '["amenity"="cafe"]', photonQ: "cafe", longdoTag: "cafe" };
+    return {
+      osmFilter: '["amenity"="cafe"]',
+      photonQ: "cafe",
+      extraLongdoKeywords: ["คาเฟ่", "Cafe Amazon", "Starbucks"]
+    };
   }
   if (q.includes("จอดรถ") || q.includes("parking")) {
-    return { osmFilter: '["amenity"="parking"]', photonQ: "parking", longdoTag: "parking" };
+    return {
+      osmFilter: '["amenity"="parking"]',
+      photonQ: "parking",
+      extraLongdoKeywords: ["ที่จอดรถ", "อาคารจอดรถ"]
+    };
   }
   if (q.includes("โรงพยาบาล") || q.includes("hospital")) {
-    return { osmFilter: '["amenity"="hospital"]', photonQ: "hospital", longdoTag: "hospital" };
+    return {
+      osmFilter: '["amenity"="hospital"]',
+      photonQ: "hospital",
+      extraLongdoKeywords: ["โรงพยาบาล"]
+    };
   }
   if (q.includes("ห้าง") || q.includes("mall") || q.includes("shopping") || q.includes("เซ็นทรัล")) {
-    return { osmFilter: '["shop"="mall"]', photonQ: "shopping mall", longdoTag: "mall" };
+    return {
+      osmFilter: '["shop"="mall"]',
+      photonQ: "shopping mall",
+      extraLongdoKeywords: ["ห้างสรรพสินค้า", "เซ็นทรัล", "โลตัส", "บิ๊กซี"]
+    };
   }
   return null;
 }
@@ -94,39 +129,47 @@ async function searchLongdo(query, lat, lon, apiKey) {
 
 async function searchOverpassCategory(osmFilter, lat, lon) {
   if (!osmFilter || !Number.isFinite(lat) || !Number.isFinite(lon)) return [];
-  const ql = `[out:json][timeout:6];(node${osmFilter}(around:12000,${lat},${lon});way${osmFilter}(around:12000,${lat},${lon}););out center 25;`;
-  const res = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "JaecooGMaps/1.5"
-    },
-    body: `data=${encodeURIComponent(ql)}`
-  });
-  if (!res.ok) return [];
-  const data = await res.json().catch(() => null);
-  const elems = Array.isArray(data?.elements) ? data.elements : [];
-  return elems
-    .map((el) => {
-      const pLat = Number(el.lat ?? el.center?.lat);
-      const pLon = Number(el.lon ?? el.center?.lon);
-      if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return null;
-      const tags = el.tags || {};
-      const name = String(tags["name:th"] || tags.name || tags.brand || tags.operator || "").trim();
-      if (!name) return null;
-      const addr = [tags.operator, tags["addr:street"], tags["addr:subdistrict"], tags["addr:district"]]
-        .filter(Boolean)
-        .join(" • ");
-      return {
-        name,
-        address: addr,
-        lat: pLat,
-        lon: pLon,
-        source: "osm-poi",
-        category: String(tags.amenity || tags.shop || "").trim()
-      };
-    })
-    .filter(Boolean);
+  const ql = `[out:json][timeout:8];(node${osmFilter}(around:25000,${lat},${lon});way${osmFilter}(around:25000,${lat},${lon}););out center 40;`;
+  const endpoints = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter"
+  ];
+  for (const endpoint of endpoints) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "JaecooGMaps/1.5"
+      },
+      body: `data=${encodeURIComponent(ql)}`
+    }).catch(() => null);
+    if (!res || !res.ok) continue;
+    const data = await res.json().catch(() => null);
+    const elems = Array.isArray(data?.elements) ? data.elements : [];
+    if (elems.length === 0) continue;
+    return elems
+      .map((el) => {
+        const pLat = Number(el.lat ?? el.center?.lat);
+        const pLon = Number(el.lon ?? el.center?.lon);
+        if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return null;
+        const tags = el.tags || {};
+        const name = String(tags["name:th"] || tags.name || tags.brand || tags.operator || "").trim();
+        if (!name) return null;
+        const addr = [tags.operator, tags["addr:street"], tags["addr:subdistrict"], tags["addr:district"]]
+          .filter(Boolean)
+          .join(" • ");
+        return {
+          name,
+          address: addr,
+          lat: pLat,
+          lon: pLon,
+          source: "osm-poi",
+          category: String(tags.amenity || tags.shop || "").trim()
+        };
+      })
+      .filter(Boolean);
+  }
+  return [];
 }
 
 async function searchPhoton(query, lat, lon) {
@@ -185,7 +228,7 @@ function deduplicatePlaces(list, refLat, refLon) {
   if (Number.isFinite(refLat) && Number.isFinite(refLon)) {
     out.sort((a, b) => (a.distanceMeters ?? 9999999) - (b.distanceMeters ?? 9999999));
   }
-  return out.slice(0, 30);
+  return out.slice(0, 40);
 }
 
 export async function onRequestGet(context) {
@@ -211,7 +254,7 @@ export async function onRequestGet(context) {
 
   const latBucket = Number.isFinite(lat) ? lat.toFixed(2) : "none";
   const lonBucket = Number.isFinite(lon) ? lon.toFixed(2) : "none";
-  const cacheKey = await sha256Hex(`search:v2:${q.toLowerCase()}:${latBucket}:${lonBucket}`);
+  const cacheKey = await sha256Hex(`search:v3:${q.toLowerCase()}:${latBucket}:${lonBucket}`);
 
   const db = env.JAECOO_DB;
   await ensureMapsCacheTable(db);
@@ -235,6 +278,13 @@ export async function onRequestGet(context) {
     tasks.push(searchOverpassCategory(catInfo.osmFilter, lat, lon).catch(() => []));
     if (catInfo.photonQ) {
       tasks.push(searchPhoton(catInfo.photonQ, lat, lon).catch(() => []));
+    }
+    if (env.LONGDO_API_KEY && Array.isArray(catInfo.extraLongdoKeywords)) {
+      for (const kw of catInfo.extraLongdoKeywords) {
+        if (kw.toLowerCase() !== q.toLowerCase()) {
+          tasks.push(searchLongdo(kw, lat, lon, env.LONGDO_API_KEY).catch(() => []));
+        }
+      }
     }
   }
 

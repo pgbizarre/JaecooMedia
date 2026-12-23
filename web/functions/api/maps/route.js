@@ -80,12 +80,8 @@ async function routeViaOrs(fromLat, fromLon, toLat, toLon, apiKey, avoidTolls, a
   };
 }
 
-async function routeViaOsrm(fromLat, fromLon, toLat, toLon, avoidTolls, avoidFerries) {
-  const excludes = [];
-  if (avoidTolls) excludes.push("toll");
-  if (avoidFerries) excludes.push("ferry");
-  const excludeParam = excludes.length > 0 ? `&exclude=${excludes.join(",")}` : "";
-
+async function callOsrm(fromLat, fromLon, toLat, toLon, excludeList) {
+  const excludeParam = excludeList.length > 0 ? `&exclude=${excludeList.join(",")}` : "";
   const url =
     `https://router.project-osrm.org/route/v1/driving/` +
     `${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson&steps=true${excludeParam}`;
@@ -123,6 +119,19 @@ async function routeViaOsrm(fromLat, fromLon, toLat, toLon, avoidTolls, avoidFer
   };
 }
 
+async function routeViaOsrm(fromLat, fromLon, toLat, toLon, avoidTolls, avoidFerries) {
+  // Public router.project-osrm.org supports motorway/ferry (not "toll"), so try motorway+ferry first, then fallback cleanly
+  const excludes = [];
+  if (avoidTolls) excludes.push("motorway");
+  if (avoidFerries) excludes.push("ferry");
+
+  if (excludes.length > 0) {
+    const resWithExcl = await callOsrm(fromLat, fromLon, toLat, toLon, excludes).catch(() => null);
+    if (resWithExcl) return resWithExcl;
+  }
+  return callOsrm(fromLat, fromLon, toLat, toLon, []);
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const dbErr = requireDb(env);
@@ -150,7 +159,6 @@ export async function onRequestGet(context) {
     return jsonResponse({ ok: false, error: "พิกัดต้นทางหรือปลายทางไม่ถูกต้อง" }, 400);
   }
 
-  // Prefer ORS when avoidance flags are set (ORS respects tollways/ferries accurately), fallback to OSRM
   let route = null;
   if ((avoidTolls || avoidFerries) && env.ORS_API_KEY) {
     route = await routeViaOrs(fromLat, fromLon, toLat, toLon, env.ORS_API_KEY, avoidTolls, avoidFerries).catch(() => null);
