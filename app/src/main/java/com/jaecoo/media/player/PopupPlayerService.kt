@@ -9,7 +9,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -25,6 +27,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -56,6 +59,10 @@ class PopupPlayerService : Service() {
     private var playPauseBtn: ImageButton? = null
     private var prevBtn: ImageButton? = null
     private var nextBtn: ImageButton? = null
+    private var repeatBtn: ImageButton? = null
+    private var upNextContainer: View? = null
+    private var upNextHeader: TextView? = null
+    private var upNextList: LinearLayout? = null
     private var remotePanel: View? = null
     private var remoteQrView: ImageView? = null
     private var remoteUrlView: TextView? = null
@@ -187,6 +194,10 @@ class PopupPlayerService : Service() {
         playPauseBtn = view.findViewById(R.id.btn_popup_play_pause)
         prevBtn = view.findViewById(R.id.btn_popup_prev)
         nextBtn = view.findViewById(R.id.btn_popup_next)
+        repeatBtn = view.findViewById(R.id.btn_popup_repeat)
+        upNextContainer = view.findViewById(R.id.popup_up_next_container)
+        upNextHeader = view.findViewById(R.id.popup_up_next_header)
+        upNextList = view.findViewById(R.id.popup_up_next_list)
         remotePanel = view.findViewById(R.id.popup_remote_panel)
         remoteQrView = view.findViewById(R.id.popup_remote_qr)
         remoteUrlView = view.findViewById(R.id.popup_remote_url)
@@ -214,8 +225,18 @@ class PopupPlayerService : Service() {
                 val skipVisibility = if (isYouTube) View.VISIBLE else View.GONE
                 prevBtn?.visibility = skipVisibility
                 nextBtn?.visibility = skipVisibility
+                repeatBtn?.visibility = skipVisibility
+                updateRepeatButton(state.youtubeRepeatMode)
+                updateUpNextQueue(isYouTube, playerManager.playNextQueue.value)
                 updatePlayPauseIcon(state.isPlaying)
                 updateProgressBar()
+            }
+        }
+
+        serviceScope.launch {
+            playerManager.playNextQueue.collect { queue ->
+                val isYouTube = playerManager.uiState.value.activeMedia is ActiveMedia.YouTube
+                updateUpNextQueue(isYouTube, queue)
             }
         }
 
@@ -272,6 +293,11 @@ class PopupPlayerService : Service() {
 
         nextBtn?.setOnClickListener {
             playerManager.skipYouTubeNext()
+            scheduleControlsAutoHide()
+        }
+
+        repeatBtn?.setOnClickListener {
+            playerManager.cycleYouTubeRepeatMode()
             scheduleControlsAutoHide()
         }
 
@@ -561,6 +587,102 @@ class PopupPlayerService : Service() {
         val m = (totalSec % 3600L) / 60L
         val s = totalSec % 60L
         return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%02d:%02d", m, s)
+    }
+
+    private fun updateRepeatButton(mode: YouTubeRepeatMode) {
+        val btn = repeatBtn ?: return
+        when (mode) {
+            YouTubeRepeatMode.OFF -> {
+                btn.setImageResource(R.drawable.ic_repeat)
+                btn.setColorFilter(Color.parseColor("#94A3B8"))
+                btn.alpha = 0.78f
+            }
+            YouTubeRepeatMode.REPEAT_ALL -> {
+                btn.setImageResource(R.drawable.ic_repeat)
+                btn.setColorFilter(Color.parseColor("#22D3EE"))
+                btn.alpha = 1.0f
+            }
+            YouTubeRepeatMode.REPEAT_ONE -> {
+                btn.setImageResource(R.drawable.ic_repeat_one)
+                btn.setColorFilter(Color.parseColor("#FACC15"))
+                btn.alpha = 1.0f
+            }
+        }
+    }
+
+    private fun updateUpNextQueue(
+        isYouTube: Boolean,
+        queue: List<com.jaecoo.media.data.YouTubeVideoItem>
+    ) {
+        val container = upNextContainer ?: return
+        val list = upNextList ?: return
+        val upcoming = if (isYouTube) queue.take(5) else emptyList()
+        if (upcoming.isEmpty()) {
+            container.visibility = View.GONE
+            list.removeAllViews()
+            return
+        }
+        container.visibility = View.VISIBLE
+        upNextHeader?.text = "เล่นถัดไป (${upcoming.size} รายการ)"
+        list.removeAllViews()
+
+        val cardWidth = dpToPx(220)
+        val padH = dpToPx(12)
+        val padV = dpToPx(8)
+        val gap = dpToPx(10)
+
+        upcoming.forEachIndexed { idx, video ->
+            val cardBg = GradientDrawable().apply {
+                setColor(Color.parseColor("#D9111827"))
+                cornerRadius = dpToPx(10).toFloat()
+                setStroke(dpToPx(1), Color.parseColor(if (idx == 0) "#22D3EE" else "#334155"))
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = cardBg
+                setPadding(padH, padV, padH, padV)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    cardWidth,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (idx < upcoming.lastIndex) marginEnd = gap
+                }
+                setOnClickListener {
+                    playerManager.requestPlayYouTubeItem(video)
+                    scheduleControlsAutoHide()
+                }
+            }
+
+            val metaParts = buildList {
+                add("#${idx + 1}")
+                if (video.durationText.isNotBlank()) add(video.durationText)
+                if (video.channelName.isNotBlank()) add(video.channelName)
+            }.joinToString(" • ")
+
+            val metaTv = TextView(this).apply {
+                text = metaParts
+                setTextColor(Color.parseColor(if (idx == 0) "#22D3EE" else "#94A3B8"))
+                textSize = 12f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val titleTv = TextView(this).apply {
+                text = video.title
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, dpToPx(3), 0, 0)
+            }
+
+            card.addView(metaTv)
+            card.addView(titleTv)
+            list.addView(card)
+        }
     }
 
     private fun dpToPx(dp: Int): Int {

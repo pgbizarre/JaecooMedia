@@ -165,6 +165,7 @@ fun RadioScreen(
                 FilterChip(
                     selected = selected,
                     onClick = { onSelectCategory(category) },
+                    modifier = Modifier.height(44.dp),
                     label = {
                         val chipText = when (category) {
                             "ทั้งหมด" -> tr("ทั้งหมด", "All")
@@ -176,8 +177,8 @@ fun RadioScreen(
                         }
                         Text(
                             text = chipText,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                         )
                     },
                     colors = FilterChipDefaults.filterChipColors(

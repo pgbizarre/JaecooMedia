@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.media"
         minSdk = 26
         targetSdk = 35
-        versionCode = 68
-        versionName = "3.7.27"
+        versionCode = 69
+        versionName = "3.7.28"
 
         val premiumBaseUrl = (project.findProperty("PREMIUM_BASE_URL") as? String)
             ?: "https://jaecoo-studio-portal.pages.dev"

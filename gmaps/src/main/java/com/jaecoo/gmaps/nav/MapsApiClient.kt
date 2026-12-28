@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 data class MapsRemoteConfig(
     val longdoEnabled: Boolean = false,
     val trafficEnabled: Boolean = false,
+    val trafficProbe: String = "",
     val basemapDarkStyle: String = DEFAULT_DARK_STYLE,
     val basemapLightStyle: String = DEFAULT_LIGHT_STYLE
 ) {
@@ -53,6 +54,7 @@ class MapsApiClient(private val licenseManager: PremiumLicenseManager) {
                 MapsRemoteConfig(
                     longdoEnabled = json.optBoolean("longdoEnabled", false),
                     trafficEnabled = json.optBoolean("trafficEnabled", false),
+                    trafficProbe = json.optString("trafficProbe", ""),
                     basemapDarkStyle = json.optString("basemapDarkStyle", MapsRemoteConfig.DEFAULT_DARK_STYLE),
                     basemapLightStyle = json.optString("basemapLightStyle", MapsRemoteConfig.DEFAULT_LIGHT_STYLE)
                 )
@@ -116,14 +118,17 @@ class MapsApiClient(private val licenseManager: PremiumLicenseManager) {
         fromLat: Double,
         fromLon: Double,
         toLat: Double,
-        toLon: Double
+        toLon: Double,
+        avoidTolls: Boolean = false,
+        avoidFerries: Boolean = false
     ): Result<RouteData> = withContext(Dispatchers.IO) {
         val (serverUrl, token, deviceId) = licenseManager.getAuthCredentials()
         if (token.isBlank()) {
             return@withContext Result.failure(IllegalStateException("กรุณาเข้าสู่ระบบ Premium"))
         }
         runCatching {
-            val url = "$serverUrl/api/maps/route?fromLat=$fromLat&fromLon=$fromLon&toLat=$toLat&toLon=$toLon"
+            val url = "$serverUrl/api/maps/route?fromLat=$fromLat&fromLon=$fromLon&toLat=$toLat&toLon=$toLon" +
+                "&avoidTolls=${if (avoidTolls) "1" else "0"}&avoidFerries=${if (avoidFerries) "1" else "0"}"
             val req = Request.Builder()
                 .url(url)
                 .header("Authorization", "Bearer $token")
@@ -165,6 +170,41 @@ class MapsApiClient(private val licenseManager: PremiumLicenseManager) {
                     durationSeconds = json.optInt("durationSeconds", 0),
                     coordinates = coords,
                     steps = steps
+                )
+            }
+        }
+    }
+
+    suspend fun reverseGeocode(lat: Double, lon: Double): Result<PlaceResult> = withContext(Dispatchers.IO) {
+        val (serverUrl, token, deviceId) = licenseManager.getAuthCredentials()
+        if (token.isBlank()) {
+            return@withContext Result.success(
+                PlaceResult(
+                    name = "จุดที่ปักหมุดบนแผนที่",
+                    address = String.format("%.5f, %.5f", lat, lon),
+                    lat = lat,
+                    lon = lon,
+                    source = "coords"
+                )
+            )
+        }
+        runCatching {
+            val req = Request.Builder()
+                .url("$serverUrl/api/maps/reverse?lat=$lat&lon=$lon")
+                .header("Authorization", "Bearer $token")
+                .header("X-Device-Id", deviceId)
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val json = runCatching { JSONObject(resp.body?.string().orEmpty()) }.getOrNull() ?: JSONObject()
+                if (!resp.isSuccessful || !json.optBoolean("ok", false)) {
+                    error(json.optString("error").ifBlank { "ไม่สามารถดึงชื่อจุดนี้ได้" })
+                }
+                PlaceResult(
+                    name = json.optString("name", "จุดที่ปักหมุดบนแผนที่"),
+                    address = json.optString("address", String.format("%.5f, %.5f", lat, lon)),
+                    lat = lat,
+                    lon = lon,
+                    source = json.optString("source", "reverse")
                 )
             }
         }

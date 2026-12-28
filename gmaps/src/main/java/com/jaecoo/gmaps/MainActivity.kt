@@ -301,6 +301,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (controller.checkLocationPermission()) {
+            navController.onPermissionGranted()
+        }
+    }
+
     private fun startTvLogin() {
         tvLoginJob?.cancel()
         tvLoginJob = appScope.launch {
@@ -475,41 +482,41 @@ private fun JaecooGMapsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 text = "JaecooGMaps",
                                 color = cyan,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
+                                fontSize = 19.sp
                             )
 
-                            Spacer(Modifier.width(2.dp))
+                            Spacer(Modifier.width(4.dp))
 
                             if (displayMode != AppDisplayMode.MAPLIBRE) {
                                 OutlinedButton(
                                     onClick = { controller.goBack() },
                                     enabled = ui.canGoBack,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(24.dp))
                                 }
 
                                 OutlinedButton(
                                     onClick = { controller.goForward() },
                                     enabled = ui.canGoForward,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", modifier = Modifier.size(24.dp))
                                 }
 
                                 OutlinedButton(
                                     onClick = { controller.reload() },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Reload", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Refresh, contentDescription = "Reload", modifier = Modifier.size(24.dp))
                                 }
                             }
 
@@ -522,11 +529,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = if (displayMode == AppDisplayMode.MAPLIBRE) mint.copy(alpha = 0.28f) else Color(0xFF1E293B),
                                     contentColor = if (displayMode == AppDisplayMode.MAPLIBRE) mint else Color(0xFFCBD5E1)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("แผนที่หลัก", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("แผนที่หลัก", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -538,11 +545,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = if (displayMode == AppDisplayMode.GOOGLE_WEB) amber.copy(alpha = 0.28f) else Color(0xFF1E293B),
                                     contentColor = if (displayMode == AppDisplayMode.GOOGLE_WEB) amber else Color(0xFFCBD5E1)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Google Maps", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Google Maps", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -554,11 +561,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = if (displayMode == AppDisplayMode.BROWSER) cyan.copy(alpha = 0.28f) else Color(0xFF1E293B),
                                     contentColor = if (displayMode == AppDisplayMode.BROWSER) cyan else Color(0xFFCBD5E1)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("เว็บไซต์", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("เว็บไซต์", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -571,11 +578,11 @@ private fun JaecooGMapsScreen(
                                     },
                                     contentColor = if (showMusicSheet || musicState.currentTrack != null) Color(0xFFFCA5A5) else Color.White
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("YT Music", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("YT Music", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             // Dedicated standalone Popup button
@@ -585,11 +592,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = if (musicState.isPopupActive) cyan.copy(alpha = 0.26f) else violet.copy(alpha = 0.22f),
                                     contentColor = if (musicState.isPopupActive) cyan else Color(0xFFD8B4FE)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(if (musicState.isPopupActive) "ซ่อน Popup" else "Popup", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(23.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text(if (musicState.isPopupActive) "ซ่อน Popup" else "Popup", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -602,11 +609,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = cyan.copy(alpha = 0.16f),
                                     contentColor = cyan
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("บัญชี Maps", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("บัญชี Maps", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             FilledTonalButton(
@@ -618,11 +625,11 @@ private fun JaecooGMapsScreen(
                                     containerColor = violet.copy(alpha = 0.22f),
                                     contentColor = Color(0xFFD8B4FE)
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("รีโมตมือถือ", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+                                Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("รีโมตมือถือ", fontWeight = FontWeight.Bold, fontSize = 16.5.sp, maxLines = 1)
                             }
 
                             // GPS Permission badge
@@ -638,20 +645,20 @@ private fun JaecooGMapsScreen(
                                     .clickable {
                                         if (!ui.hasLocationPermission) onRequestLocation() else controller.reload()
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Icon(
                                     imageVector = if (ui.hasLocationPermission) Icons.Default.GpsFixed else Icons.Default.GpsOff,
                                     contentDescription = "GPS",
                                     tint = if (ui.hasLocationPermission) mint else amber,
-                                    modifier = Modifier.size(15.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Text(
                                     text = if (ui.hasLocationPermission) "GPS พร้อม" else "อนุญาต GPS",
                                     color = if (ui.hasLocationPermission) mint else amber,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -659,11 +666,11 @@ private fun JaecooGMapsScreen(
 
                             OutlinedButton(
                                 onClick = { isFullscreen = true },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                             ) {
-                                Icon(Icons.Default.Fullscreen, contentDescription = "Fullscreen", modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("เต็มจอ", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Icon(Icons.Default.Fullscreen, contentDescription = "Fullscreen", modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("เต็มจอ", fontSize = 15.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
 
@@ -803,6 +810,9 @@ private fun JaecooGMapsScreen(
                                     keepScreenOn = true
                                     setSession(controller.session)
                                 }
+                            },
+                            onRelease = { gv ->
+                                gv.releaseSession()
                             }
                         )
 
@@ -824,12 +834,12 @@ private fun JaecooGMapsScreen(
                                     .padding(bottom = 18.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = mint, contentColor = Color(0xFF032016)),
                                 shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+                                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
                             ) {
                                 Text(
                                     text = "🚗 นำทางด้วยแผนที่ลื่น (${parsedGoogle.label})",
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp
+                                    fontSize = 15.sp
                                 )
                             }
                         }

@@ -46,6 +46,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
@@ -93,9 +95,11 @@ import com.jaecoo.media.data.OfflineDownloadProgress
 import com.jaecoo.media.data.PlayerDisplayMode
 import com.jaecoo.media.i18n.tr
 import com.jaecoo.media.player.PlayerUiState
+import com.jaecoo.media.player.YouTubeRepeatMode
 import com.jaecoo.media.ui.theme.AccentBlue
 import com.jaecoo.media.ui.theme.AccentCyan
 import com.jaecoo.media.ui.theme.BorderSubtle
+import com.jaecoo.media.ui.theme.FavoriteGold
 import com.jaecoo.media.ui.theme.SurfaceDark
 import com.jaecoo.media.ui.theme.SurfaceElevated
 import com.jaecoo.media.ui.theme.TextPrimary
@@ -123,7 +127,8 @@ fun VideoPlayerSection(
     isOfflineDownloaded: Boolean = false,
     offlineDownloadProgress: OfflineDownloadProgress? = null,
     onDownloadOffline: () -> Unit = {},
-    onCancelOfflineDownload: (String) -> Unit = {}
+    onCancelOfflineDownload: (String) -> Unit = {},
+    onCycleRepeatMode: () -> Unit = {}
 ) {
     val activeMedia = playerState.activeMedia ?: return
     var isFullscreen by remember { mutableStateOf(false) }
@@ -678,6 +683,45 @@ fun VideoPlayerSection(
                                         )
                                     }
                                 }
+                            }
+
+                            val repeatMode = playerState.youtubeRepeatMode
+                            val repeatActive = repeatMode != YouTubeRepeatMode.OFF
+                            val repeatColor = when (repeatMode) {
+                                YouTubeRepeatMode.REPEAT_ALL -> AccentCyan
+                                YouTubeRepeatMode.REPEAT_ONE -> FavoriteGold
+                                YouTubeRepeatMode.OFF -> TextSecondary
+                            }
+                            Button(
+                                onClick = onCycleRepeatMode,
+                                modifier = Modifier.height(42.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (repeatActive) Color(0xFF102A3D) else SurfaceElevated
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (repeatMode == YouTubeRepeatMode.REPEAT_ONE) {
+                                        Icons.Default.RepeatOne
+                                    } else {
+                                        Icons.Default.Repeat
+                                    },
+                                    contentDescription = "เล่นวนซ้ำ",
+                                    tint = repeatColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = when (repeatMode) {
+                                        YouTubeRepeatMode.OFF -> tr("วนซ้ำ: ปิด", "Repeat: Off")
+                                        YouTubeRepeatMode.REPEAT_ALL -> tr("วนซ้ำรายการ", "Repeat All")
+                                        YouTubeRepeatMode.REPEAT_ONE -> tr("วนซ้ำคลิปนี้", "Repeat One")
+                                    },
+                                    color = if (repeatActive) repeatColor else TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (repeatActive) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
                             }
 
                             if (activeMedia.options.size > 1) {

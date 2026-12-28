@@ -353,6 +353,36 @@ class CarProvisionClient(private val context: Context) {
         }
     }
 
+    suspend fun openCarSystemSettings(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanIp = ip.trim()
+            var adbOk = false
+            var adbErr = ""
+            if (isPortOpen(cleanIp, 5555, 450)) {
+                val res = runCatching {
+                    AdbTcpClient(context, cleanIp).use { adb ->
+                        adb.connect(12_000)
+                        val out = adb.runShell(
+                            "am start -n com.android.settings/.Settings\\\$SystemDashboardActivity || am start -a android.settings.SYSTEM_SETTINGS || am start -a android.settings.SETTINGS"
+                        )
+                        if (out.contains("Error", ignoreCase = true) && !out.contains("Starting:", ignoreCase = true)) {
+                            error(out.trim())
+                        }
+                    }
+                }
+                adbOk = res.isSuccess
+                if (res.isFailure) adbErr = res.exceptionOrNull()?.message.orEmpty()
+            }
+            if (!adbOk) {
+                val httpRes = postServiceJson(cleanIp, "/api/system/system-settings", JSONObject())
+                if (httpRes.isFailure) {
+                    val httpErr = httpRes.exceptionOrNull()?.message.orEmpty()
+                    error(adbErr.ifBlank { httpErr }.ifBlank { "Unable to open Car System Settings" })
+                }
+            }
+        }
+    }
+
     suspend fun rebootCarHeadUnit(ip: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanIp = ip.trim()

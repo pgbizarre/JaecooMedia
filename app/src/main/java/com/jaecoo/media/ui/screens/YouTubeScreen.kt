@@ -56,6 +56,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Storage
@@ -114,11 +116,13 @@ import com.jaecoo.media.data.YouTubeSubCategory
 import com.jaecoo.media.data.YouTubeVideoItem
 import com.jaecoo.media.data.youTubeSubCategoriesForTab
 import com.jaecoo.media.i18n.tr
+import com.jaecoo.media.player.YouTubeRepeatMode
 import com.jaecoo.media.remote.QrCodeHelper
 import com.jaecoo.media.ui.YouTubeUiState
 import com.jaecoo.media.ui.theme.AccentBlue
 import com.jaecoo.media.ui.theme.AccentCyan
 import com.jaecoo.media.ui.theme.BorderSubtle
+import com.jaecoo.media.ui.theme.FavoriteGold
 import com.jaecoo.media.ui.theme.SurfaceDark
 import com.jaecoo.media.ui.theme.SurfaceElevated
 import com.jaecoo.media.ui.theme.TextPrimary
@@ -160,6 +164,8 @@ fun YouTubeScreen(
     onMovePlayNextToFirst: (Int) -> Unit = {},
     onRemovePlayNext: (Int, String) -> Unit = { _, _ -> },
     onClearPlayNext: () -> Unit = {},
+    repeatMode: YouTubeRepeatMode = YouTubeRepeatMode.OFF,
+    onCycleRepeatMode: () -> Unit = {},
     onDismissStatusMessage: () -> Unit = {}
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -366,7 +372,7 @@ fun YouTubeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(YouTubeFeedTab.entries) { tab ->
                 val selected = !uiState.isSearchMode && uiState.selectedFeedTab == tab
@@ -396,12 +402,12 @@ fun YouTubeScreen(
                 }
                 Surface(
                     modifier = Modifier
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .border(
                             width = if (selected || isOfflineTabBtn) 2.dp else 1.dp,
                             color = borderColor,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(12.dp)
                         )
                         .clickable {
                             keyboard?.hide()
@@ -410,16 +416,16 @@ fun YouTubeScreen(
                     color = bgColor
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = feedTabIcon(tab),
                             contentDescription = null,
                             tint = iconTint,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         val tabLabel = when (tab) {
                             YouTubeFeedTab.HOME -> tr("หน้าแรก", "Home")
                             YouTubeFeedTab.HISTORY -> tr("ประวัติ", "History")
@@ -438,8 +444,8 @@ fun YouTubeScreen(
                         Text(
                             text = tabLabel,
                             color = textTint,
-                            fontWeight = if (selected || isOfflineTabBtn) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 13.sp,
+                            fontWeight = if (selected || isOfflineTabBtn) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = 15.sp,
                             maxLines = 1
                         )
                     }
@@ -447,7 +453,7 @@ fun YouTubeScreen(
             }
         }
 
-        // Sub-Category Rail for Music, News, Kids, Gaming, Live, and Subscriptions
+        // Sub-Category Rail for Home, Music, News, Kids, Gaming, Live, and Subscriptions
         val subCategories = remember(uiState.selectedFeedTab) {
             youTubeSubCategoriesForTab(uiState.selectedFeedTab)
         }
@@ -457,19 +463,19 @@ fun YouTubeScreen(
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(subCategories, key = { it.id }) { sub ->
                     val selected = sub.id == activeSubId
                     Surface(
                         modifier = Modifier
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(22.dp))
                             .border(
-                                width = if (selected) 1.5.dp else 1.dp,
+                                width = if (selected) 2.dp else 1.dp,
                                 color = if (selected) AccentCyan else BorderSubtle,
-                                shape = RoundedCornerShape(18.dp)
+                                shape = RoundedCornerShape(22.dp)
                             )
                             .clickable {
                                 keyboard?.hide()
@@ -478,14 +484,14 @@ fun YouTubeScreen(
                         color = if (selected) Color(0xFF0E2B3D) else SurfaceDark
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 14.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = sub.label,
                                 color = if (selected) AccentCyan else TextSecondary,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontSize = 15.sp,
                                 maxLines = 1
                             )
                         }
@@ -754,10 +760,10 @@ fun YouTubeScreen(
                 } else {
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Adaptive(minSize = 240.dp),
+                        columns = GridCells.Fixed(4),
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                         contentPadding = PaddingValues(bottom = 120.dp)
                     ) {
                         items(offlineVideos, key = { it.videoId }) { entry ->
@@ -916,14 +922,51 @@ fun YouTubeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (uiState.videos.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val repeatActive = repeatMode != YouTubeRepeatMode.OFF
+                        val repeatTint = when (repeatMode) {
+                            YouTubeRepeatMode.REPEAT_ALL -> AccentCyan
+                            YouTubeRepeatMode.REPEAT_ONE -> FavoriteGold
+                            YouTubeRepeatMode.OFF -> TextSecondary
+                        }
                         OutlinedButton(
-                            onClick = onClearPlayNext,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            onClick = onCycleRepeatMode,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = YouTubeRed, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(tr("ล้างคิว", "Clear"), color = YouTubeRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(
+                                imageVector = if (repeatMode == YouTubeRepeatMode.REPEAT_ONE) {
+                                    Icons.Default.RepeatOne
+                                } else {
+                                    Icons.Default.Repeat
+                                },
+                                contentDescription = null,
+                                tint = repeatTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = when (repeatMode) {
+                                    YouTubeRepeatMode.OFF -> tr("วนซ้ำ: ปิด", "Repeat: Off")
+                                    YouTubeRepeatMode.REPEAT_ALL -> tr("วนซ้ำรายการ", "Repeat All")
+                                    YouTubeRepeatMode.REPEAT_ONE -> tr("วนซ้ำคลิปนี้", "Repeat One")
+                                },
+                                color = if (repeatActive) repeatTint else TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (uiState.videos.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = onClearPlayNext,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = null, tint = YouTubeRed, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(tr("ล้างคิว", "Clear"), color = YouTubeRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
@@ -962,10 +1005,10 @@ fun YouTubeScreen(
 
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(minSize = 240.dp),
+                    columns = GridCells.Fixed(4),
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = PaddingValues(bottom = 120.dp)
                 ) {
                     itemsIndexed(pagedVideos, key = { _, v -> v.url }) { localIdx, video ->
@@ -1299,7 +1342,7 @@ private fun SmartTubeVideoCard(
                     Text(
                         text = badge,
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -1308,7 +1351,7 @@ private fun SmartTubeVideoCard(
                                 if (video.isLive) YouTubeRed else Color(0xCC000000),
                                 RoundedCornerShape(6.dp)
                             )
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -1407,12 +1450,13 @@ private fun SmartTubeVideoCard(
                     Text(
                         text = video.title,
                         color = TextPrimary,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     val metaText = listOf(
                         video.channelName,
                         video.subtitleMeta.ifBlank {
@@ -1423,7 +1467,7 @@ private fun SmartTubeVideoCard(
                     Text(
                         text = metaText,
                         color = if (isPlaying) YouTubeRed else TextSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

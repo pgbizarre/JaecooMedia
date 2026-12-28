@@ -139,7 +139,8 @@
                 <button style="flex:1;" onclick="launchJaecooMedia()">▶ เปิดแอป</button>
                 <button style="flex:1;" onclick="sendShellPreset('input keyevent 3')">🏠 โฮมรถ</button>
               </div>
-              <button class="btn-cyan" style="width:100%;" onclick="sendShellPreset('am start -a android.settings.WIFI_SETTINGS')">📶 เปิดหน้าเลือก Wi-Fi บนรถ</button>
+              <button class="btn-cyan" style="width:100%;margin-bottom:8px;" onclick="sendShellPreset('am start -a android.settings.WIFI_SETTINGS')">📶 เปิดหน้าเลือก Wi-Fi บนรถ</button>
+              <button style="width:100%;" onclick="sendShellPreset('am start -n com.android.settings/.Settings\\$SystemDashboardActivity || am start -a android.settings.SYSTEM_SETTINGS || am start -a android.settings.SETTINGS')">⚙️ เปิดหน้า System บนรถ</button>
             </div>
           </div>
 

@@ -363,12 +363,12 @@ private fun SubTabPill(
 ) {
     Surface(
         modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(12.dp))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) AccentCyan else BorderSubtle,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .clickable(onClick = onClick),
         color = if (selected) Color(0xFF102A3D) else SurfaceElevated
@@ -376,7 +376,7 @@ private fun SubTabPill(
         Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -384,14 +384,14 @@ private fun SubTabPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) AccentCyan else TextSecondary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
                 color = if (selected) Color.White else TextSecondary,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 12.sp,
+                fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2174,6 +2174,38 @@ private fun OtaUpdateSection(
                             }
                         }
                     }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val candidates = listOf(
+                            Intent().setClassName("com.android.settings", "com.android.settings.Settings\$SystemDashboardActivity"),
+                            Intent("android.settings.SYSTEM_SETTINGS"),
+                            Intent(Settings.ACTION_SETTINGS)
+                        )
+                        for (intent in candidates) {
+                            val ok = runCatching {
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                                true
+                            }.getOrDefault(false)
+                            if (ok) break
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = null, tint = AccentCyan)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = tr(
+                            "เปิดหน้า System ของรถ (System Settings)",
+                            "Open Car System Settings"
+                        ),
+                        color = AccentCyan,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

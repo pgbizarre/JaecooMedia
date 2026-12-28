@@ -302,6 +302,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
+            playerManager.youTubePlayItemEvents.collect { video ->
+                playYouTubeVideo(video)
+            }
+        }
+        viewModelScope.launch {
             playerManager.playNextQueue.collect { queue ->
                 _ytUi.update { cur ->
                     if (cur.selectedFeedTab == YouTubeFeedTab.PLAY_NEXT && !cur.isSearchMode) {
@@ -1055,13 +1060,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun playNextRandomYouTubeVideo(endedVideoUrl: String) {
         recordPlayedUrl(endedVideoUrl)
-        val queuedNext = playerManager.consumeNextFromPlayNextQueue(endedVideoUrl)
+        val activeYt = playerManager.uiState.value.activeMedia as? com.jaecoo.media.data.ActiveMedia.YouTube
+        val endedVideo = currentPlayingYouTubeItem?.takeIf { it.url == endedVideoUrl } ?: activeYt?.video
+        val queuedNext = playerManager.consumeNextFromPlayNextQueue(endedVideoUrl, endedVideo)
         if (queuedNext != null) {
             playYouTubeVideo(queuedNext)
             return
         }
 
-        val activeYt = playerManager.uiState.value.activeMedia as? com.jaecoo.media.data.ActiveMedia.YouTube
         val related = activeYt?.relatedVideos.orEmpty().filter { it.url != endedVideoUrl && it.url.isNotBlank() }
 
         // 1. Ordered fallback from related videos if not in queue
@@ -1070,13 +1076,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // 2. Fallback: current visible YouTube video list (preferring fresh / not recently played)
-        val listCandidates = _ytUi.value.videos.filter { it.url != endedVideoUrl && it.url.isNotBlank() }
-        if (listCandidates.isNotEmpty()) {
-            val fresh = listCandidates.filterNot { recentPlayedYouTubeUrls.contains(it.url) }
-            val pool = if (fresh.isNotEmpty()) fresh else listCandidates
-            playYouTubeVideo(pool.random())
-            return
+        // 2. Fallback: current visible YouTube video list (ordered wrap-around when REPEAT_ALL, else fresh/random)
+        val allList = _ytUi.value.videos.filter { it.url.isNotBlank() }
+        if (allList.isNotEmpty()) {
+            if (playerManager.uiState.value.youtubeRepeatMode == com.jaecoo.media.player.YouTubeRepeatMode.REPEAT_ALL) {
+                val curIdx = allList.indexOfFirst { it.url == endedVideoUrl }
+                val nextItem = if (curIdx >= 0) allList[(curIdx + 1) % allList.size] else allList.first()
+                playYouTubeVideo(nextItem)
+                return
+            }
+            val listCandidates = allList.filter { it.url != endedVideoUrl }
+            if (listCandidates.isNotEmpty()) {
+                val fresh = listCandidates.filterNot { recentPlayedYouTubeUrls.contains(it.url) }
+                val pool = if (fresh.isNotEmpty()) fresh else listCandidates
+                playYouTubeVideo(pool.random())
+                return
+            }
         }
 
         // 3. Final fallback: search by current video title or load HOME feed

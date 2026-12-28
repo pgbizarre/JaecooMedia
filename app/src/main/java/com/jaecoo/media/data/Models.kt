@@ -61,6 +61,14 @@ data class YouTubeSubCategory(
 
 fun youTubeSubCategoriesForTab(tab: YouTubeFeedTab): List<YouTubeSubCategory> {
     return when (tab) {
+        YouTubeFeedTab.HOME -> listOf(
+            YouTubeSubCategory("home_all", "ทั่วไป", YouTubeSubFilterMode.DEFAULT_FEED),
+            YouTubeSubCategory("home_music", "เพลงฮิต", query = "เพลงฮิต 2026 ยอดนิยม"),
+            YouTubeSubCategory("home_news", "ข่าววันนี้", query = "ข่าววันนี้ ล่าสุด ประเทศไทย"),
+            YouTubeSubCategory("home_kids", "เด็ก", query = "การ์ตูนเด็ก เพลงเด็ก พากย์ไทย"),
+            YouTubeSubCategory("home_car", "รถยนต์ / EV", query = "รีวิวรถยนต์ EV ไทย ล่าสุด"),
+            YouTubeSubCategory("home_variety", "วาไรตี้ / ท่องเที่ยว", query = "รายการวาไรตี้ ท่องเที่ยว ไทย")
+        )
         YouTubeFeedTab.MUSIC -> listOf(
             YouTubeSubCategory("music_all", "ทั่วไป", YouTubeSubFilterMode.DEFAULT_FEED),
             YouTubeSubCategory("music_kids", "เด็ก", query = "เพลงเด็ก การ์ตูน"),

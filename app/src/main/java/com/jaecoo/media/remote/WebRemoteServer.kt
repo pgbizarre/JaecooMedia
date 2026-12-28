@@ -844,6 +844,24 @@ class WebRemoteServer(
                             writeJson(sock, 200, JSONObject().put("ok", false).put("error", "ไม่สามารถเปิดหน้าตั้งค่า Wi-Fi บนรถได้"))
                         }
                     }
+                    req.method == "POST" && req.path == "/api/system/system-settings" -> {
+                        val opened = listOf(
+                            Intent().setClassName("com.android.settings", "com.android.settings.Settings\$SystemDashboardActivity"),
+                            Intent("android.settings.SYSTEM_SETTINGS"),
+                            Intent(Settings.ACTION_SETTINGS)
+                        ).any { candidate ->
+                            runCatching {
+                                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(candidate)
+                                true
+                            }.getOrDefault(false)
+                        }
+                        if (opened) {
+                            writeJson(sock, 200, JSONObject().put("ok", true))
+                        } else {
+                            writeJson(sock, 200, JSONObject().put("ok", false).put("error", "ไม่สามารถเปิดหน้า System Settings บนรถได้"))
+                        }
+                    }
                     req.method == "GET" && req.path == "/api/service/status" -> {
                         if (!serviceCenterManager.uiState.value.isBusy) {
                             serviceCenterManager.refreshSummary()

@@ -102,6 +102,12 @@ enum class YouTubeStartQualityMode(val label: String, val labelEn: String) {
     )
 }
 
+enum class YouTubeRepeatMode {
+    OFF,
+    REPEAT_ALL,
+    REPEAT_ONE
+}
+
 data class PlayerUiState(
     val activeMedia: ActiveMedia? = null,
     val isPlaying: Boolean = false,
@@ -114,6 +120,7 @@ data class PlayerUiState(
     val autoSystemVolumeEnabled: Boolean = false,
     val targetSystemVolumePercent: Int = 80,
     val youtubeStartQualityMode: YouTubeStartQualityMode = YouTubeStartQualityMode.FIXED_720,
+    val youtubeRepeatMode: YouTubeRepeatMode = YouTubeRepeatMode.OFF,
     val errorMessage: String? = null
 )
 
@@ -129,7 +136,8 @@ class PlayerManager(context: Context) {
             isSystemVolumeFixed = audioManager.isVolumeFixed,
             autoSystemVolumeEnabled = audioPrefs.getBoolean(KEY_AUTO_SYS_VOL_ENABLED, false),
             targetSystemVolumePercent = audioPrefs.getInt(KEY_AUTO_SYS_VOL_PERCENT, 80).coerceIn(10, 100),
-            youtubeStartQualityMode = loadStartQualityMode()
+            youtubeStartQualityMode = loadStartQualityMode(),
+            youtubeRepeatMode = loadRepeatMode()
         )
     )
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -149,6 +157,9 @@ class PlayerManager(context: Context) {
 
     private val _youTubeSkipEvents = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     val youTubeSkipEvents: SharedFlow<Int> = _youTubeSkipEvents.asSharedFlow()
+
+    private val _youTubePlayItemEvents = MutableSharedFlow<YouTubeVideoItem>(extraBufferCapacity = 4)
+    val youTubePlayItemEvents: SharedFlow<YouTubeVideoItem> = _youTubePlayItemEvents.asSharedFlow()
 
     private val _youTubeWatchEvents = MutableSharedFlow<YouTubeWatchEvent>(extraBufferCapacity = 16)
     val youTubeWatchEvents: SharedFlow<YouTubeWatchEvent> = _youTubeWatchEvents.asSharedFlow()
@@ -320,6 +331,12 @@ class PlayerManager(context: Context) {
                     val yt = _uiState.value.activeMedia as? ActiveMedia.YouTube
                     if (yt != null && yt.video.isLive && recoveryAttemptsInBurst < MAX_RECOVERY_ATTEMPTS_PER_BURST) {
                         triggerRemoteYouTubeRecovery(yt.video, 0L)
+                        return
+                    }
+                    if (yt != null && !yt.video.isLive && _uiState.value.youtubeRepeatMode == YouTubeRepeatMode.REPEAT_ONE) {
+                        hasEmittedEndedForCurrentItem = false
+                        player.seekTo(0L)
+                        player.playWhenReady = true
                         return
                     }
                     if (yt != null && !hasEmittedEndedForCurrentItem) {
@@ -660,14 +677,50 @@ class PlayerManager(context: Context) {
         updated
     }
 
-    fun consumeNextFromPlayNextQueue(endedVideoUrl: String): YouTubeVideoItem? = synchronized(queueLock) {
+    fun consumeNextFromPlayNextQueue(
+        endedVideoUrl: String,
+        endedVideo: YouTubeVideoItem? = null
+    ): YouTubeVideoItem? = synchronized(queueLock) {
         val remaining = _playNextQueue.value.filter { it.url.isNotBlank() && it.url != endedVideoUrl }
         val next = remaining.firstOrNull() ?: return null
-        val rest = remaining.drop(1)
+        var rest = remaining.drop(1)
+        if (_uiState.value.youtubeRepeatMode == YouTubeRepeatMode.REPEAT_ALL &&
+            endedVideo != null &&
+            endedVideo.url.isNotBlank() &&
+            rest.none { it.url == endedVideo.url }
+        ) {
+            rest = rest + endedVideo
+        }
         _customQueuedUrls.value = _customQueuedUrls.value - next.url - endedVideoUrl
         _playNextQueue.value = rest
         syncActiveRelatedQueue(rest)
         next
+    }
+
+    fun requestPlayYouTubeItem(video: YouTubeVideoItem) {
+        if (video.url.isNotBlank()) {
+            _youTubePlayItemEvents.tryEmit(video)
+        }
+    }
+
+    fun cycleYouTubeRepeatMode() {
+        val nextMode = when (_uiState.value.youtubeRepeatMode) {
+            YouTubeRepeatMode.OFF -> YouTubeRepeatMode.REPEAT_ALL
+            YouTubeRepeatMode.REPEAT_ALL -> YouTubeRepeatMode.REPEAT_ONE
+            YouTubeRepeatMode.REPEAT_ONE -> YouTubeRepeatMode.OFF
+        }
+        setYouTubeRepeatMode(nextMode)
+    }
+
+    fun setYouTubeRepeatMode(mode: YouTubeRepeatMode) {
+        audioPrefs.edit().putString(KEY_YT_REPEAT_MODE, mode.name).apply()
+        _uiState.update { it.copy(youtubeRepeatMode = mode) }
+    }
+
+    private fun loadRepeatMode(): YouTubeRepeatMode {
+        val raw = audioPrefs.getString(KEY_YT_REPEAT_MODE, null)
+        return YouTubeRepeatMode.entries.firstOrNull { it.name == raw }
+            ?: YouTubeRepeatMode.OFF
     }
 
     fun setYouTubeStartQualityMode(mode: YouTubeStartQualityMode) {
@@ -1185,6 +1238,7 @@ class PlayerManager(context: Context) {
         private const val KEY_AUTO_SYS_VOL_ENABLED = "auto_system_vol_enabled"
         private const val KEY_AUTO_SYS_VOL_PERCENT = "auto_system_vol_percent"
         private const val KEY_YT_START_QUALITY_MODE = "yt_start_quality_mode_v2"
+        private const val KEY_YT_REPEAT_MODE = "yt_repeat_mode_v1"
     }
 }
 

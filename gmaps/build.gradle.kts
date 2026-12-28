@@ -14,8 +14,8 @@ android {
         applicationId = "com.jaecoo.gmaps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 13
+        versionName = "1.5.4"
 
         val premiumBaseUrl = (project.findProperty("PREMIUM_BASE_URL") as? String)
             ?: "https://jaecoo-studio-portal.pages.dev"

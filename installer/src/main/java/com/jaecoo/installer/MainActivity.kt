@@ -885,6 +885,27 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
         }
     }
 
+    fun openCarSystemSettings() {
+        val ip = _ui.value.ipInput.trim()
+        val isEn = _ui.value.lang == InstallerLang.EN
+        if (ip.isBlank()) {
+            _ui.update { it.copy(statusText = if (isEn) "Please enter car IP first" else "กรุณาระบุ IP รถก่อน") }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(isBusy = true, statusText = if (isEn) "Opening Car System Settings..." else "กำลังเปิดหน้า System บนจอรถ...") }
+            client.openCarSystemSettings(ip)
+                .onSuccess {
+                    log("UTILITY", "Opened System settings on $ip")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Opened Car System Settings" else "เปิดหน้า System บนจอรถแล้ว") }
+                }
+                .onFailure { err ->
+                    log("ERR", "Open System failed: ${err.message}")
+                    _ui.update { it.copy(isBusy = false, statusText = if (isEn) "Open Car System failed: ${err.message}" else "เปิดหน้า System ไม่สำเร็จ: ${err.message}") }
+                }
+        }
+    }
+
     fun rebootCarHeadUnit() {
         val ip = _ui.value.ipInput.trim()
         val isEn = _ui.value.lang == InstallerLang.EN
@@ -1764,6 +1785,18 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                             tr("📶 เปิดหน้าเลือก Wi-Fi บนรถ", "📶 Open Car Wi-Fi Settings"),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = vm::openCarSystemSettings,
+                        enabled = !ui.isBusy && ui.ipInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            tr("⚙️ เปิดหน้า System บนรถ", "⚙️ Open Car System Settings"),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF38BDF8)
                         )
                     }
                     Button(

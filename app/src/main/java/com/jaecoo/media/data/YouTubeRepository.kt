@@ -48,6 +48,8 @@ class YouTubeRepository(
     }
     @Volatile
     private var visionOsVisitorData: String? = null
+    @Volatile
+    private var lastIpBotBlockAtMs: Long = 0L
     private val random = SecureRandom()
 
     private val client = OkHttpClient.Builder()
@@ -1090,6 +1092,14 @@ class YouTubeRepository(
 
         fun recordError(label: String, message: String?) {
             val clean = message?.trim()?.takeIf { it.isNotBlank() } ?: return
+            if (clean.contains("LOGIN_REQUIRED", ignoreCase = true) ||
+                clean.contains("confirm that you're not a bot", ignoreCase = true)
+            ) {
+                lastIpBotBlockAtMs = System.currentTimeMillis()
+                if (label == "VISIONOS") {
+                    visionOsVisitorData = null
+                }
+            }
             val formatted = "$label: $clean"
             lastError = formatted
             if (label != "WEB_EMBED") {
@@ -1304,6 +1314,26 @@ class YouTubeRepository(
                     )
                 }
             }
+            "TV_EMBED" -> {
+                val vd = getVisitorData()
+                tryCandidate("TV_EMBED", visitorForParse = vd) {
+                    fetchCustomPlayerClient(
+                        videoId = videoId,
+                        clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                        clientVersion = "2.0",
+                        headerClientId = "85",
+                        userAgent = SmartTubeAuthManager.TV_USER_AGENT,
+                        visitorData = vd,
+                        signatureTimestamp = getSignatureTimestamp(),
+                        extraClientContext = {
+                            put(
+                                "thirdParty",
+                                JSONObject().put("embedUrl", "https://www.youtube.com/")
+                            )
+                        }
+                    )
+                }
+            }
             "WEB_EMBED" -> {
                 val vd = getVisitorData()
                 tryCandidate("WEB_EMBED", visitorForParse = vd) {
@@ -1327,10 +1357,19 @@ class YouTubeRepository(
             else -> null
         }
 
-        val orderedClients = if (isLiveHint) {
-            listOf("ANDROID", "VISIONOS", "IOS", "TV_AUTH", "TV_GUEST", "WEB_SAFARI", "MWEB", "WEB_EMBED", "ANDROID_VR")
-        } else {
-            listOf("VISIONOS", "IOS", "ANDROID", "ANDROID_KIDS", "TV_AUTH", "TV_GUEST", "MWEB", "WEB_SAFARI", "WEB_EMBED", "ANDROID_VR")
+        val isLoggedIn = authManager.accountState.value.isLoggedIn
+        val recentBotBlock = (System.currentTimeMillis() - lastIpBotBlockAtMs) < 15 * 60_000L
+        val orderedClients = when {
+            isLiveHint && isLoggedIn && recentBotBlock ->
+                listOf("TV_AUTH", "ANDROID_VR", "ANDROID", "VISIONOS", "IOS", "TV_EMBED", "TV_GUEST", "WEB_SAFARI", "MWEB", "WEB_EMBED")
+            isLiveHint ->
+                listOf("ANDROID", "ANDROID_VR", "VISIONOS", "IOS", "TV_AUTH", "TV_EMBED", "TV_GUEST", "WEB_SAFARI", "MWEB", "WEB_EMBED")
+            isLoggedIn && recentBotBlock ->
+                listOf("TV_AUTH", "ANDROID_VR", "TV_EMBED", "VISIONOS", "IOS", "ANDROID", "ANDROID_KIDS", "TV_GUEST", "MWEB", "WEB_SAFARI", "WEB_EMBED")
+            isLoggedIn ->
+                listOf("VISIONOS", "ANDROID_VR", "TV_AUTH", "IOS", "ANDROID", "ANDROID_KIDS", "TV_EMBED", "TV_GUEST", "MWEB", "WEB_SAFARI", "WEB_EMBED")
+            else ->
+                listOf("VISIONOS", "ANDROID_VR", "IOS", "ANDROID", "ANDROID_KIDS", "TV_EMBED", "TV_GUEST", "MWEB", "WEB_SAFARI", "WEB_EMBED")
         }
 
         val primaryOrder = orderedClients.filter { it !in excludeClients }
@@ -1396,16 +1435,26 @@ class YouTubeRepository(
         val remainingOpts = opts.filter { it !== primaryOpt }
         if (remainingOpts.isEmpty()) return null
 
-        // Only probe 1 lightweight fallback (progressive MP4 or HLS) before advancing to the next client.
-        val fallbackCandidate = remainingOpts.firstOrNull { !it.isHls && it.audioUrl == null }
-            ?: remainingOpts.firstOrNull { it.isHls }
-            ?: remainingOpts.last()
-
-        return if (probeSingleOption(fallbackCandidate)) {
-            extracted.copy(options = listOf(fallbackCandidate))
+        val fallbackCandidates = if (sourceClient == "TV_AUTH" || sourceClient == "TV_EMBED") {
+            listOfNotNull(
+                remainingOpts.firstOrNull { !it.isHls && it.audioUrl == null },
+                remainingOpts.firstOrNull { it.isHls },
+                remainingOpts.lastOrNull()
+            ).distinctBy { it.videoUrl }
         } else {
-            null
+            listOfNotNull(
+                remainingOpts.firstOrNull { !it.isHls && it.audioUrl == null }
+                    ?: remainingOpts.firstOrNull { it.isHls }
+                    ?: remainingOpts.lastOrNull()
+            )
         }
+
+        for (candidate in fallbackCandidates) {
+            if (probeSingleOption(candidate)) {
+                return extracted.copy(options = listOf(candidate))
+            }
+        }
+        return null
     }
 
     private fun expandAndProbeLiveHlsOptions(
@@ -2872,7 +2921,7 @@ class YouTubeRepository(
                 "ANDROID_VR" -> ANDROID_VR_USER_AGENT
                 "ANDROID_KIDS" -> ANDROID_KIDS_USER_AGENT
                 "IOS" -> IOS_USER_AGENT
-                "TV_AUTH", "TV_GUEST" -> SmartTubeAuthManager.TV_USER_AGENT
+                "TV_AUTH", "TV_GUEST", "TV_EMBED" -> SmartTubeAuthManager.TV_USER_AGENT
                 "MWEB" -> MWEB_USER_AGENT
                 "WEB_SAFARI" -> SAFARI_USER_AGENT
                 else -> userAgentForStreamUrl(fallbackUrl)

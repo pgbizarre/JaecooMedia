@@ -714,6 +714,43 @@ class StudioViewModel {
         }
     }
 
+    fun openCarSystemSettings() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return toast("กรุณากรอก IP รถก่อน")
+        scope.launch {
+            _ui.update { it.copy(isBusy = true, statusToast = "กำลังเปิดหน้า System บนจอรถ...") }
+            var ok = false
+            var errMsg = ""
+
+            if (_ui.value.adbOnline || bridge.probeHost(ip)?.adbOpen() == true) {
+                val res = bridge.runShellCommand(
+                    ip,
+                    "am start -n com.android.settings/.Settings\\\$SystemDashboardActivity || am start -a android.settings.SYSTEM_SETTINGS || am start -a android.settings.SETTINGS"
+                )
+                ok = res.ok() && (!res.output().contains("Error", ignoreCase = true) || res.output().contains("Starting:", ignoreCase = true))
+                if (!ok) errMsg = res.output()
+            }
+            if (!ok && _ui.value.httpOnline) {
+                val res = bridge.proxyToCarHttp(ip, "POST", "/api/system/system-settings", "application/json", "{}".toByteArray())
+                val j = runCatching { JSONObject(String(res.body(), Charsets.UTF_8)) }.getOrNull()
+                ok = res.statusCode() == 200 && j?.optBoolean("ok", false) == true
+                if (!ok) errMsg = j?.optString("error").orEmpty().ifBlank { "HTTP ${res.statusCode()}" }
+            }
+
+            _ui.update {
+                it.copy(
+                    isBusy = false,
+                    logs = bridge.getLogs(),
+                    statusToast = if (ok) {
+                        "เปิดหน้า System บนจอรถแล้ว"
+                    } else {
+                        "เปิดหน้า System ไม่สำเร็จ: ${errMsg.ifBlank { "ตรวจสอบการเชื่อมต่อรถ" }}"
+                    }
+                )
+            }
+        }
+    }
+
     fun rebootHeadUnit() {
         val ip = _ui.value.ipInput.trim()
         val isEn = _ui.value.lang == StudioLang.EN

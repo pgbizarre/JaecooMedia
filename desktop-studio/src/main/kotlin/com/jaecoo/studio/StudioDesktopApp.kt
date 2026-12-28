@@ -1004,6 +1004,13 @@ private fun OverviewPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalett
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(tr("📶 เปิดหน้าเลือก Wi-Fi บนรถ", "📶 Open Car Wi-Fi Settings"), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = vm::openCarSystemSettings,
+                    enabled = ui.isConnected && !ui.isBusy,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(tr("⚙️ เปิดหน้า System บนรถ", "⚙️ Open Car System Settings"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CyanAccent, maxLines = 1, softWrap = false) }
+                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { showRebootConfirmDialog = true },
                     enabled = ui.isConnected && !ui.isBusy,

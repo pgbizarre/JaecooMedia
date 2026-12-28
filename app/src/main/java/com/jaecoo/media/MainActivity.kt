@@ -392,14 +392,6 @@ private fun MainActivity.JaecooMediaRoot(
                     onClick = { viewModel.selectTab(MainTab.RADIO) },
                     modifier = Modifier.weight(1f)
                 )
-                TopNavTabButton(
-                    label = "Premium",
-                    icon = Icons.Default.WorkspacePremium,
-                    selected = selectedTab == MainTab.PREMIUM,
-                    accentColor = FavoriteGold,
-                    onClick = { viewModel.selectTab(MainTab.PREMIUM) },
-                    modifier = Modifier.weight(1f)
-                )
                 TopRemoteIconButton(
                     active = webRemoteStatus.isRunning,
                     selected = showRemoteDialog,
@@ -458,7 +450,8 @@ private fun MainActivity.JaecooMediaRoot(
             onDownloadOffline = {
                 activeYtForDownload?.video?.let { viewModel.downloadVideoForOffline(it) }
             },
-            onCancelOfflineDownload = viewModel::cancelOfflineDownload
+            onCancelOfflineDownload = viewModel::cancelOfflineDownload,
+            onCycleRepeatMode = viewModel.playerManager::cycleYouTubeRepeatMode
         )
 
         Box(
@@ -559,6 +552,8 @@ private fun MainActivity.JaecooMediaRoot(
                         onMovePlayNextToFirst = viewModel::movePlayNextToFirst,
                         onRemovePlayNext = viewModel::removeFromPlayNextQueue,
                         onClearPlayNext = viewModel::clearPlayNextQueue,
+                        repeatMode = playerState.youtubeRepeatMode,
+                        onCycleRepeatMode = viewModel.playerManager::cycleYouTubeRepeatMode,
                         onDismissStatusMessage = viewModel::dismissYouTubeStatusBanner
                     )
                 }
