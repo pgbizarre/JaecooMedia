@@ -92,9 +92,11 @@ class AdbTcpClient(
         }
     }
 
-    fun runShell(command: String): String {
+    fun runShell(command: String): String = runService("shell:$command")
+
+    fun runService(service: String): String {
         val localId = nextLocalId++
-        val dest = "shell:$command\u0000".toByteArray(StandardCharsets.UTF_8)
+        val dest = "$service\u0000".toByteArray(StandardCharsets.UTF_8)
         sendPacket(A_OPEN, localId, 0, dest)
 
         var remoteId = 0

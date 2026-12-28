@@ -620,6 +620,7 @@ private fun StudioSidebar(vm: StudioViewModel, ui: StudioUiState, p: StudioPalet
                 Text(pane.iconLabel, fontSize = 14.sp)
                 val paneLabel = when (pane) {
                     StudioPane.OVERVIEW -> "Studio Canvas"
+                    StudioPane.SYSTEM_GMAPS -> tr("Maps แก้ /system", "System Maps (/system)")
                     StudioPane.SERVICE -> "Backup & Service"
                     StudioPane.MEDIA -> "M3U / Media Deck"
                     StudioPane.ANDROID -> tr("มือถือ Android", "Android Phone")
@@ -797,6 +798,7 @@ private fun StudioCenterCanvas(
 
             when (ui.activePane) {
                 StudioPane.OVERVIEW -> OverviewPane(vm, ui, p)
+                StudioPane.SYSTEM_GMAPS -> SystemGmapsPane(vm, ui, p)
                 StudioPane.SERVICE -> ServicePane(vm, ui, p)
                 StudioPane.MEDIA -> MediaPane(vm, ui, p)
                 StudioPane.ANDROID -> AndroidCompanionPane(vm, ui, p)
@@ -1317,6 +1319,10 @@ private fun ServicePane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = ui.isConnected) { vm.setSvcAutoBackup(!ui.svcAutoBackup) }) {
                 Checkbox(checked = ui.svcAutoBackup, onCheckedChange = vm::setSvcAutoBackup, enabled = ui.isConnected)
                 Text(tr("สำรอง .zip อัตโนมัติก่อนซ่อน/ลบ", "Auto-backup .zip before hiding/removing"), color = p.muted, fontSize = 12.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(enabled = ui.isConnected) { vm.setSvcCleanSystemMod(!ui.svcCleanSystemMod) }) {
+                Checkbox(checked = ui.svcCleanSystemMod, onCheckedChange = vm::setSvcCleanSystemMod, enabled = ui.isConnected)
+                Text(tr("ล้างไฟล์ System WebView / microG (/system) ด้วย (ถ้ามี)", "Also clean System WebView / microG in /system (if present)"), color = p.muted, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -1992,5 +1998,231 @@ private fun pickLocalDirectory(title: String): File? {
         File(dir, file)
     } finally {
         System.setProperty("apple.awt.fileDialogForDirectories", "false")
+    }
+}
+
+@Composable
+private fun SystemGmapsPane(vm: StudioViewModel, ui: StudioUiState, p: StudioPalette) {
+    val st = ui.sysModStatus
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+
+    if (showRestoreConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            containerColor = p.surface,
+            title = { Text(tr("ถอนการติดตั้ง & คืนค่า /system เดิม?", "Remove & Restore /system?"), color = AmberAccent, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    tr(
+                        "ระบบจะลบเฉพาะไฟล์ที่แท็บนี้เพิ่มเข้าไปใน /system (JaecooWebView, JaecooMicroGCore, JaecooMicroGProxy, permissions xml) และถอน Google Maps ออก โดยไม่แตะไฟล์เดิมของรถ",
+                        "Removes only files added to /system by this tab (JaecooWebView, JaecooMicroGCore, JaecooMicroGProxy, permissions xml) and uninstalls Google Maps without touching stock files."
+                    ),
+                    color = p.muted,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        vm.restoreSystemGoogleMapsSuite(ui.sysRebootAfter)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseAccent)
+                ) { Text(tr("ยืนยันถอนการติดตั้ง", "Confirm Restore"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showRestoreConfirm = false }) { Text(tr("ยกเลิก", "Cancel")) }
+            }
+        )
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Text(tr("System Google Maps (/system Mod)", "System Google Maps (/system Mod)"), color = p.text, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                tr(
+                    "ทางเลือกเสริม: ติดตั้ง Google Maps ตัวจริง + microG + System WebView ลง /system (แนวทางเดียวกับ japp.cloud)",
+                    "Optional path: Install real Google Maps + microG + System WebView into /system (japp.cloud style)."
+                ),
+                color = p.muted,
+                fontSize = 13.sp
+            )
+        }
+        OutlinedButton(onClick = vm::checkSystemModCapability, enabled = ui.adbOnline && !ui.sysModBusy) {
+            Text(tr("🔍 เช็คสิทธิ์ /system", "🔍 Check /system"), maxLines = 1, softWrap = false)
+        }
+    }
+
+    GlassCard(p, Modifier.fillMaxWidth(), borderColor = AmberAccent.copy(alpha = 0.7f)) {
+        Text("⚠️ SYSTEM PARTITION NOTICE", color = AmberAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr(
+                "• แท็บนี้มีการแก้ไขพาร์ทิชัน /system (ต้องใช้ adb root + adb remount และอาจต้องปลด dm-verity)\n" +
+                    "• หากไม่อยากแตะไฟล์ระบบ ให้ใช้ JaecooGMaps ในแท็บ Studio Canvas แทน (ไม่แก้ /system)\n" +
+                    "• ก่อนนำรถเข้าศูนย์หรืออัปเดต OTA สามารถกดถอนจากแท็บนี้ หรือกด 'คืนรถเดิม 100%' ในแท็บ Backup & Service ได้จากที่เดียวกัน",
+                "• This tab modifies /system (requires adb root + adb remount and possibly disabling dm-verity).\n" +
+                    "• If you prefer zero /system edits, use JaecooGMaps in Studio Canvas instead.\n" +
+                    "• Before dealer service or OTA, you can restore from here or directly via 'Restore 100% Factory Stock' in Backup & Service."
+            ),
+            color = p.text,
+            fontSize = 12.sp,
+            lineHeight = 18.sp
+        )
+    }
+
+    if (ui.sysModMsg != null) {
+        GlassCard(p, Modifier.fillMaxWidth(), borderColor = if (ui.sysModIsError) RoseAccent else MintAccent) {
+            Text(
+                ui.sysModMsg,
+                color = if (ui.sysModIsError) RoseAccent else MintAccent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassCard(p, Modifier.weight(1f)) {
+            Text("1. SYSTEM CAPABILITY CHECK", color = CyanAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(tr("สถานะเครื่อง & พาร์ทิชัน /system", "Root & /system Status"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr("ADB Wi-Fi (:5555): ", "ADB Wi-Fi (:5555): ") + if (ui.adbOnline) "✅ เชื่อมต่อแล้ว" else "❌ ยังไม่เชื่อมต่อ",
+                color = if (ui.adbOnline) MintAccent else p.muted,
+                fontSize = 12.5.sp
+            )
+            if (st != null) {
+                Text("ADB Root: " + if (st.rootReady()) "✅ ผ่าน (uid=0)" else "❌ ไม่ผ่าน", color = if (st.rootReady()) MintAccent else RoseAccent, fontSize = 12.5.sp)
+                Text("/system RW: " + if (st.systemWritable()) "✅ เขียนได้ (ว่าง ${st.systemFreeSpace()})" else "❌ Read-Only (verity=${st.verityMode()})", color = if (st.systemWritable()) MintAccent else AmberAccent, fontSize = 12.5.sp)
+                Text("WebView Feature: " + if (st.webviewFeaturePresent()) "✅ เปิดใช้งานแล้ว" else "⚪ ยังไม่เปิด", color = p.text, fontSize = 12.5.sp)
+                Text("System Mod: " + if (st.modInstalled()) "🛠️ ติดตั้งอยู่ (${st.installedPaths().size} รายการ)" else "⚪ ยังไม่ได้ติดตั้ง", color = if (st.modInstalled()) CyanAccent else p.muted, fontSize = 12.5.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = vm::checkSystemModCapability,
+                    enabled = ui.adbOnline && !ui.sysModBusy,
+                    colors = ButtonDefaults.buttonColors(containerColor = CyanAccent),
+                    modifier = Modifier.weight(1f)
+                ) { Text(tr("ตรวจสอบสิทธิ์", "Check Capability"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                OutlinedButton(
+                    onClick = vm::disableVerityAndReboot,
+                    enabled = ui.adbOnline && !ui.sysModBusy,
+                    modifier = Modifier.weight(1f)
+                ) { Text(tr("ปลด dm-verity + รีสตาร์ท", "Disable Verity + Reboot"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+            }
+        }
+
+        GlassCard(p, Modifier.weight(1f)) {
+            Text("3. UNINSTALL / RESTORE", color = RoseAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(tr("ถอนการติดตั้ง & คืนค่า /system เดิม", "Remove & Restore /system"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(
+                    "ลบเฉพาะไฟล์ JaecooWebView, microG และ permissions xml ที่เพิ่มไว้ พร้อมถอน Google Maps ออก (หรือกดคืนรถเดิม 100% ที่แท็บ Backup & Service ก็จะลบให้ด้วยอัตโนมัติ)",
+                    "Removes only added JaecooWebView, microG, and permissions xml files plus Google Maps (also integrated into Backup & Service -> Restore 100% Factory Stock)."
+                ),
+                color = p.muted,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { showRestoreConfirm = true },
+                enabled = ui.adbOnline && !ui.sysModBusy,
+                colors = ButtonDefaults.buttonColors(containerColor = RoseAccent),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(tr("🧹 ถอนการติดตั้ง & คืนค่า /system เดิม", "🧹 Uninstall & Restore /system"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            }
+        }
+    }
+
+    GlassCard(p, Modifier.fillMaxWidth()) {
+        Text("2. SELECT APKS & INSTALL TO /system", color = VioletAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(tr("เลือกไฟล์ .apk สำหรับติดตั้ง (arm64-v8a / Android 12+)", "Select .apk Files to Install (arm64-v8a / Android 12+)"), color = p.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+
+        SysModApkRow(
+            label = tr("1) Android System WebView (.apk)", "1) Android System WebView (.apk)"),
+            path = ui.sysWebViewPath,
+            onPick = { pickLocalFile("Select WebView APK", ".apk")?.let { vm.setSysWebViewPath(it.absolutePath) } },
+            onClear = { vm.setSysWebViewPath("") },
+            p = p
+        )
+        SysModApkRow(
+            label = tr("2) microG Services / GmsCore (.apk)", "2) microG Services / GmsCore (.apk)"),
+            path = ui.sysMicroGCorePath,
+            onPick = { pickLocalFile("Select microG Services APK", ".apk")?.let { vm.setSysMicroGCorePath(it.absolutePath) } },
+            onClear = { vm.setSysMicroGCorePath("") },
+            p = p
+        )
+        SysModApkRow(
+            label = tr("3) microG Companion / FakeStore (.apk) — ตัวเลือกเสริม", "3) microG Companion / FakeStore (.apk) — Optional"),
+            path = ui.sysMicroGProxyPath,
+            onPick = { pickLocalFile("Select microG Companion APK", ".apk")?.let { vm.setSysMicroGProxyPath(it.absolutePath) } },
+            onClear = { vm.setSysMicroGProxyPath("") },
+            p = p
+        )
+        SysModApkRow(
+            label = tr("4) Google Maps ตัวจริง (.apk, minAPI <= 31) — ตัวเลือกเสริม", "4) Official Google Maps (.apk, minAPI <= 31) — Optional"),
+            path = ui.sysGmapsPath,
+            onPick = { pickLocalFile("Select Google Maps APK", ".apk")?.let { vm.setSysGmapsPath(it.absolutePath) } },
+            onClear = { vm.setSysGmapsPath("") },
+            p = p
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { vm.setSysRebootAfter(!ui.sysRebootAfter) }) {
+            Checkbox(checked = ui.sysRebootAfter, onCheckedChange = vm::setSysRebootAfter)
+            Text(tr("รีสตาร์ทจอรถอัตโนมัติหลังติดตั้งเสร็จ (แนะนำ เพื่อให้ /system โหลดสิทธิ์ใหม่)", "Auto-reboot head unit after install (recommended to load /system permissions)"), color = p.muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = vm::installSystemGoogleMapsSuite,
+            enabled = ui.adbOnline && !ui.sysModBusy && (
+                ui.sysWebViewPath.isNotBlank() || ui.sysMicroGCorePath.isNotBlank() ||
+                    ui.sysMicroGProxyPath.isNotBlank() || ui.sysGmapsPath.isNotBlank()
+                ),
+            colors = ButtonDefaults.buttonColors(containerColor = MintAccent),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (ui.sysModBusy) tr("⏳ กำลังดำเนินการ...", "⏳ Working...")
+                else tr("🚀 ติดตั้งลง /system (WebView + microG + Google Maps)", "🚀 Install to /system (WebView + microG + Google Maps)"),
+                color = Color(0xFF062019),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun SysModApkRow(
+    label: String,
+    path: String,
+    onPick: () -> Unit,
+    onClear: () -> Unit,
+    p: StudioPalette
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = p.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (path.isBlank()) "ยังไม่ได้เลือกไฟล์" else path,
+                color = if (path.isBlank()) p.muted else CyanAccent,
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+        }
+        OutlinedButton(onClick = onPick) { Text("เลือก .apk", fontSize = 11.5.sp) }
+        if (path.isNotBlank()) {
+            OutlinedButton(onClick = onClear) { Text("ล้าง", color = RoseAccent, fontSize = 11.5.sp) }
+        }
     }
 }

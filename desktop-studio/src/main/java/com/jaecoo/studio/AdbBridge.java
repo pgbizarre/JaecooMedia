@@ -984,4 +984,277 @@ public class AdbBridge {
         }
         return bos.toByteArray();
     }
+
+    // --- System-Mod Google Maps + microG + WebView (/system) ---
+
+    public static final String SYSMOD_MANIFEST_PATH = "/system/etc/jaecoo_sysmod.manifest";
+
+    public record SystemModStatus(
+        boolean adbOnline,
+        boolean rootReady,
+        boolean systemWritable,
+        boolean webviewFeaturePresent,
+        boolean modInstalled,
+        String verityMode,
+        String systemFreeSpace,
+        List<String> installedPaths,
+        String summary
+    ) {}
+
+    public record SystemModResult(
+        boolean ok,
+        String message,
+        boolean needsReboot
+    ) {}
+
+    public SystemModStatus checkSystemModCapability(String ip) {
+        if (!isAdbAvailable()) {
+            return new SystemModStatus(false, false, false, false, false, "", "", List.of(), "ไม่พบคำสั่ง adb");
+        }
+        String target = normalizeTarget(ip);
+        connectWifiAdb(ip);
+        if (!"device".equals(getAdbDeviceState(target))) {
+            return new SystemModStatus(false, false, false, false, false, "", "", List.of(), "ยังไม่ได้เชื่อมต่อ ADB :5555");
+        }
+
+        // Try adb root so we can test actual root & remount capability
+        CmdResult rootRes = runAdb(12, "-s", target, "root");
+        try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
+        connectWifiAdb(ip);
+
+        String idOut = runAdbQuiet(10, "-s", target, "shell", "id").output();
+        boolean rootReady = idOut.contains("uid=0(");
+        String verity = runAdbQuiet(10, "-s", target, "shell", "getprop ro.boot.veritymode").output().trim();
+        String dfOut = runAdbQuiet(10, "-s", target, "shell", "df -h /system | tail -n 1").output().trim();
+        String freeSpace = "";
+        if (!dfOut.isEmpty()) {
+            String[] parts = dfOut.split("\\s+");
+            if (parts.length >= 4) freeSpace = parts[3];
+        }
+
+        boolean webviewFeature = runAdbQuiet(10, "-s", target, "shell", "pm list features | grep android.software.webview")
+            .output().contains("android.software.webview");
+
+        boolean systemWritable = false;
+        if (rootReady) {
+            runAdbQuiet(15, "-s", target, "remount");
+            CmdResult rwTest = runAdbQuiet(10, "-s", target, "shell",
+                "mount -o rw,remount /system 2>/dev/null || mount -o rw,remount / 2>/dev/null; " +
+                "(touch /system/etc/.jaecoo_rw_chk && rm -f /system/etc/.jaecoo_rw_chk && echo RW_OK) || echo RW_FAIL");
+            systemWritable = rwTest.output().contains("RW_OK");
+        }
+
+        String manifestCheck = runAdbQuiet(10, "-s", target, "shell",
+            "if [ -f " + SYSMOD_MANIFEST_PATH + " ]; then cat " + SYSMOD_MANIFEST_PATH + "; fi; " +
+            "for p in /system/app/JaecooWebView /system/priv-app/JaecooMicroGCore /system/priv-app/JaecooMicroGProxy " +
+            "/system/etc/permissions/android.software.webview.xml /system/etc/permissions/privapp-permissions-jaecoo-microg.xml; " +
+            "do [ -e \"$p\" ] && echo \"$p\"; done").output();
+
+        Set<String> foundPaths = new LinkedHashSet<>();
+        for (String line : manifestCheck.split("\\r?\\n")) {
+            String t = line.trim();
+            if (t.startsWith("/system/")) foundPaths.add(t);
+        }
+        boolean modInstalled = !foundPaths.isEmpty();
+
+        String summary = buildStringSummary(rootReady, systemWritable, webviewFeature, modInstalled, verity, freeSpace, rootRes.output());
+        log("SYSMOD", "Capability check: root=" + rootReady + " rw=" + systemWritable + " webview=" + webviewFeature + " mod=" + modInstalled + " verity=" + verity);
+        return new SystemModStatus(
+            true,
+            rootReady,
+            systemWritable,
+            webviewFeature,
+            modInstalled,
+            verity.isEmpty() ? "unknown" : verity,
+            freeSpace,
+            new ArrayList<>(foundPaths),
+            summary
+        );
+    }
+
+    private String buildStringSummary(boolean rootReady, boolean systemWritable, boolean webviewFeature, boolean modInstalled, String verity, String freeSpace, String rootOut) {
+        if (!rootReady) {
+            return "ADB Root ยังไม่ผ่าน (" + (rootOut.isEmpty() ? "adbd ไม่รองรับ root" : rootOut.trim()) + ")";
+        }
+        if (!systemWritable) {
+            return "ได้สิทธิ์ Root แล้ว แต่ /system ยังเป็น Read-Only (verity=" + (verity.isEmpty() ? "active" : verity) + ") — ลองกด Disable Verity แล้วรีสตาร์ท";
+        }
+        return "พร้อมใช้งาน Root + /system RW" +
+            (freeSpace.isEmpty() ? "" : " (ว่าง " + freeSpace + ")") +
+            (webviewFeature ? " • WebView Feature เปิดแล้ว" : " • ยังไม่มี WebView Feature") +
+            (modInstalled ? " • พบไฟล์ System Mod ติดตั้งอยู่" : "");
+    }
+
+    public SystemModResult disableVerityAndReboot(String ip) {
+        if (!isAdbAvailable()) return new SystemModResult(false, "ไม่พบคำสั่ง adb", false);
+        String target = normalizeTarget(ip);
+        connectWifiAdb(ip);
+        runAdb(12, "-s", target, "root");
+        try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+        connectWifiAdb(ip);
+        CmdResult dis = runAdb(15, "-s", target, "disable-verity");
+        log("SYSMOD", "disable-verity: " + dis.output());
+        if (!dis.ok() && !dis.output().toLowerCase(Locale.ROOT).contains("verity")) {
+            return new SystemModResult(false, "disable-verity ไม่สำเร็จ: " + dis.output(), false);
+        }
+        runAdb(10, "-s", target, "reboot");
+        return new SystemModResult(true, "สั่ง disable-verity และรีสตาร์ทจอรถแล้ว รอจอรถเปิดใหม่แล้วค่อยเชื่อมต่ออีกครั้ง", true);
+    }
+
+    private String ensureRootAndRemount(String ip) {
+        String target = normalizeTarget(ip);
+        connectWifiAdb(ip);
+        runAdb(12, "-s", target, "root");
+        try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
+        connectWifiAdb(ip);
+        String idOut = runAdbQuiet(10, "-s", target, "shell", "id").output();
+        if (!idOut.contains("uid=0(")) {
+            return "ไม่สามารถขอสิทธิ์ adb root ได้ (" + idOut.trim() + ")";
+        }
+        runAdb(15, "-s", target, "remount");
+        CmdResult rw = runAdbQuiet(10, "-s", target, "shell",
+            "mount -o rw,remount /system 2>/dev/null || mount -o rw,remount / 2>/dev/null; " +
+            "(touch /system/etc/.jaecoo_rw_chk && rm -f /system/etc/.jaecoo_rw_chk && echo RW_OK) || echo RW_FAIL");
+        if (!rw.output().contains("RW_OK")) {
+            return "mount /system แบบเขียน (RW) ไม่สำเร็จ — กรุณากด 'ปลด dm-verity + รีสตาร์ท' ก่อน";
+        }
+        return null;
+    }
+
+    public SystemModResult installSystemGoogleMapsSuite(
+        String ip,
+        File webviewApk,
+        File microGCoreApk,
+        File microGProxyApk,
+        File gmapsApk,
+        boolean rebootAfter
+    ) {
+        if (!isAdbAvailable()) return new SystemModResult(false, "ไม่พบคำสั่ง adb", false);
+        if (webviewApk == null && microGCoreApk == null && microGProxyApk == null && gmapsApk == null) {
+            return new SystemModResult(false, "กรุณาเลือกไฟล์ .apk อย่างน้อย 1 ไฟล์", false);
+        }
+        String target = normalizeTarget(ip);
+        String err = ensureRootAndRemount(ip);
+        if (err != null) return new SystemModResult(false, err, false);
+
+        List<String> tracked = new ArrayList<>();
+        try {
+            if (webviewApk != null && webviewApk.exists()) {
+                log("SYSMOD", "Installing System WebView -> /system/app/JaecooWebView");
+                runAdb(10, "-s", target, "shell", "mkdir -p /system/app/JaecooWebView && chmod 0755 /system/app/JaecooWebView");
+                CmdResult pushRes = runAdb(180, "-s", target, "push", webviewApk.getAbsolutePath(), "/system/app/JaecooWebView/JaecooWebView.apk");
+                if (!pushRes.ok()) return new SystemModResult(false, "ส่ง WebView.apk ไม่สำเร็จ: " + pushRes.output(), false);
+                runAdb(10, "-s", target, "shell", "chmod 0644 /system/app/JaecooWebView/JaecooWebView.apk");
+                tracked.add("/system/app/JaecooWebView");
+
+                File xmlTmp = new File(workDir, "android.software.webview.xml");
+                Files.writeString(xmlTmp.toPath(),
+                    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<permissions>\n    <feature name=\"android.software.webview\" />\n</permissions>\n",
+                    StandardCharsets.UTF_8);
+                runAdb(10, "-s", target, "shell", "mkdir -p /system/etc/permissions");
+                CmdResult xmlPush = runAdb(20, "-s", target, "push", xmlTmp.getAbsolutePath(), "/system/etc/permissions/android.software.webview.xml");
+                if (!xmlPush.ok()) return new SystemModResult(false, "ส่ง android.software.webview.xml ไม่สำเร็จ: " + xmlPush.output(), false);
+                runAdb(10, "-s", target, "shell", "chmod 0644 /system/etc/permissions/android.software.webview.xml");
+                tracked.add("/system/etc/permissions/android.software.webview.xml");
+            }
+
+            if (microGCoreApk != null && microGCoreApk.exists()) {
+                log("SYSMOD", "Installing microG Services -> /system/priv-app/JaecooMicroGCore");
+                runAdb(10, "-s", target, "shell", "mkdir -p /system/priv-app/JaecooMicroGCore && chmod 0755 /system/priv-app/JaecooMicroGCore");
+                CmdResult pushRes = runAdb(180, "-s", target, "push", microGCoreApk.getAbsolutePath(), "/system/priv-app/JaecooMicroGCore/JaecooMicroGCore.apk");
+                if (!pushRes.ok()) return new SystemModResult(false, "ส่ง microG Services.apk ไม่สำเร็จ: " + pushRes.output(), false);
+                runAdb(10, "-s", target, "shell", "chmod 0644 /system/priv-app/JaecooMicroGCore/JaecooMicroGCore.apk");
+                tracked.add("/system/priv-app/JaecooMicroGCore");
+            }
+
+            if (microGProxyApk != null && microGProxyApk.exists()) {
+                log("SYSMOD", "Installing microG Companion -> /system/priv-app/JaecooMicroGProxy");
+                runAdb(10, "-s", target, "shell", "mkdir -p /system/priv-app/JaecooMicroGProxy && chmod 0755 /system/priv-app/JaecooMicroGProxy");
+                CmdResult pushRes = runAdb(120, "-s", target, "push", microGProxyApk.getAbsolutePath(), "/system/priv-app/JaecooMicroGProxy/JaecooMicroGProxy.apk");
+                if (!pushRes.ok()) return new SystemModResult(false, "ส่ง microG Companion.apk ไม่สำเร็จ: " + pushRes.output(), false);
+                runAdb(10, "-s", target, "shell", "chmod 0644 /system/priv-app/JaecooMicroGProxy/JaecooMicroGProxy.apk");
+                tracked.add("/system/priv-app/JaecooMicroGProxy");
+            }
+
+            if ((microGCoreApk != null && microGCoreApk.exists()) || (microGProxyApk != null && microGProxyApk.exists())) {
+                File privXml = new File(workDir, "privapp-permissions-jaecoo-microg.xml");
+                Files.writeString(privXml.toPath(),
+                    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                    "<permissions>\n" +
+                    "    <privapp-permissions package=\"com.google.android.gms\">\n" +
+                    "        <permission name=\"android.permission.FAKE_PACKAGE_SIGNATURE\" />\n" +
+                    "        <permission name=\"android.permission.INSTALL_LOCATION_PROVIDER\" />\n" +
+                    "        <permission name=\"android.permission.ACCESS_BACKGROUND_LOCATION\" />\n" +
+                    "        <permission name=\"android.permission.UPDATE_APP_OPS_STATS\" />\n" +
+                    "        <permission name=\"android.permission.READ_DEVICE_CONFIG\" />\n" +
+                    "    </privapp-permissions>\n" +
+                    "    <privapp-permissions package=\"com.android.vending\">\n" +
+                    "        <permission name=\"android.permission.FAKE_PACKAGE_SIGNATURE\" />\n" +
+                    "    </privapp-permissions>\n" +
+                    "</permissions>\n",
+                    StandardCharsets.UTF_8);
+                CmdResult privPush = runAdb(20, "-s", target, "push", privXml.getAbsolutePath(), "/system/etc/permissions/privapp-permissions-jaecoo-microg.xml");
+                if (!privPush.ok()) return new SystemModResult(false, "ส่ง privapp-permissions xml ไม่สำเร็จ: " + privPush.output(), false);
+                runAdb(10, "-s", target, "shell", "chmod 0644 /system/etc/permissions/privapp-permissions-jaecoo-microg.xml");
+                tracked.add("/system/etc/permissions/privapp-permissions-jaecoo-microg.xml");
+            }
+
+            if (!tracked.isEmpty()) {
+                tracked.add(SYSMOD_MANIFEST_PATH);
+                File manifestTmp = new File(workDir, "jaecoo_sysmod.manifest");
+                Files.writeString(manifestTmp.toPath(), String.join("\n", tracked) + "\n", StandardCharsets.UTF_8);
+                runAdb(15, "-s", target, "push", manifestTmp.getAbsolutePath(), SYSMOD_MANIFEST_PATH);
+                runAdb(10, "-s", target, "shell", "chmod 0644 " + SYSMOD_MANIFEST_PATH);
+            }
+
+            if (gmapsApk != null && gmapsApk.exists()) {
+                log("SYSMOD", "Installing Google Maps APK -> " + gmapsApk.getName());
+                CmdResult gmRes = installApk(ip, gmapsApk);
+                if (!gmRes.ok()) {
+                    return new SystemModResult(false, "ติดตั้งไฟล์ระบบสำเร็จ แต่ลง Google Maps.apk ไม่ผ่าน: " + gmRes.output(), true);
+                }
+            }
+
+            runAdb(10, "-s", target, "shell", "sync");
+            if (rebootAfter) {
+                runAdb(10, "-s", target, "reboot");
+            }
+            return new SystemModResult(
+                true,
+                "ติดตั้ง System WebView + microG + Google Maps เรียบร้อยแล้ว" + (rebootAfter ? " (กำลังรีสตาร์ทจอรถ)" : " (กรุณารีสตาร์ทจอรถ 1 ครั้ง)"),
+                !rebootAfter
+            );
+        } catch (Exception e) {
+            return new SystemModResult(false, "เกิดข้อผิดพลาด: " + e.getMessage(), false);
+        }
+    }
+
+    public SystemModResult restoreSystemGoogleMapsSuite(String ip, boolean rebootAfter) {
+        if (!isAdbAvailable()) return new SystemModResult(false, "ไม่พบคำสั่ง adb", false);
+        String target = normalizeTarget(ip);
+        String err = ensureRootAndRemount(ip);
+        if (err != null) return new SystemModResult(false, err, false);
+
+        runAdb(20, "-s", target, "shell",
+            "if [ -f " + SYSMOD_MANIFEST_PATH + " ]; then " +
+            "  while IFS= read -r p; do [ -n \"$p\" ] && rm -rf \"$p\"; done < " + SYSMOD_MANIFEST_PATH + "; " +
+            "fi; " +
+            "rm -rf /system/app/JaecooWebView /system/priv-app/JaecooMicroGCore /system/priv-app/JaecooMicroGProxy " +
+            "/system/etc/permissions/android.software.webview.xml /system/etc/permissions/privapp-permissions-jaecoo-microg.xml " +
+            SYSMOD_MANIFEST_PATH + "; sync");
+
+        for (String pkg : List.of("com.google.android.apps.maps", "com.google.android.gms", "com.android.vending", "com.google.android.webview")) {
+            runAdbQuiet(20, "-s", target, "uninstall", pkg);
+        }
+
+        if (rebootAfter) {
+            runAdb(10, "-s", target, "reboot");
+        }
+        log("SYSMOD", "Restored /system by removing tracked Jaecoo WebView/microG files");
+        return new SystemModResult(
+            true,
+            "ถอนไฟล์ System WebView / microG และ Google Maps ออกจาก /system เรียบร้อยแล้ว" + (rebootAfter ? " (กำลังรีสตาร์ทจอรถ)" : " (แนะนำรีสตาร์ทจอรถ 1 ครั้งก่อนเข้าศูนย์)"),
+            !rebootAfter
+        );
+    }
 }

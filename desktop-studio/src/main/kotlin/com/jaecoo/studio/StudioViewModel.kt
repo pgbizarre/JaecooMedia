@@ -20,6 +20,7 @@ import java.util.prefs.Preferences
 
 enum class StudioPane(val title: String, val iconLabel: String) {
     OVERVIEW("Studio Canvas", "✦"),
+    SYSTEM_GMAPS("System Maps (/system)", "🗺️"),
     SERVICE("Backup & Service", "🔧"),
     MEDIA("M3U / Media Deck", "📺"),
     ANDROID("มือถือ Android", "📱"),
@@ -89,7 +90,18 @@ data class StudioUiState(
     // Media Deck state
     val nowTitle: String = "ยังไม่ได้เล่นสื่อ",
     val nowSubtitle: String = "เชื่อมต่อ WIFI : 8088 เพื่อควบคุมการเล่น",
-    val m3uProfiles: List<M3uProfileItem> = emptyList()
+    val m3uProfiles: List<M3uProfileItem> = emptyList(),
+    // System-mod Google Maps (/system) state
+    val sysModBusy: Boolean = false,
+    val sysModStatus: AdbBridge.SystemModStatus? = null,
+    val sysModMsg: String? = null,
+    val sysModIsError: Boolean = false,
+    val sysWebViewPath: String = "",
+    val sysMicroGCorePath: String = "",
+    val sysMicroGProxyPath: String = "",
+    val sysGmapsPath: String = "",
+    val sysRebootAfter: Boolean = true,
+    val svcCleanSystemMod: Boolean = true
 )
 
 class StudioViewModel {
@@ -130,6 +142,9 @@ class StudioViewModel {
         _ui.update { it.copy(activePane = pane) }
         if (pane == StudioPane.SERVICE) refreshServiceStatus()
         if (pane == StudioPane.MEDIA) refreshMediaState()
+        if (pane == StudioPane.SYSTEM_GMAPS && _ui.value.adbOnline && _ui.value.sysModStatus == null) {
+            checkSystemModCapability()
+        }
     }
 
     fun toggleTheme() {
@@ -1293,6 +1308,17 @@ class StudioViewModel {
                 }
             }
 
+            var sysModCleaned = false
+            if (adbDeviceReady && _ui.value.svcCleanSystemMod) {
+                val cap = bridge.checkSystemModCapability(ip)
+                if (cap.modInstalled()) {
+                    _ui.update { it.copy(svcProgressText = "5/5 กำลังถอน System WebView / microG ออกจาก /system...") }
+                    val sysRes = bridge.restoreSystemGoogleMapsSuite(ip, false)
+                    sysModCleaned = sysRes.ok()
+                    if (!sysRes.ok()) failedPkgs.add("system-mod: ${sysRes.message()}")
+                }
+            }
+
             // 4) Refresh telemetry without overwriting our accurate status message with old car backup status
             val afterProbe = bridge.probeHost(ip)
             val afterHttp = afterProbe?.httpOpen() == true
@@ -1306,6 +1332,7 @@ class StudioViewModel {
                     if (removedPkgs.isNotEmpty()) append(" • ลบแอปเสริม ${removedPkgs.size} แอป")
                     if (dhizukuRemoved) append(" • ลบ Dhizuku")
                     if (jaecooRemoved) append(" • ลบ JaecooMedia")
+                    if (sysModCleaned) append(" • ล้าง /system (WebView/microG)")
                     if (savedPath.isNotBlank()) append(" • เก็บ .zip ไว้ที่ $savedPath")
                 }
             } else null
@@ -1675,6 +1702,99 @@ class StudioViewModel {
             bridge.proxyToCarHttp(ip, "POST", "/api/m3u/profile/delete", "application/json", body.toByteArray())
             toast("ลบโปรไฟล์ M3U แล้ว")
             refreshMediaState()
+        }
+    }
+
+    // --- System-Mod Google Maps (/system) Actions ---
+
+    fun setSysWebViewPath(path: String) = _ui.update { it.copy(sysWebViewPath = path) }
+    fun setSysMicroGCorePath(path: String) = _ui.update { it.copy(sysMicroGCorePath = path) }
+    fun setSysMicroGProxyPath(path: String) = _ui.update { it.copy(sysMicroGProxyPath = path) }
+    fun setSysGmapsPath(path: String) = _ui.update { it.copy(sysGmapsPath = path) }
+    fun setSysRebootAfter(v: Boolean) = _ui.update { it.copy(sysRebootAfter = v) }
+    fun setSvcCleanSystemMod(v: Boolean) = _ui.update { it.copy(svcCleanSystemMod = v) }
+
+    fun checkSystemModCapability() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return
+        scope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = null, sysModIsError = false) }
+            val st = bridge.checkSystemModCapability(ip)
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = st,
+                    sysModMsg = st.summary(),
+                    sysModIsError = !st.adbOnline() || !st.rootReady(),
+                    logs = bridge.getLogs()
+                )
+            }
+        }
+    }
+
+    fun disableVerityAndReboot() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return
+        scope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = "กำลังสั่ง disable-verity และรีสตาร์ทจอรถ...", sysModIsError = false) }
+            val res = bridge.disableVerityAndReboot(ip)
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModMsg = res.message(),
+                    sysModIsError = !res.ok(),
+                    logs = bridge.getLogs()
+                )
+            }
+        }
+    }
+
+    fun installSystemGoogleMapsSuite() {
+        val st = _ui.value
+        val ip = st.ipInput.trim()
+        if (ip.isEmpty()) return
+        val wv = st.sysWebViewPath.trim().takeIf { it.isNotEmpty() }?.let(::File)
+        val mc = st.sysMicroGCorePath.trim().takeIf { it.isNotEmpty() }?.let(::File)
+        val mp = st.sysMicroGProxyPath.trim().takeIf { it.isNotEmpty() }?.let(::File)
+        val gm = st.sysGmapsPath.trim().takeIf { it.isNotEmpty() }?.let(::File)
+        scope.launch {
+            _ui.update {
+                it.copy(
+                    sysModBusy = true,
+                    sysModMsg = "กำลังติดตั้งไฟล์ลง /system (อาจใช้เวลา 1-3 นาที)...",
+                    sysModIsError = false
+                )
+            }
+            val res = bridge.installSystemGoogleMapsSuite(ip, wv, mc, mp, gm, st.sysRebootAfter)
+            val refreshed = if (!st.sysRebootAfter && res.ok()) bridge.checkSystemModCapability(ip) else st.sysModStatus
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = refreshed,
+                    sysModMsg = res.message(),
+                    sysModIsError = !res.ok(),
+                    logs = bridge.getLogs()
+                )
+            }
+        }
+    }
+
+    fun restoreSystemGoogleMapsSuite(rebootAfter: Boolean = _ui.value.sysRebootAfter) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isEmpty()) return
+        scope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = "กำลังถอนไฟล์ System Mod ออกจาก /system...", sysModIsError = false) }
+            val res = bridge.restoreSystemGoogleMapsSuite(ip, rebootAfter)
+            val refreshed = if (!rebootAfter && res.ok()) bridge.checkSystemModCapability(ip) else _ui.value.sysModStatus
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = refreshed,
+                    sysModMsg = res.message(),
+                    sysModIsError = !res.ok(),
+                    logs = bridge.getLogs()
+                )
+            }
         }
     }
 }

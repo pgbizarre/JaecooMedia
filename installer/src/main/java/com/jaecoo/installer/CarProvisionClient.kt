@@ -939,6 +939,322 @@ class CarProvisionClient(private val context: Context) {
         }
     }
 
+    // --- System-Mod Google Maps + microG + WebView (/system) ---
+
+    data class MobileSystemModStatus(
+        val adbOnline: Boolean,
+        val rootReady: Boolean,
+        val systemWritable: Boolean,
+        val webviewFeaturePresent: Boolean,
+        val modInstalled: Boolean,
+        val verityMode: String,
+        val systemFreeSpace: String,
+        val installedPaths: List<String>,
+        val summary: String
+    )
+
+    data class MobileSystemModResult(
+        val ok: Boolean,
+        val message: String,
+        val needsReboot: Boolean = false
+    )
+
+    private suspend fun connectRootAdb(ip: String): Pair<AdbTcpClient, Boolean> {
+        val cleanIp = ip.trim()
+        val adb = AdbTcpClient(context, cleanIp)
+        adb.connect(25_000)
+        val idBefore = adb.runShell("id")
+        if (idBefore.contains("uid=0(")) return adb to true
+
+        val rootOut = runCatching { adb.runService("root:") }.getOrDefault("")
+        adb.close()
+        delay(1_400L)
+
+        val adb2 = AdbTcpClient(context, cleanIp)
+        adb2.connect(25_000)
+        val idAfter = adb2.runShell("id")
+        val ok = idAfter.contains("uid=0(") || rootOut.contains("already running as root", ignoreCase = true)
+        return adb2 to ok
+    }
+
+    suspend fun checkSystemModCapability(ip: String): MobileSystemModStatus = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        if (!isPortOpen(cleanIp, 5555, 600)) {
+            return@withContext MobileSystemModStatus(
+                adbOnline = false, rootReady = false, systemWritable = false,
+                webviewFeaturePresent = false, modInstalled = false,
+                verityMode = "", systemFreeSpace = "", installedPaths = emptyList(),
+                summary = "ยังไม่ได้เชื่อมต่อ ADB :5555"
+            )
+        }
+        runCatching {
+            val (adb, rootReady) = connectRootAdb(cleanIp)
+            adb.use { client ->
+                val verity = client.runShell("getprop ro.boot.veritymode").trim().ifBlank { "unknown" }
+                val dfOut = client.runShell("df -h /system | tail -n 1").trim()
+                val freeSpace = dfOut.split(Regex("\\s+")).getOrNull(3).orEmpty()
+                val webviewFeature = client.runShell("pm list features | grep android.software.webview")
+                    .contains("android.software.webview")
+
+                var systemWritable = false
+                if (rootReady) {
+                    runCatching { client.runService("remount:") }
+                    val rwOut = client.runShell(
+                        "mount -o rw,remount /system 2>/dev/null || mount -o rw,remount / 2>/dev/null; " +
+                            "(touch /system/etc/.jaecoo_rw_chk && rm -f /system/etc/.jaecoo_rw_chk && echo RW_OK) || echo RW_FAIL"
+                    )
+                    systemWritable = rwOut.contains("RW_OK")
+                }
+
+                val manifestCheck = client.runShell(
+                    "if [ -f $SYSMOD_MANIFEST_PATH ]; then cat $SYSMOD_MANIFEST_PATH; fi; " +
+                        "for p in /system/app/JaecooWebView /system/priv-app/JaecooMicroGCore /system/priv-app/JaecooMicroGProxy " +
+                        "/system/etc/permissions/android.software.webview.xml /system/etc/permissions/privapp-permissions-jaecoo-microg.xml; " +
+                        "do [ -e \"\$p\" ] && echo \"\$p\"; done"
+                )
+                val foundPaths = manifestCheck.lines().map { it.trim() }.filter { it.startsWith("/system/") }.distinct()
+                val modInstalled = foundPaths.isNotEmpty()
+                val summary = when {
+                    !rootReady -> "ADB Root ยังไม่ผ่าน (adbd ไม่รองรับสิทธิ์ root)"
+                    !systemWritable -> "ได้สิทธิ์ Root แล้ว แต่ /system ยังเป็น Read-Only (verity=$verity) — ลองกดปลด dm-verity แล้วรีสตาร์ท"
+                    else -> buildString {
+                        append("พร้อมใช้งาน Root + /system RW")
+                        if (freeSpace.isNotBlank()) append(" (ว่าง $freeSpace)")
+                        append(if (webviewFeature) " • WebView Feature เปิดแล้ว" else " • ยังไม่มี WebView Feature")
+                        if (modInstalled) append(" • พบไฟล์ System Mod ติดตั้งอยู่")
+                    }
+                }
+                MobileSystemModStatus(
+                    adbOnline = true,
+                    rootReady = rootReady,
+                    systemWritable = systemWritable,
+                    webviewFeaturePresent = webviewFeature,
+                    modInstalled = modInstalled,
+                    verityMode = verity,
+                    systemFreeSpace = freeSpace,
+                    installedPaths = foundPaths,
+                    summary = summary
+                )
+            }
+        }.getOrElse { err ->
+            MobileSystemModStatus(
+                adbOnline = false, rootReady = false, systemWritable = false,
+                webviewFeaturePresent = false, modInstalled = false,
+                verityMode = "", systemFreeSpace = "", installedPaths = emptyList(),
+                summary = "ตรวจสอบไม่สำเร็จ: ${err.message}"
+            )
+        }
+    }
+
+    suspend fun disableVerityAndReboot(ip: String): MobileSystemModResult = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        if (!isPortOpen(cleanIp, 5555, 600)) {
+            return@withContext MobileSystemModResult(false, "ยังไม่ได้เชื่อมต่อ ADB :5555")
+        }
+        runCatching {
+            val (adb, rootReady) = connectRootAdb(cleanIp)
+            adb.use { client ->
+                if (!rootReady) return@withContext MobileSystemModResult(false, "ไม่สามารถขอสิทธิ์ adb root ได้")
+                val dis = runCatching { client.runService("disable-verity:") }.getOrDefault("")
+                client.runShell("reboot")
+                MobileSystemModResult(true, "สั่ง disable-verity ($dis) และรีสตาร์ทจอรถแล้ว รอจอรถเปิดใหม่แล้วค่อยเชื่อมต่ออีกครั้ง", needsReboot = true)
+            }
+        }.getOrElse { err ->
+            MobileSystemModResult(false, "disable-verity ไม่สำเร็จ: ${err.message}")
+        }
+    }
+
+    private fun pushUriToSystem(adb: AdbTcpClient, uri: Uri, remotePath: String, onProgress: (Int) -> Unit) {
+        val totalSize = queryFileSize(uri)
+        val tmpPath = "/data/local/tmp/jaecoo_sysmod_stage.tmp"
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            adb.pushFile(tmpPath, totalSize, stream, onProgress)
+        } ?: error("ไม่สามารถเปิดไฟล์จากมือถือได้")
+        val mvOut = adb.runShell("cp -f $tmpPath $remotePath && rm -f $tmpPath && chmod 0644 $remotePath && echo OK")
+        if (!mvOut.contains("OK")) error("คัดลอกไปยัง $remotePath ไม่สำเร็จ: $mvOut")
+    }
+
+    private fun pushTextToSystem(adb: AdbTcpClient, text: String, remotePath: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val tmpPath = "/data/local/tmp/jaecoo_sysmod_txt.tmp"
+        adb.pushFile(tmpPath, bytes.size.toLong(), bytes.inputStream()) {}
+        val mvOut = adb.runShell("cp -f $tmpPath $remotePath && rm -f $tmpPath && chmod 0644 $remotePath && echo OK")
+        if (!mvOut.contains("OK")) error("เขียนไฟล์ $remotePath ไม่สำเร็จ: $mvOut")
+    }
+
+    suspend fun installSystemGoogleMapsSuite(
+        ip: String,
+        webviewUri: Uri?,
+        microGCoreUri: Uri?,
+        microGProxyUri: Uri?,
+        gmapsUri: Uri?,
+        rebootAfter: Boolean,
+        onStatus: (String) -> Unit
+    ): MobileSystemModResult = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        if (webviewUri == null && microGCoreUri == null && microGProxyUri == null && gmapsUri == null) {
+            return@withContext MobileSystemModResult(false, "กรุณาเลือกไฟล์ .apk อย่างน้อย 1 ไฟล์")
+        }
+        if (!isPortOpen(cleanIp, 5555, 600)) {
+            return@withContext MobileSystemModResult(false, "ยังไม่ได้เชื่อมต่อ ADB :5555")
+        }
+        runCatching {
+            onStatus("กำลังขอสิทธิ์ Root และ remount /system...")
+            val (adb, rootReady) = connectRootAdb(cleanIp)
+            adb.use { client ->
+                if (!rootReady) return@withContext MobileSystemModResult(false, "ไม่สามารถขอสิทธิ์ adb root ได้")
+                runCatching { client.runService("remount:") }
+                val rwOut = client.runShell(
+                    "mount -o rw,remount /system 2>/dev/null || mount -o rw,remount / 2>/dev/null; " +
+                        "(touch /system/etc/.jaecoo_rw_chk && rm -f /system/etc/.jaecoo_rw_chk && echo RW_OK) || echo RW_FAIL"
+                )
+                if (!rwOut.contains("RW_OK")) {
+                    return@withContext MobileSystemModResult(false, "mount /system แบบเขียน (RW) ไม่สำเร็จ — กรุณากด 'ปลด dm-verity + รีสตาร์ท' ก่อน")
+                }
+
+                val tracked = mutableListOf<String>()
+                if (webviewUri != null) {
+                    onStatus("กำลังติดตั้ง System WebView ลง /system/app...")
+                    client.runShell("mkdir -p /system/app/JaecooWebView /system/etc/permissions && chmod 0755 /system/app/JaecooWebView")
+                    pushUriToSystem(client, webviewUri, "/system/app/JaecooWebView/JaecooWebView.apk") { pct ->
+                        onStatus("กำลังส่ง WebView.apk • $pct%")
+                    }
+                    tracked.add("/system/app/JaecooWebView")
+
+                    val webviewXml = """
+                        <?xml version="1.0" encoding="utf-8"?>
+                        <permissions>
+                            <feature name="android.software.webview" />
+                        </permissions>
+                    """.trimIndent() + "\n"
+                    pushTextToSystem(client, webviewXml, "/system/etc/permissions/android.software.webview.xml")
+                    tracked.add("/system/etc/permissions/android.software.webview.xml")
+                }
+
+                if (microGCoreUri != null) {
+                    onStatus("กำลังติดตั้ง microG Services ลง /system/priv-app...")
+                    client.runShell("mkdir -p /system/priv-app/JaecooMicroGCore && chmod 0755 /system/priv-app/JaecooMicroGCore")
+                    pushUriToSystem(client, microGCoreUri, "/system/priv-app/JaecooMicroGCore/JaecooMicroGCore.apk") { pct ->
+                        onStatus("กำลังส่ง microG Services.apk • $pct%")
+                    }
+                    tracked.add("/system/priv-app/JaecooMicroGCore")
+                }
+
+                if (microGProxyUri != null) {
+                    onStatus("กำลังติดตั้ง microG Companion ลง /system/priv-app...")
+                    client.runShell("mkdir -p /system/priv-app/JaecooMicroGProxy && chmod 0755 /system/priv-app/JaecooMicroGProxy")
+                    pushUriToSystem(client, microGProxyUri, "/system/priv-app/JaecooMicroGProxy/JaecooMicroGProxy.apk") { pct ->
+                        onStatus("กำลังส่ง microG Companion.apk • $pct%")
+                    }
+                    tracked.add("/system/priv-app/JaecooMicroGProxy")
+                }
+
+                if (microGCoreUri != null || microGProxyUri != null) {
+                    val privXml = """
+                        <?xml version="1.0" encoding="utf-8"?>
+                        <permissions>
+                            <privapp-permissions package="com.google.android.gms">
+                                <permission name="android.permission.FAKE_PACKAGE_SIGNATURE" />
+                                <permission name="android.permission.INSTALL_LOCATION_PROVIDER" />
+                                <permission name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+                                <permission name="android.permission.UPDATE_APP_OPS_STATS" />
+                                <permission name="android.permission.READ_DEVICE_CONFIG" />
+                            </privapp-permissions>
+                            <privapp-permissions package="com.android.vending">
+                                <permission name="android.permission.FAKE_PACKAGE_SIGNATURE" />
+                            </privapp-permissions>
+                        </permissions>
+                    """.trimIndent() + "\n"
+                    pushTextToSystem(client, privXml, "/system/etc/permissions/privapp-permissions-jaecoo-microg.xml")
+                    tracked.add("/system/etc/permissions/privapp-permissions-jaecoo-microg.xml")
+                }
+
+                if (tracked.isNotEmpty()) {
+                    tracked.add(SYSMOD_MANIFEST_PATH)
+                    pushTextToSystem(client, tracked.joinToString("\n") + "\n", SYSMOD_MANIFEST_PATH)
+                }
+
+                if (gmapsUri != null) {
+                    onStatus("กำลังติดตั้ง Google Maps APK...")
+                    val total = queryFileSize(gmapsUri)
+                    val remoteTmp = "/data/local/tmp/jaecoo_gmaps_install.apk"
+                    context.contentResolver.openInputStream(gmapsUri)?.use { stream ->
+                        client.pushFile(remoteTmp, total, stream) { pct ->
+                            onStatus("กำลังส่ง Google Maps.apk • $pct%")
+                        }
+                    } ?: error("ไม่สามารถเปิดไฟล์ Google Maps.apk ได้")
+                    val instOut = client.runShell("pm install -r -g $remoteTmp")
+                    client.runShell("rm -f $remoteTmp")
+                    if (!instOut.contains("Success", ignoreCase = true)) {
+                        return@withContext MobileSystemModResult(false, "ลงไฟล์ระบบสำเร็จ แต่ติดตั้ง Google Maps.apk ไม่ผ่าน: $instOut", needsReboot = true)
+                    }
+                }
+
+                client.runShell("sync")
+                if (rebootAfter) {
+                    onStatus("กำลังรีสตาร์ทจอรถ...")
+                    client.runShell("reboot")
+                }
+                MobileSystemModResult(
+                    ok = true,
+                    message = "ติดตั้ง System WebView + microG + Google Maps เรียบร้อยแล้ว" +
+                        if (rebootAfter) " (กำลังรีสตาร์ทจอรถ)" else " (กรุณารีสตาร์ทจอรถ 1 ครั้ง)",
+                    needsReboot = !rebootAfter
+                )
+            }
+        }.getOrElse { err ->
+            MobileSystemModResult(false, "ติดตั้งไม่สำเร็จ: ${err.message}")
+        }
+    }
+
+    suspend fun restoreSystemGoogleMapsSuite(
+        ip: String,
+        rebootAfter: Boolean,
+        onStatus: (String) -> Unit
+    ): MobileSystemModResult = withContext(Dispatchers.IO) {
+        val cleanIp = ip.trim()
+        if (!isPortOpen(cleanIp, 5555, 600)) {
+            return@withContext MobileSystemModResult(false, "ยังไม่ได้เชื่อมต่อ ADB :5555")
+        }
+        runCatching {
+            onStatus("กำลังขอสิทธิ์ Root เพื่อล้างไฟล์ /system ที่เพิ่มไว้...")
+            val (adb, rootReady) = connectRootAdb(cleanIp)
+            adb.use { client ->
+                if (!rootReady) return@withContext MobileSystemModResult(false, "ไม่สามารถขอสิทธิ์ adb root ได้")
+                runCatching { client.runService("remount:") }
+                val rwOut = client.runShell(
+                    "mount -o rw,remount /system 2>/dev/null || mount -o rw,remount / 2>/dev/null; " +
+                        "(touch /system/etc/.jaecoo_rw_chk && rm -f /system/etc/.jaecoo_rw_chk && echo RW_OK) || echo RW_FAIL"
+                )
+                if (!rwOut.contains("RW_OK")) {
+                    return@withContext MobileSystemModResult(false, "mount /system แบบเขียน (RW) ไม่สำเร็จ")
+                }
+
+                client.runShell(
+                    "if [ -f $SYSMOD_MANIFEST_PATH ]; then " +
+                        "while IFS= read -r p; do [ -n \"\$p\" ] && rm -rf \"\$p\"; done < $SYSMOD_MANIFEST_PATH; fi; " +
+                        "rm -rf /system/app/JaecooWebView /system/priv-app/JaecooMicroGCore /system/priv-app/JaecooMicroGProxy " +
+                        "/system/etc/permissions/android.software.webview.xml /system/etc/permissions/privapp-permissions-jaecoo-microg.xml " +
+                        "$SYSMOD_MANIFEST_PATH; sync"
+                )
+                for (pkg in listOf("com.google.android.apps.maps", "com.google.android.gms", "com.android.vending", "com.google.android.webview")) {
+                    runCatching { client.runShell("pm uninstall $pkg") }
+                }
+                if (rebootAfter) {
+                    client.runShell("reboot")
+                }
+                MobileSystemModResult(
+                    ok = true,
+                    message = "ถอน System WebView / microG และ Google Maps ออกจาก /system เรียบร้อยแล้ว" +
+                        if (rebootAfter) " (กำลังรีสตาร์ทจอรถ)" else " (แนะนำรีสตาร์ทจอรถ 1 ครั้งก่อนเข้าศูนย์)",
+                    needsReboot = !rebootAfter
+                )
+            }
+        }.getOrElse { err ->
+            MobileSystemModResult(false, "คืนค่า /system ไม่สำเร็จ: ${err.message}")
+        }
+    }
+
     private fun queryFileSize(uri: Uri): Long {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
             if (c.moveToFirst()) {
@@ -961,6 +1277,8 @@ class CarProvisionClient(private val context: Context) {
     }
 
     companion object {
+        const val SYSMOD_MANIFEST_PATH = "/system/etc/jaecoo_sysmod.manifest"
+
         fun isReservedCarOrSystemPackage(pkg: String): Boolean {
             if (pkg.isBlank()) return true
             return pkg == "android" ||

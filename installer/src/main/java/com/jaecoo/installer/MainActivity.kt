@@ -100,6 +100,7 @@ fun tr(th: String, en: String): String =
 
 enum class MobileInstallerTab(val label: String) {
     INSTALLER("🚀 ติดตั้ง"),
+    SYSTEM_GMAPS("🗺️ Maps (/system)"),
     SERVICE("🔧 เข้าศูนย์"),
     MEDIA("📺 M3U / Media")
 }
@@ -134,7 +135,18 @@ data class InstallerUiState(
     val nowSubtitle: String = "เชื่อมต่อ WIFI :8088 เพื่อควบคุมการเล่น",
     val m3uProfiles: List<MobileM3uProfileItem> = emptyList(),
     val mediaStatusMsg: String? = null,
-    val mediaErrorMsg: String? = null
+    val mediaErrorMsg: String? = null,
+    // System-mod Google Maps (/system) state
+    val sysModBusy: Boolean = false,
+    val sysModStatus: CarProvisionClient.MobileSystemModStatus? = null,
+    val sysModMsg: String? = null,
+    val sysModIsError: Boolean = false,
+    val sysWebViewUri: Uri? = null,
+    val sysMicroGCoreUri: Uri? = null,
+    val sysMicroGProxyUri: Uri? = null,
+    val sysGmapsUri: Uri? = null,
+    val sysRebootAfter: Boolean = true,
+    val svcCleanSystemMod: Boolean = true
 )
 
 class InstallerViewModel(private val context: Context) : ViewModel() {
@@ -185,6 +197,9 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
         if (_ui.value.telemetry?.httpOpen == true) {
             if (tab == MobileInstallerTab.SERVICE) refreshServiceStatus()
             if (tab == MobileInstallerTab.MEDIA) refreshMediaState()
+        }
+        if (tab == MobileInstallerTab.SYSTEM_GMAPS && _ui.value.telemetry?.adbOpen == true && _ui.value.sysModStatus == null) {
+            checkSystemModCapability()
         }
     }
 
@@ -680,9 +695,23 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
                 log("RESET", statusMsg)
             }
 
+            var sysModCleaned = false
+            val failedList = adbResult.failedPkgs.toMutableList()
+            if (adbResult.adbExecuted && _ui.value.svcCleanSystemMod) {
+                val cap = client.checkSystemModCapability(ip)
+                if (cap.modInstalled) {
+                    _ui.update { it.copy(svcProgressText = "5/5 กำลังถอน System WebView / microG ออกจาก /system...") }
+                    val sysRes = client.restoreSystemGoogleMapsSuite(ip, rebootAfter = false) { msg ->
+                        _ui.update { it.copy(svcProgressText = msg) }
+                    }
+                    sysModCleaned = sysRes.ok
+                    if (!sysRes.ok) failedList.add("system-mod: ${sysRes.message}")
+                }
+            }
+
             // 4) Re-probe car after reset
             val telAfter = client.inspectCar(ip)
-            val allClean = adbResult.failedPkgs.isEmpty() && (!telAfter.httpOpen || adbResult.jaecooRemoved)
+            val allClean = failedList.isEmpty() && (!telAfter.httpOpen || adbResult.jaecooRemoved)
 
             val doneMsg = if (allClean) {
                 buildString {
@@ -690,6 +719,7 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
                     if (adbResult.removedPkgs.isNotEmpty()) append(" • ลบแอปเสริม ${adbResult.removedPkgs.size} แอป")
                     if (adbResult.dhizukuRemoved) append(" • ลบ Dhizuku")
                     if (adbResult.jaecooRemoved) append(" • ลบ JaecooMedia")
+                    if (sysModCleaned) append(" • ล้าง /system (WebView/microG)")
                     if (savedPhonePath.isNotBlank()) append(" • เก็บ .zip ไว้ที่ $savedPhonePath")
                 }
             } else null
@@ -697,8 +727,8 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
             val errMsg = if (doneMsg == null) {
                 buildString {
                     append("ดำเนินการยังไม่สมบูรณ์: ")
-                    if (adbResult.failedPkgs.isNotEmpty()) {
-                        append("ลบไม่สำเร็จ (${adbResult.failedPkgs.joinToString(", ")})")
+                    if (failedList.isNotEmpty()) {
+                        append("ลบไม่สำเร็จ (${failedList.joinToString(", ")})")
                     } else if (telAfter.httpOpen) {
                         append("JaecooMedia ยังทำงานอยู่บนรถ (:8088)")
                     }
@@ -1102,6 +1132,97 @@ class InstallerViewModel(private val context: Context) : ViewModel() {
             }
         }
     }
+
+    // --- System-Mod Google Maps (/system) Actions ---
+
+    fun setSysWebViewUri(uri: Uri?) = _ui.update { it.copy(sysWebViewUri = uri) }
+    fun setSysMicroGCoreUri(uri: Uri?) = _ui.update { it.copy(sysMicroGCoreUri = uri) }
+    fun setSysMicroGProxyUri(uri: Uri?) = _ui.update { it.copy(sysMicroGProxyUri = uri) }
+    fun setSysGmapsUri(uri: Uri?) = _ui.update { it.copy(sysGmapsUri = uri) }
+    fun setSysRebootAfter(v: Boolean) = _ui.update { it.copy(sysRebootAfter = v) }
+    fun setSvcCleanSystemMod(v: Boolean) = _ui.update { it.copy(svcCleanSystemMod = v) }
+
+    fun checkSystemModCapability() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) {
+            log("ERR", "กรุณาระบุ IP รถก่อน")
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = null, sysModIsError = false) }
+            val st = client.checkSystemModCapability(ip)
+            log("SYSMOD", st.summary)
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = st,
+                    sysModMsg = st.summary,
+                    sysModIsError = !st.adbOnline || !st.rootReady
+                )
+            }
+        }
+    }
+
+    fun disableVerityAndReboot() {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = "กำลังสั่ง disable-verity และรีสตาร์ทจอรถ...", sysModIsError = false) }
+            val res = client.disableVerityAndReboot(ip)
+            log("SYSMOD", res.message)
+            _ui.update { it.copy(sysModBusy = false, sysModMsg = res.message, sysModIsError = !res.ok) }
+        }
+    }
+
+    fun installSystemGoogleMapsSuite() {
+        val st = _ui.value
+        val ip = st.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = "กำลังติดตั้งไฟล์ลง /system...", sysModIsError = false) }
+            val res = client.installSystemGoogleMapsSuite(
+                ip = ip,
+                webviewUri = st.sysWebViewUri,
+                microGCoreUri = st.sysMicroGCoreUri,
+                microGProxyUri = st.sysMicroGProxyUri,
+                gmapsUri = st.sysGmapsUri,
+                rebootAfter = st.sysRebootAfter
+            ) { msg ->
+                _ui.update { it.copy(sysModMsg = msg) }
+            }
+            log("SYSMOD", res.message)
+            val refreshed = if (!st.sysRebootAfter && res.ok) client.checkSystemModCapability(ip) else st.sysModStatus
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = refreshed,
+                    sysModMsg = res.message,
+                    sysModIsError = !res.ok
+                )
+            }
+        }
+    }
+
+    fun restoreSystemGoogleMapsSuite(rebootAfter: Boolean = _ui.value.sysRebootAfter) {
+        val ip = _ui.value.ipInput.trim()
+        if (ip.isBlank()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(sysModBusy = true, sysModMsg = "กำลังถอนไฟล์ System Mod ออกจาก /system...", sysModIsError = false) }
+            val res = client.restoreSystemGoogleMapsSuite(ip, rebootAfter) { msg ->
+                _ui.update { it.copy(sysModMsg = msg) }
+            }
+            log("SYSMOD", res.message)
+            val refreshed = if (!rebootAfter && res.ok) client.checkSystemModCapability(ip) else _ui.value.sysModStatus
+            _ui.update {
+                it.copy(
+                    sysModBusy = false,
+                    sysModStatus = refreshed,
+                    sysModMsg = res.message,
+                    sysModIsError = !res.ok
+                )
+            }
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -1158,6 +1279,17 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
     var pendingM3uImportName by remember { mutableStateOf("") }
     val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importM3uFile(pendingM3uImportName, uri)
+    }
+    var pendingSysSlot by remember { mutableStateOf("") }
+    val sysApkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            when (pendingSysSlot) {
+                "webview" -> vm.setSysWebViewUri(uri)
+                "microg_core" -> vm.setSysMicroGCoreUri(uri)
+                "microg_proxy" -> vm.setSysMicroGProxyUri(uri)
+                "gmaps" -> vm.setSysGmapsUri(uri)
+            }
+        }
     }
 
     var showConfirmUninstallSelected by remember { mutableStateOf(false) }
@@ -1635,13 +1767,14 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                 ) {
                     val tabLabel = when (tab) {
                         MobileInstallerTab.INSTALLER -> tr("🚀 ติดตั้ง", "🚀 Install")
+                        MobileInstallerTab.SYSTEM_GMAPS -> tr("🗺️ /system", "🗺️ /system")
                         MobileInstallerTab.SERVICE -> tr("🔧 เข้าศูนย์", "🔧 Service")
-                        MobileInstallerTab.MEDIA -> "📺 M3U/Media"
+                        MobileInstallerTab.MEDIA -> "📺 Media"
                     }
                     Text(
                         tabLabel,
                         color = if (selected) Color.White else Color(0xFFCBD5E1),
-                        fontSize = 14.5.sp,
+                        fontSize = 12.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.ExtraBold
@@ -1816,6 +1949,16 @@ private fun InstallerScreenBody(vm: InstallerViewModel, ui: InstallerUiState) {
                     }
                 }
             }
+            MobileInstallerTab.SYSTEM_GMAPS -> {
+                SystemGmapsTabContent(
+                    ui = ui,
+                    vm = vm,
+                    onPickApkSlot = { slot ->
+                        pendingSysSlot = slot
+                        sysApkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
+                    }
+                )
+            }
             MobileInstallerTab.SERVICE -> {
                 // --- Tab 2: Service Center (เข้าศูนย์) ---
                 ServiceCenterTabContent(
@@ -1982,6 +2125,19 @@ private fun ServiceCenterTabContent(
                 colors = CheckboxDefaults.colors(checkedColor = Color(0xFF06B6D4))
             )
             Text(tr("สำรองไฟล์ .zip อัตโนมัติก่อนซ่อน/ลบ/คืนรถเดิม", "Auto-backup .zip before hiding/removing/resetting"), color = Color(0xFFCBD5E1), fontSize = 12.sp)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = ipOk) { vm.setSvcCleanSystemMod(!ui.svcCleanSystemMod) }
+        ) {
+            Checkbox(
+                checked = ui.svcCleanSystemMod,
+                onCheckedChange = vm::setSvcCleanSystemMod,
+                colors = CheckboxDefaults.colors(checkedColor = Color(0xFF06B6D4))
+            )
+            Text(tr("ล้างไฟล์ System WebView / microG (/system) ด้วย (ถ้ามี)", "Also clean System WebView / microG in /system (if present)"), color = Color(0xFFCBD5E1), fontSize = 12.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
@@ -2516,6 +2672,170 @@ private fun MediaDeckTabContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemGmapsTabContent(
+    ui: InstallerUiState,
+    vm: InstallerViewModel,
+    onPickApkSlot: (String) -> Unit
+) {
+    val adbOk = ui.telemetry?.adbOpen == true && ui.ipInput.isNotBlank()
+    val st = ui.sysModStatus
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            containerColor = Color(0xFF0F172A),
+            title = { Text(tr("ถอนการติดตั้ง & คืนค่า /system เดิม?", "Remove & Restore /system?"), color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    tr(
+                        "ระบบจะลบเฉพาะไฟล์ที่แท็บนี้เพิ่มเข้าไปใน /system (JaecooWebView, JaecooMicroGCore, JaecooMicroGProxy, permissions xml) และถอน Google Maps ออก",
+                        "Removes only files added to /system by this tab and uninstalls Google Maps."
+                    ),
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 12.5.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        vm.restoreSystemGoogleMapsSuite(ui.sysRebootAfter)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E))
+                ) { Text(tr("ยืนยันถอน", "Confirm"), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) { Text(tr("ยกเลิก", "Cancel")) }
+            }
+        )
+    }
+
+    ServiceSectionCard(title = tr("ทางเลือกเสริม: Google Maps ตัวจริง (/system)", "Optional: Real Google Maps (/system Mod)"), kicker = "SYSTEM PARTITION NOTICE") {
+        Text(
+            tr(
+                "• แท็บนี้จะแก้พาร์ทิชัน /system (ใช้ adb root + adb remount) เพื่อลง System WebView + microG + Google Maps ตัวจริง (แนวทางเดียวกับ japp.cloud)\n" +
+                    "• หากไม่อยากแตะไฟล์ระบบ ให้ใช้ JaecooGMaps ในแท็บติดตั้งแทน\n" +
+                    "• ก่อนเข้าศูนย์สามารถกดถอนจากแท็บนี้ หรือกด 'คืนรถเดิม 100%' ในแท็บเข้าศูนย์ได้เลย",
+                "• Modifies /system (adb root + adb remount) for System WebView + microG + real Google Maps.\n" +
+                    "• For zero system changes, use JaecooGMaps in the Install tab.\n" +
+                    "• Before service, restore here or via 'Restore 100% Factory Stock' in the Service tab."
+            ),
+            color = Color(0xFFFDE68A),
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp
+        )
+    }
+
+    if (ui.sysModMsg != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (ui.sysModIsError) Color(0x33F43F5E) else Color(0x3310B981))
+                .border(1.dp, if (ui.sysModIsError) Color(0xFFF43F5E) else Color(0xFF10B981), RoundedCornerShape(12.dp))
+                .padding(12.dp)
+        ) {
+            Text(
+                ui.sysModMsg,
+                color = if (ui.sysModIsError) Color(0xFFFDA4AF) else Color(0xFF6EE7B7),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+
+    ServiceSectionCard(title = tr("1. ตรวจสอบสิทธิ์ Root & /system", "1. Check Root & /system Capability"), kicker = "SYSTEM CHECK") {
+        if (st != null) {
+            Text("ADB Root: " + if (st.rootReady) "✅ ผ่าน (uid=0)" else "❌ ไม่ผ่าน", color = if (st.rootReady) Color(0xFF6EE7B7) else Color(0xFFFDA4AF), fontSize = 12.sp)
+            Text("/system RW: " + if (st.systemWritable) "✅ เขียนได้ (ว่าง ${st.systemFreeSpace})" else "❌ Read-Only (verity=${st.verityMode})", color = if (st.systemWritable) Color(0xFF6EE7B7) else Color(0xFFFBBF24), fontSize = 12.sp)
+            Text("WebView Feature: " + if (st.webviewFeaturePresent) "✅ เปิดแล้ว" else "⚪ ยังไม่เปิด", color = Color(0xFFCBD5E1), fontSize = 12.sp)
+            Text("System Mod: " + if (st.modInstalled) "🛠️ ติดตั้งอยู่ (${st.installedPaths.size} รายการ)" else "⚪ ยังไม่ติดตั้ง", color = if (st.modInstalled) Color(0xFF22D3EE) else Color(0xFF94A3B8), fontSize = 12.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = vm::checkSystemModCapability,
+                enabled = adbOk && !ui.sysModBusy,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4)),
+                modifier = Modifier.weight(1f)
+            ) { Text(tr("🔍 เช็คสิทธิ์", "🔍 Check"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = vm::disableVerityAndReboot,
+                enabled = adbOk && !ui.sysModBusy,
+                modifier = Modifier.weight(1f)
+            ) { Text(tr("ปลด Verity + รีบูต", "Disable Verity"), fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+        }
+    }
+
+    ServiceSectionCard(title = tr("2. เลือกไฟล์ .apk & ติดตั้งลง /system", "2. Pick .apk Files & Install"), kicker = "INSTALL SUITE") {
+        MobileSysModApkRow(tr("WebView (.apk)", "WebView (.apk)"), ui.sysWebViewUri != null, { onPickApkSlot("webview") }, { vm.setSysWebViewUri(null) })
+        MobileSysModApkRow(tr("microG Services (.apk)", "microG Services (.apk)"), ui.sysMicroGCoreUri != null, { onPickApkSlot("microg_core") }, { vm.setSysMicroGCoreUri(null) })
+        MobileSysModApkRow(tr("microG Companion (.apk) [เสริม]", "microG Companion (.apk) [Opt]"), ui.sysMicroGProxyUri != null, { onPickApkSlot("microg_proxy") }, { vm.setSysMicroGProxyUri(null) })
+        MobileSysModApkRow(tr("Google Maps (.apk) [เสริม]", "Google Maps (.apk) [Opt]"), ui.sysGmapsUri != null, { onPickApkSlot("gmaps") }, { vm.setSysGmapsUri(null) })
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { vm.setSysRebootAfter(!ui.sysRebootAfter) }) {
+            Checkbox(checked = ui.sysRebootAfter, onCheckedChange = vm::setSysRebootAfter, colors = CheckboxDefaults.colors(checkedColor = Color(0xFF06B6D4)))
+            Text(tr("รีสตาร์ทจอรถอัตโนมัติหลังทำรายการ", "Auto-reboot head unit after action"), color = Color(0xFFCBD5E1), fontSize = 12.sp)
+        }
+        Button(
+            onClick = vm::installSystemGoogleMapsSuite,
+            enabled = adbOk && !ui.sysModBusy && (ui.sysWebViewUri != null || ui.sysMicroGCoreUri != null || ui.sysMicroGProxyUri != null || ui.sysGmapsUri != null),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (ui.sysModBusy) tr("⏳ กำลังดำเนินการ...", "⏳ Working...")
+                else tr("🚀 ติดตั้งลง /system (WebView + microG + Maps)", "🚀 Install to /system"),
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
+        }
+    }
+
+    ServiceSectionCard(title = tr("3. ถอนการติดตั้ง & คืนค่า /system เดิม", "3. Uninstall & Restore /system"), kicker = "RESTORE STOCK") {
+        Button(
+            onClick = { showRestoreConfirm = true },
+            enabled = adbOk && !ui.sysModBusy,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(tr("🧹 ถอนการติดตั้ง & คืนค่า /system เดิม", "🧹 Uninstall & Restore /system"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun MobileSysModApkRow(
+    label: String,
+    selected: Boolean,
+    onPick: () -> Unit,
+    onClear: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (selected) "✅ เลือกไฟล์แล้ว" else "ยังไม่ได้เลือก",
+                color = if (selected) Color(0xFF22D3EE) else Color(0xFF94A3B8),
+                fontSize = 11.sp
+            )
+        }
+        OutlinedButton(onClick = onPick, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+            Text("เลือกไฟล์", fontSize = 11.5.sp)
+        }
+        if (selected) {
+            OutlinedButton(onClick = onClear, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Text("ล้าง", color = Color(0xFFFDA4AF), fontSize = 11.5.sp)
             }
         }
     }
